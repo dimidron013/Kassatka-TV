@@ -1,0 +1,49 @@
+{
+  "Items": [
+    {
+      "Id": "1",
+      "Name": "За перевалом",
+      "MediaType": "Video",
+      "Type": "Movie",
+      "RunTimeTicks": 62400000000,
+      "UserData": {
+        "Played": false,
+        "PlaybackPositionTicks": 36600000000
+      }
+    },
+    {
+      "Id": "2",
+      "Name": "Город дождя",
+      "MediaType": "Video",
+      "Type": "Movie",
+      "RunTimeTicks": 33600000000,
+      "UserData": {
+        "Played": false,
+        "PlaybackPositionTicks": 10800000000
+      }
+    },
+    {
+      "Id": "3",
+      "Name": "К северу",
+      "MediaType": "Video",
+      "Type": "Movie",
+      "RunTimeTicks": 55200000000,
+      "UserData": {
+        "Played": false,
+        "PlaybackPositionTicks": 44400000000
+      }
+    },
+    {
+      "Id": "4",
+      "Name": "Последний причал",
+      "MediaType": "Video",
+      "Type": "Movie",
+      "RunTimeTicks": 68400000000,
+      "UserData": {
+        "Played": false,
+        "PlaybackPositionTicks": 16800000000
+      }
+    }
+  ],
+  "TotalRecordCount": 4
+}

@@ -1,0 +1,2745 @@
+package tv.nature.home;
+
+import android.app.Activity;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
+import android.net.ConnectivityManager;
+import android.net.Uri;
+import android.net.NetworkInfo;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.Bundle;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.content.SharedPreferences;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextClock;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.json.JSONObject;
+
+public class MainActivity extends LocalizedActivity {
+    private static final AccelerateDecelerateInterpolator FOCUS_EASING =
+            new AccelerateDecelerateInterpolator();
+    private static final String TIMER_PANEL_ACTION = "tv.nature.home.TIMER_PANEL";
+    private static final long DOCK_IDLE_MS = 20_000L;
+    private static WeakReference<MainActivity> currentHome = new WeakReference<>(null);
+    private static final String STORE_PKG = "com.android.vending";
+    private static final int CAMP_WALLPAPER = 3;
+    private static final int OCEAN_WALLPAPER = 4;
+    private static final int RIVENDELL_WALLPAPER = 6;
+    private static final int DEFAULT_WALLPAPER = 0;
+    static final int MAX_FAVORITES = 9;
+    private static final long WEATHER_INTERVAL_MS = 30L * 60L * 1000L;
+    private static final String DEFAULT_WEATHER_CITY = "";
+    // These are curated nature photos. The app downloads them only in the background
+    // and always has bundled images available when the TV is offline.
+    private static final String[] PHOTO_URLS = {
+            "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1920&h=1080&fit=crop&q=78",
+            "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1920&h=1080&fit=crop&q=78",
+            "https://images.unsplash.com/photo-1500534623283-312aade485b7?w=1920&h=1080&fit=crop&q=78"
+    };
+    private static final int[] FALLBACKS = {R.drawable.nature_1, R.drawable.nature_2, R.drawable.nature_3, R.drawable.tenet_inspired_camp};
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private AppIconLoader iconLoader;
+    private final BroadcastReceiver timerPanelReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            timerPanelOpen = intent.getBooleanExtra("visible", false);
+            if (timerPanelOpen) closeControls();
+            timerOverlayPending = false;
+            animateHomeChrome(canShowHomeChrome());
+        }
+    };
+    private final List<String> favorites = new ArrayList<>();
+    private boolean favoritesDirty;
+    private final Runnable rotate = new Runnable() {
+        @Override public void run() {
+            if (!foreground || wallpaperInterval() == 0) return;
+            int next = wallpaperLibrary.nextVisible(wallpaperIndex);
+            if (next == wallpaperIndex) return;
+            selectWallpaper(next);
+            scheduleWallpaperRotation();
+        }
+    };
+    private final Runnable refreshStatus = new Runnable() {
+        @Override public void run() {
+            updateNetworkStatus();
+            checkVisibleHome();
+            maybeFetchWeather();
+            handler.postDelayed(this, 15_000L);
+        }
+    };
+    private final Runnable hideIdleDock = this::hideDockForIdle;
+    private ImageView wallpaper;
+    private SurfaceView videoWallpaper;
+    private MediaPlayer videoPlayer;
+    private boolean foreground;
+    private final Runnable startIdleScreensaver = () -> {
+        if (!foreground || RemoteKeyService.isConnected() || ScreenSaverPrefs.minutes(this)==0) return;
+        if (!idleHomeFocused() || IdleSaver.blockedByPlayback(this,true)) {
+            scheduleHomeScreensaver();
+            return;
+        }
+        try {
+            startActivity(IdleSaver.intent(this,"home"));
+        } catch (RuntimeException error) {
+            DiagnosticLog.add(this,"Screensaver failed: "+error.getClass().getSimpleName());
+            scheduleHomeScreensaver();
+        }
+    };
+    private boolean homeVisible;
+    private boolean timerPanelOpen;
+    private boolean timerOverlayPending;
+    private boolean wallpaperLibraryVisible;
+    private SettingsPanel settingsPanel;
+    private HomeControls controls;
+    private ImageView centerButton;
+    private View quickOrigin;
+    private String favoritesAtSettingsOpen;
+    private boolean restoringSettings;
+    private boolean deferStatus;
+    private int resumeGeneration;
+    private boolean sceneLibraryVisible;
+    private boolean inputSourcesVisible;
+    private boolean dockAutoHidden;
+    private ResumeShelf resumeShelf;
+    private static final String WATCH_INTRO = "watch_permission_introduced";
+    private static final int WATCH_PERMISSION = 68;
+    private boolean usingWatchNext;
+    private boolean longOkHandled;
+    private TileMenu tileMenu;
+    private View movingTile, moveCaller;
+    private final TvMotion panels=new TvMotion();
+    private Runnable pendingLaunch;
+    private int jumpMode;
+    private MotionDiagnostics motion;
+    private boolean launchedTile;
+    private TextView moveHint;
+    private View tileSource, heldTile;
+    private TextView undoMessage;
+    private Runnable undoHide;
+    private final Runnable expireUndo=this::clearUndo;
+    private boolean visibilityFromSettings, reflectionEnabled;
+    private List<String> shelfPackages = new ArrayList<>();
+    private final Runnable onHold=() -> {
+        if (heldTile == null || !heldTile.isFocused() || !heldTile.isShown() || !foreground) return;
+        longOkHandled=true;
+        openTileMenu(heldTile);
+    };
+    private int dockWakeKey = KeyEvent.KEYCODE_UNKNOWN;
+    private View lastDockFocus;
+    private View appsAction;
+    private String lastShelfPackage;
+    private FrameLayout wallpaperLayer;
+    private View wallpaperDim;
+    private int appliedDim = -1;
+    private CampfireMotionView campfireMotion;
+    private WeatherParticlesView weatherParticles;
+    private OceanMotionView oceanMotion;
+    private FrameLayout root;
+    private LinearLayout homeContent;
+    private View homeStatus;
+    private View homeDock;
+    private View appsPanel;
+    private CatalogVisibility catalogVisibility;
+    private LinearLayout networkStatus;
+    private View networkDot;
+    private TextView networkLabel;
+    private LinearLayout networkBars;
+    private final View[] signalBars = new View[4];
+    private TextView weatherStatus;
+    private boolean weatherLoading;
+    private long lastWeatherAttemptAt;
+    private long nextWeatherAttemptAt;
+    private int weatherFailures;
+    private boolean networkWasConnected;
+    private HomeFrameSample frameSample;
+    private String weatherCity = DEFAULT_WEATHER_CITY;
+    private String weatherCoords = "";
+    private boolean setupPending;
+    private boolean weatherVisible = true;
+    private boolean autoWeatherWallpaper;
+    private boolean weatherSceneActive;
+    private SceneCatalog.Scene weatherVideo;
+    private SceneCatalog.Scene homeVideo;
+    private String weatherPeriod;
+    private TextView sceneNotice;
+    private int weatherCode = -1;
+    private boolean weatherIsDay = true;
+    private int weatherSceneResource;
+    private int wallpaperIndex;
+    private WallpaperLibrary wallpaperLibrary;
+    private ObjectAnimator wallpaperMotion;
+    private long wallpaperChangedAt;
+
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // Old overload only below API 33.
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        iconLoader = new AppIconLoader(this);
+        currentHome = new WeakReference<>(this);
+        wallpaperLibraryVisible = WallpaperLibraryActivity.isOpen();
+        IntentFilter timerPanelFilter = new IntentFilter(TIMER_PANEL_ACTION);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(timerPanelReceiver, timerPanelFilter,
+                    "tv.nature.home.permission.WAKE_VIDEO", null, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(timerPanelReceiver, timerPanelFilter,
+                    "tv.nature.home.permission.WAKE_VIDEO", null);
+        }
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        setupPending = SetupGuide.pending(preferences);
+        wallpaperLibrary = new WallpaperLibrary(this);
+        loadFavorites(preferences);
+        if (!preferences.getBoolean("ocean_introduced", false)) {
+            preferences.edit().putBoolean("ocean_introduced", true)
+                    .putInt("wallpaper_index", DEFAULT_WALLPAPER)
+                    .putLong("wallpaper_changed_at", System.currentTimeMillis()).apply();
+        }
+        int savedWallpaper = preferences.getInt("wallpaper_index", DEFAULT_WALLPAPER);
+        wallpaperIndex = wallpaperLibrary.validIndex(savedWallpaper);
+        if (wallpaperIndex != savedWallpaper) preferences.edit()
+                .putInt("wallpaper_index", wallpaperIndex)
+                .putLong("wallpaper_changed_at", System.currentTimeMillis()).apply();
+        wallpaperChangedAt = preferences.getLong("wallpaper_changed_at", System.currentTimeMillis());
+        buildHome();
+    }
+
+    private void checkVisibleHome() {
+        if (deferStatus || !foreground || !homeVisible || !hasWindowFocus() || !canShowHomeChrome()
+                || !homeContent.isShown()) return;
+        if (setupPending && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+            setupPending=false;
+            openSettings(false);
+            if (settingsPanel!=null) settingsPanel.startSetup(true);
+            return;
+        }
+        UsageStats stats=UsageStats.get(this);
+        long now=System.currentTimeMillis();
+        stats.startFirstReportDelay(now);
+        if (networkWasConnected) {
+            stats.visibleHome(now,videoPlayer!=null);
+            Updates.get(this).check(false);
+            SceneNews.check(this);
+        }
+        if (sceneNotice.getVisibility()==View.VISIBLE) return;
+        int count=SceneNews.takeNotice(new SceneStore(this).prefs);
+        if (count>0) {
+            sceneNotice.setText(getString(R.string.scene_news_home,count));
+            sceneNotice.setVisibility(View.VISIBLE);
+            handler.postDelayed(()->sceneNotice.setVisibility(View.GONE),8000);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused && !launchedTile) cancelPendingLaunch();
+        if (!focused && resumeShelf!=null) resumeShelf.clearPreview(false);
+        if (focused) {
+            scheduleContext();
+            if (resumeShelf!=null && resumeShelf.isOpen() && canShowHomeChrome()) {
+                revealDock();
+                resumeShelf.restoreFocus();
+            }
+            checkVisibleHome();
+            if (foreground && canShowHomeChrome()) {
+                if (offerWatchAccess()) return;
+                SceneStore scenes=new SceneStore(this);
+                if (!scenes.prefs.getBoolean("introduced",false)) {
+                    scenes.prefs.edit().putBoolean("introduced",true).apply();
+                    if (scenes.installed(SceneStore.DEFAULT)==null) Toast.makeText(this,
+                            UiLanguage.text(R.string.ui_download_rivendell_with_sound_in,"Скачайте Ривенделл со звуком в «Настройки → Заставка → Каталог заставок»"),
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+    }
+
+    private boolean offerWatchAccess() {
+        if (!usingWatchNext) return false;
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        if (prefs.contains(WatchNext.ENABLED) || prefs.getBoolean(WATCH_INTRO,false)) return false;
+        // Record even an existing grant so revoking it later never causes an automatic re-prompt.
+        prefs.edit().putBoolean(WATCH_INTRO,true).apply();
+        if (WatchNext.granted(this) || shouldShowRequestPermissionRationale(WatchNext.PERMISSION)) return false;
+        try {
+            requestPermissions(new String[]{WatchNext.PERMISSION},WATCH_PERMISSION);
+            return true;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        homeVisible = true;
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        ++resumeGeneration;
+        deferStatus=false;
+        jumpMode=TvMotion.mode(getPreferences(MODE_PRIVATE));
+        motion=new MotionDiagnostics(this,handler);
+        motion.resume(jumpMode);
+        frameSample=UsageStats.get(this).enabled()
+                ? new HomeFrameSample(getWindow(),handler,UsageStats.get(this),motion) : null;
+        // A translucent destination can return without stopping the home window.
+        if (launchedTile) cancelPendingLaunch();
+        refreshApplications();
+        wallpaperLibrary.reload();
+        SharedPreferences wallpaperPreferences = getPreferences(MODE_PRIVATE);
+        if (settingsPanel==null) bindResumeShelf(wallpaperPreferences);
+        applyWeatherPreferences(wallpaperPreferences);
+        if (canShowHomeChrome()) {
+            homeContent.setVisibility(View.VISIBLE);
+            resetHomeChrome();
+        }
+        long now = System.currentTimeMillis();
+        foreground = true;
+        if (launchedTile) {
+            launchedTile=false;
+            if (appsPanel!=null) TvMotion.page(appsPanel);
+            else if (canShowHomeChrome()) TvMotion.page(homeContent);
+        }
+        scheduleContext();
+        scheduleDockHide();
+        scheduleHomeScreensaver();
+        long interval = wallpaperInterval();
+        if (interval > 0 && now - wallpaperChangedAt >= interval) {
+            long steps = (now - wallpaperChangedAt) / interval;
+            wallpaperIndex = wallpaperLibrary.advance(wallpaperIndex, steps);
+            wallpaperChangedAt += steps * interval;
+            saveWallpaperSelection();
+            showWallpaper(wallpaperIndex);
+        }
+        if (!weatherSceneActive && wallpaperIndex == CAMP_WALLPAPER) startWallpaperMotion();
+        if (campfireMotion != null) campfireMotion.setActive(!weatherSceneActive && wallpaperIndex == CAMP_WALLPAPER);
+        if (oceanMotion != null) oceanMotion.setActive(!weatherSceneActive && wallpaperIndex == OCEAN_WALLPAPER);
+        if (wallpaperMotion!=null && wallpaperMotion.isPaused()) wallpaperMotion.resume();
+        if (weatherParticles != null) weatherParticles.setActive(true);
+        if (weatherSceneActive && weatherVideo==null) startWeatherSceneMotion();
+        if (usesVideo()) startVideoWallpaper();
+        if (settingsPanel==null) scheduleWallpaperRotation();
+        handler.removeCallbacks(refreshStatus);
+        if (settingsPanel!=null) settingsPanel.resume();
+        else refreshStatus.run();
+    }
+
+    private void applyWeatherPreferences(SharedPreferences wallpaperPreferences) {
+        String configuredCity = wallpaperPreferences.getString("weather_city", DEFAULT_WEATHER_CITY).trim();
+        boolean configuredVisibility = wallpaperPreferences.getBoolean("weather_visible", true);
+        boolean configuredAutoWallpaper = wallpaperPreferences.getBoolean("auto_weather_wallpaper", false);
+        boolean cityChanged = !configuredCity.equals(weatherCity)
+                || !weatherCoords.equals(wallpaperPreferences.getString(WeatherPlaces.COORDS,""));
+        if (cityChanged || configuredVisibility != weatherVisible) {
+            weatherCity = configuredCity;
+            weatherVisible = configuredVisibility;
+            lastWeatherAttemptAt = 0;
+            nextWeatherAttemptAt = 0;
+            weatherFailures = 0;
+            if (cityChanged) weatherCode = -1;
+            if (weatherStatus != null) weatherStatus.setVisibility(View.GONE);
+            restoreCachedWeather();
+        }
+        applyWallpaperPreferences(wallpaperPreferences, configuredAutoWallpaper, cityChanged);
+    }
+
+    private void bindResumeShelf(SharedPreferences prefs) {
+        if (resumeShelf==null) return;
+        boolean demo=prefs.getBoolean(EmbyResume.DEMO,false);
+        EmbyServer server=EmbyServer.configured(this) ? new EmbyServer(this) : null;
+        boolean direct=server!=null && server.connected();
+        boolean enabled=WatchNext.enabled(prefs);
+        usingWatchNext=enabled && (!direct || prefs.getBoolean(WatchNext.SYSTEM,false));
+        if (usingWatchNext) resumeShelf.bindWatch(prefs);
+        else if (enabled) resumeShelf.bind("local",server);
+        else resumeShelf.bind(BuildConfig.DEBUG && demo ? "demo" : null,
+                profile -> getAssets().open("emby-resume.json"));
+    }
+
+    @Override protected void onPause() {
+        closeControls();
+        if (settingsPanel!=null) settingsPanel.pause();
+        motion.pause();
+        foreground = false;
+        // Before dispatch, losing the foreground must prevent a delayed launch.
+        // After dispatch only the visual loop remains, until home is covered.
+        if (!launchedTile) cancelPendingLaunch();
+        if (frameSample!=null) frameSample.stop();
+        frameSample=null;
+        panels.clear(root);
+        finishMove(false);
+        if (resumeShelf!=null) {
+            // Removing a visible row here forces layout during the next app's first frames.
+            if (launchedTile) resumeShelf.holdPreview();
+            else resumeShelf.clearPreview(false);
+            resumeShelf.cancelResume();
+        }
+        if (launchedTile && weatherParticles!=null) weatherParticles.holdFrame();
+        if (launchedTile && wallpaperMotion!=null) wallpaperMotion.pause();
+        sceneNotice.setVisibility(View.GONE);
+        cancelHold();
+        clearUndo();
+        dismissTileMenu();
+        longOkHandled = false;
+        handler.removeCallbacks(hideIdleDock);
+        handler.removeCallbacks(startIdleScreensaver);
+        handler.removeCallbacks(rotate);
+        handler.removeCallbacks(refreshStatus);
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        cancelPendingLaunch();
+        if (launchedTile && resumeShelf!=null) resumeShelf.clearPreview(false);
+        // A translucent timer panel pauses this Activity but leaves it visible.
+        // Keep the wallpaper moving until an opaque activity fully covers home.
+        if (settingsPanel!=null) settingsPanel.stop();
+        homeVisible = false;
+        stopVideoWallpaper();
+        stopWallpaperMotion();
+        if (campfireMotion != null) campfireMotion.setActive(false);
+        if (oceanMotion != null) oceanMotion.setActive(false);
+        if (weatherParticles != null) weatherParticles.setActive(false);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        if (settingsPanel!=null) settingsPanel.dispose();
+        if (resumeShelf != null) resumeShelf.destroy();
+        iconLoader.close();
+        handler.removeCallbacksAndMessages(null);
+        unregisterReceiver(timerPanelReceiver);
+        if (currentHome.get() == this) currentHome.clear();
+        super.onDestroy();
+    }
+
+    private boolean canShowHomeChrome() {
+        return homeContent != null && appsPanel == null && !timerPanelOpen && !timerOverlayPending && controls==null
+                && !wallpaperLibraryVisible && settingsPanel==null && !sceneLibraryVisible && !inputSourcesVisible;
+    }
+
+    static boolean homeInForeground() {
+        MainActivity home=currentHome.get();
+        return home!=null && home.foreground && home.homeVisible && home.hasWindowFocus();
+    }
+
+    static boolean idleHomeFocused() {
+        MainActivity home=currentHome.get();
+        return home!=null && home.foreground && home.homeVisible && home.hasWindowFocus()
+                && home.canShowHomeChrome() && home.tileMenu==null && home.movingTile==null
+                && !home.launchedTile && home.pendingLaunch==null;
+    }
+
+    private long wallpaperInterval() {
+        if (autoWeatherWallpaper || wallpaperLibrary.nextVisible(wallpaperIndex) == wallpaperIndex)
+            return 0;
+        int minutes = WallpaperOptions.read(getPreferences(MODE_PRIVATE), WallpaperOptions.MINUTES);
+        if (minutes == WallpaperOptions.LEGACY)
+            minutes = wallpaperIndex == OCEAN_WALLPAPER || isVideoWallpaper(wallpaperIndex) ? 0 : 30;
+        return minutes * 60_000L;
+    }
+
+    private void scheduleWallpaperRotation() {
+        handler.removeCallbacks(rotate);
+        long interval = wallpaperInterval();
+        long elapsed = Math.max(0, System.currentTimeMillis() - wallpaperChangedAt);
+        if (interval > 0) handler.postDelayed(rotate, Math.max(1000L, interval - elapsed));
+    }
+
+    static void previewWallpaperDim(int percent) {
+        MainActivity home = currentHome.get();
+        if (home != null && home.homeVisible) home.applyDim(percent);
+    }
+
+    private void applyDim(int percent) {
+        if (appliedDim==percent) return;
+        appliedDim=percent;
+        wallpaperDim.setVisibility(percent == 0 ? View.GONE : View.VISIBLE);
+        wallpaperDim.setBackgroundColor(Color.argb(Math.round(255f * percent / 100f), 0, 0, 0));
+    }
+
+    // Translucent settings pause Home, so a selection cannot wait for onResume.
+    static void wallpaperSelectionChanged() {
+        MainActivity home = currentHome.get();
+        if (home == null || !home.homeVisible || home.isFinishing() || home.isDestroyed()) return;
+        home.wallpaperLibrary.reload();
+        SharedPreferences prefs = home.getPreferences(MODE_PRIVATE);
+        home.applyWallpaperPreferences(prefs, prefs.getBoolean("auto_weather_wallpaper", false), true);
+    }
+
+    private void applyWallpaperPreferences(SharedPreferences prefs, boolean automatic, boolean force) {
+        applyDim(WallpaperOptions.read(prefs, WallpaperOptions.DIM));
+        wallpaperChangedAt = prefs.getLong("wallpaper_changed_at", wallpaperChangedAt);
+        boolean refresh = force || automatic != autoWeatherWallpaper;
+        autoWeatherWallpaper = automatic;
+        int index = wallpaperLibrary.validIndex(prefs.getInt("wallpaper_index", DEFAULT_WALLPAPER));
+        // All downloaded videos share one index. Keep a running surface across
+        // translucent menus unless the chosen scene or its file actually changed.
+        if (wallpaper.getDrawable() == null || refresh || index != wallpaperIndex
+                || sceneChanged(index)) {
+            wallpaperIndex = index;
+            showWallpaper(index);
+        }
+    }
+
+    private boolean sceneChanged(int index) {
+        boolean weather = autoWeatherWallpaper && weatherCode >= 0;
+        if (weather != weatherSceneActive) return true;
+        if (!weather && index != RIVENDELL_WALLPAPER) return false;
+        SceneStore store = new SceneStore(this);
+        SceneCatalog.Scene current = weather ? weatherVideo : homeVideo;
+        SceneCatalog.Scene next;
+        if (weather) {
+            int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            if (!SceneStore.period(hour).equals(weatherPeriod)
+                    || weatherScene(weatherCode, weatherIsDay) != weatherSceneResource) return true;
+            next = store.landscape(hour, weatherCode);
+        } else next = store.forRole(SceneStore.HOME);
+        return current == null ? next != null : next == null
+                || !current.id.equals(next.id) || !current.sha.equals(next.sha);
+    }
+
+    static void setWallpaperLibraryVisible(boolean visible) {
+        MainActivity home = currentHome.get();
+        if (home == null) return;
+        home.wallpaperLibraryVisible = visible;
+        home.updatePanelVisibility(visible);
+    }
+
+    static boolean closeSettingsForTimer() {
+        MainActivity home=currentHome.get();
+        if (home==null || !home.homeVisible || home.settingsPanel==null
+                || (!home.foreground && !home.timerOverlayPending)) return false;
+        setTimerOverlayPending(true);
+        home.closeSettings(SettingsPanel.CLOSE);
+        return true;
+    }
+
+    static void setSceneLibraryVisible(boolean visible) {
+        MainActivity home = currentHome.get();
+        if (home == null) return;
+        home.sceneLibraryVisible = visible;
+        home.updatePanelVisibility(visible);
+    }
+
+    private void updatePanelVisibility(boolean visible) {
+        handler.removeCallbacks(hideIdleDock);
+        if (visible) {
+            if (homeContent != null) homeContent.setVisibility(View.INVISIBLE);
+        } else if (canShowHomeChrome()) {
+            homeContent.setVisibility(View.VISIBLE);
+            resetHomeChrome();
+            revealDock();
+        }
+    }
+
+    static void setTimerOverlayPending(boolean pending) {
+        MainActivity home = currentHome.get();
+        if (home == null) return;
+        home.timerOverlayPending = pending;
+        if (pending) home.closeControls();
+        if (pending) {
+            home.cancelPendingLaunch();
+            home.panels.clear(home.root);
+            home.finishMove(false);
+            home.dismissTileMenu();
+            home.clearUndo();
+            home.cancelHold();
+            home.handler.removeCallbacks(home.hideIdleDock);
+            if (home.homeContent != null) home.homeContent.setVisibility(View.INVISIBLE);
+        } else if (home.canShowHomeChrome()) {
+            home.homeContent.setVisibility(View.VISIBLE);
+            home.resetHomeChrome();
+            home.revealDock();
+        }
+    }
+
+    static void setInputSourcesVisible(boolean visible) {
+        MainActivity home = currentHome.get();
+        if (home == null) return;
+        home.inputSourcesVisible = visible;
+        home.handler.removeCallbacks(home.hideIdleDock);
+        if (visible) {
+            if (home.homeContent != null) home.homeContent.setVisibility(View.INVISIBLE);
+        } else if (home.canShowHomeChrome()) {
+            home.homeContent.setVisibility(View.VISIBLE);
+            home.resetHomeChrome();
+            home.revealDock();
+        }
+    }
+
+    private void animateHomeChrome(boolean show) {
+        if (homeContent == null || appsPanel != null) return;
+        if (!show && resumeShelf != null) resumeShelf.dismiss();
+        View[] chrome = {homeStatus, homeDock};
+        if (show) {
+            homeContent.setVisibility(View.VISIBLE);
+            dockAutoHidden = false;
+            if (homeDock != null) homeDock.setVisibility(View.VISIBLE);
+            restoreDockFocus();
+            for (View view : chrome) {
+                if (view == null) continue;
+                view.animate().cancel();
+                view.setAlpha(0f);
+                view.setTranslationY(dp(10));
+                view.animate().alpha(1f).translationY(0f).withLayer()
+                        .setDuration(260).setInterpolator(new AccelerateDecelerateInterpolator()).start();
+            }
+            scheduleDockHide();
+            scheduleContext();
+        } else {
+            handler.removeCallbacks(hideIdleDock);
+            for (View view : chrome) {
+                if (view == null) continue;
+                view.animate().cancel();
+                view.animate().alpha(0f).translationY(dp(10)).withLayer()
+                        .setDuration(190).setInterpolator(new AccelerateDecelerateInterpolator()).start();
+            }
+            handler.postDelayed(() -> {
+                if ((timerPanelOpen || wallpaperLibraryVisible || settingsPanel!=null || sceneLibraryVisible
+                        || inputSourcesVisible || timerOverlayPending)
+                        && homeContent != null) homeContent.setVisibility(View.INVISIBLE);
+            }, 200);
+        }
+    }
+
+    private void resetHomeChrome() {
+        restoreDockFocus();
+        if (resumeShelf!=null) resumeShelf.restoreFocus();
+        for (View view : new View[]{homeStatus, homeDock}) {
+            if (view == null) continue;
+            view.animate().cancel();
+            view.setAlpha(1f);
+            view.setTranslationY(0f);
+        }
+    }
+
+    private void scheduleContext() {
+        if (resumeShelf!=null && foreground && tileMenu==null && movingTile==null && !dockAutoHidden && canShowHomeChrome()
+                && getCurrentFocus() instanceof HomeTile) resumeShelf.dwell((HomeTile)getCurrentFocus());
+    }
+
+    private void scheduleDockHide() {
+        handler.removeCallbacks(hideIdleDock);
+        if (foreground && tileMenu == null && movingTile == null && !dockAutoHidden && canShowHomeChrome()
+                && homeContent.getVisibility() == View.VISIBLE)
+            handler.postDelayed(hideIdleDock, DOCK_IDLE_MS);
+    }
+
+    private void scheduleHomeScreensaver() {
+        handler.removeCallbacks(startIdleScreensaver);
+        int minutes = ScreenSaverPrefs.minutes(this);
+        if (settingsPanel==null && foreground && minutes > 0 && !RemoteKeyService.isConnected())
+            handler.postDelayed(startIdleScreensaver, minutes * 60_000L);
+    }
+
+    private void hideDockForIdle() {
+        if (!foreground || timerPanelOpen || timerOverlayPending || wallpaperLibraryVisible
+                || settingsPanel!=null || sceneLibraryVisible || inputSourcesVisible
+                || appsPanel != null || homeDock == null || dockAutoHidden) return;
+        dockAutoHidden = true;
+        lastDockFocus = getCurrentFocus();
+        if (resumeShelf!=null) resumeShelf.clearPreview(true);
+        if (resumeShelf != null && resumeShelf.isOpen()) resumeShelf.setVisibility(View.INVISIBLE);
+        View dock = homeDock;
+        dock.animate().cancel();
+        dock.animate().alpha(0f).translationY(dp(16)).withLayer().setDuration(220)
+                .withEndAction(() -> {
+                    if (dockAutoHidden) dock.setVisibility(View.INVISIBLE);
+                }).start();
+    }
+
+    private void restoreDockFocus() {
+        if (appsPanel != null || lastDockFocus == null || !lastDockFocus.isShown()) return;
+        if (lastDockFocus.requestFocus()) lastDockFocus = null;
+    }
+
+    private void revealDock() {
+        if (homeDock == null) return;
+        if (dockAutoHidden) {
+            dockAutoHidden = false;
+            homeDock.animate().cancel();
+            if (resumeShelf != null) resumeShelf.setVisibility(View.VISIBLE);
+            homeDock.setVisibility(View.VISIBLE);
+            homeDock.setAlpha(0f);
+            homeDock.setTranslationY(dp(16));
+            homeDock.animate().alpha(1f).translationY(0f).withLayer().setDuration(240).start();
+            restoreDockFocus();
+            scheduleContext();
+        }
+        scheduleDockHide();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (settingsPanel!=null) return super.dispatchKeyEvent(event);
+        if (controls!=null) {
+            if (event.getKeyCode()==KeyEvent.KEYCODE_MENU) {
+                if(event.getAction()==KeyEvent.ACTION_UP) closeControls();
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
+        int code = event.getKeyCode();
+        // Let Android handle held volume keys without dock animations or timer work
+        // on every repeat. TV remotes differ in how they deliver these events.
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN
+                || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
+                scheduleHomeScreensaver();
+            return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) scheduleHomeScreensaver();
+        if (event.getAction() == KeyEvent.ACTION_UP && code == dockWakeKey) {
+            dockWakeKey = KeyEvent.KEYCODE_UNKNOWN;
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && code == dockWakeKey) return true;
+        boolean confirmKey = code == KeyEvent.KEYCODE_DPAD_CENTER
+                || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+        if (pendingLaunch!=null) {
+            if (confirmKey) return true;
+            if (code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_DPAD_RIGHT ||
+                    code==KeyEvent.KEYCODE_DPAD_UP || code==KeyEvent.KEYCODE_DPAD_DOWN) cancelPendingLaunch();
+            if (event.getAction()==KeyEvent.ACTION_DOWN && code==KeyEvent.KEYCODE_BACK) {
+                cancelPendingLaunch();
+                dockWakeKey=code;
+                return true;
+            }
+        }
+        if (movingTile!=null && (confirmKey || code==KeyEvent.KEYCODE_BACK ||
+                code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_DPAD_RIGHT ||
+                code==KeyEvent.KEYCODE_DPAD_UP || code==KeyEvent.KEYCODE_DPAD_DOWN)) {
+            if (event.getAction()==KeyEvent.ACTION_DOWN) {
+                if (confirmKey || code==KeyEvent.KEYCODE_BACK) {
+                    if (event.getRepeatCount()==0) {
+                        dockWakeKey=code;
+                        finishMove(confirmKey);
+                    }
+                } else if (code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    shiftTile(code==KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                }
+            }
+            return true;
+        }
+        if (confirmKey && (heldTile!=null || longOkHandled)) {
+            if (event.getAction()==KeyEvent.ACTION_UP) {
+                View source=heldTile;
+                boolean click=!longOkHandled && !event.isCanceled();
+                cancelHold();
+                longOkHandled=false;
+                if (click && source!=null && source.isFocused() && source.isShown()) source.performClick();
+            } else if (!longOkHandled && event.isLongPress()) onHold.run();
+            return true;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && foreground && !timerPanelOpen
+                && !timerOverlayPending && !wallpaperLibraryVisible
+                && !inputSourcesVisible && appsPanel == null) {
+            if (dockAutoHidden) {
+                revealDock();
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN
+                        || code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
+                        || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+                        || code == KeyEvent.KEYCODE_BACK) {
+                    dockWakeKey = code;
+                    return true;
+                }
+            } else scheduleDockHide();
+        }
+        if (event.getAction()==KeyEvent.ACTION_DOWN && code!=KeyEvent.KEYCODE_BACK) clearUndo();
+        View focused=root.findFocus();
+        if (foreground && canShowHomeChrome() && tileMenu==null) {
+            if (code==KeyEvent.KEYCODE_MENU) {
+                if(event.getAction()==KeyEvent.ACTION_UP) openControls();
+                return true;
+            }
+            if(focused==centerButton && code>=KeyEvent.KEYCODE_DPAD_UP && code<=KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if(code==KeyEvent.KEYCODE_DPAD_DOWN && event.getAction()==KeyEvent.ACTION_DOWN) returnToShelf();
+                return true;
+            }
+        }
+        if (deferStatus && code==KeyEvent.KEYCODE_DPAD_UP && event.getAction()==KeyEvent.ACTION_DOWN) {
+            deferStatus=false;
+            bindResumeShelf(getPreferences(MODE_PRIVATE));
+        }
+        if (code==KeyEvent.KEYCODE_DPAD_UP && event.getAction()==KeyEvent.ACTION_DOWN
+                && (focused instanceof HomeTile || focused==appsAction) && tileMenu==null
+                && foreground && canShowHomeChrome()) {
+            if (event.getRepeatCount()==0) {
+                if (focused==appsAction || !resumeShelf.hasContent(focused) || !resumeShelf.show(focused)) focusControls();
+            }
+            return true;
+        }
+        if (confirmKey && tileMenu==null && ordinaryTile(focused) && foreground
+                && !timerPanelOpen && !timerOverlayPending && !inputSourcesVisible
+                && settingsPanel==null && !sceneLibraryVisible && !wallpaperLibraryVisible) {
+            if (event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
+                heldTile=focused;
+                if (jumpMode!=TvMotion.OFF) TvMotion.press(focused);
+                handler.postDelayed(onHold,android.view.ViewConfiguration.getLongPressTimeout());
+            }
+            return true;
+        }
+        if (tileMenu!=null && confirmKey && event.getRepeatCount()>0) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onBackPressed() {
+        if (controls!=null) { closeControls(); return; }
+        if (canShowHomeChrome() && centerButton.isFocused()) { returnToShelf(); return; }
+        if (settingsPanel!=null) { settingsPanel.onBackPressed(); return; }
+        if (pendingLaunch!=null) { cancelPendingLaunch(); return; }
+        if (movingTile!=null) { finishMove(false); return; }
+        if (resumeShelf!=null && resumeShelf.dismiss()) return;
+        if (tileMenu!=null) { tileMenu.back(); return; }
+        if (undoHide!=null) {
+            Runnable undo=undoHide;
+            clearUndo();
+            undo.run();
+            return;
+        }
+        if (appsPanel != null) {
+            if (catalogVisibility != null && catalogVisibility.managing) {
+                catalogVisibility.close();
+                return;
+            }
+            catalogVisibility = null;
+            panels.dismiss(root,appsPanel);
+            appsPanel = null;
+            homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            if (favoritesDirty) {
+                favoritesDirty = false;
+                // Rebuild only the shelf so editing favorites never restarts the wallpaper.
+                View caller = lastDockFocus;
+                if (caller instanceof HomeTile) lastShelfPackage = (String) caller.getTag();
+                boolean fromApps = caller == appsAction;
+                homeContent.removeView(homeDock);
+                lastDockFocus = buildDock(homeContent);
+                if (fromApps) lastDockFocus = appsAction;
+            }
+            if (canShowHomeChrome()) {
+                homeContent.setVisibility(View.VISIBLE);
+                resetHomeChrome();
+                TvMotion.enter(homeContent);
+            } else TvMotion.reset(homeContent);
+            scheduleDockHide();
+        }
+    }
+
+    static String initialFavorites(Context context) {
+        List<String> defaults = new ArrayList<>();
+        for (String pkg : new String[]{"com.gsgroup.tricoloronline", "top.rootu.lampa",
+                "com.google.android.youtube.tv"}) {
+            if (AppIconLoader.launchIntent(context.getPackageManager(),pkg) != null) defaults.add(pkg);
+        }
+        return TextUtils.join(",",defaults);
+    }
+
+    private void loadFavorites(SharedPreferences preferences) {
+        String saved = preferences.getString("favorite_packages",null);
+        if (saved == null) {
+            saved = initialFavorites(this);
+            preferences.edit().putString("favorite_packages",saved).apply();
+        }
+        favorites.clear();
+        for (String pkg : saved.split(","))
+            if (!pkg.isEmpty() && !favorites.contains(pkg)) favorites.add(pkg);
+    }
+
+    private List<String> availableFavorites() {
+        List<String> visible = new ArrayList<>();
+        for (String pkg : favorites) {
+            if (AppIconLoader.launchIntent(getPackageManager(),pkg) != null) visible.add(pkg);
+        }
+        return visible;
+    }
+
+    private List<ResolveInfo> installedApps() {
+        return installedApps(this);
+    }
+
+    static List<ResolveInfo> installedApps(Context context) {
+        PackageManager pm = context.getPackageManager();
+        List<ResolveInfo> found = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}) {
+            Intent query = new Intent(Intent.ACTION_MAIN).addCategory(category);
+            for (ResolveInfo item : pm.queryIntentActivities(query,0)) {
+                if (item.activityInfo == null || !item.activityInfo.exported || !item.activityInfo.enabled
+                        || !item.activityInfo.applicationInfo.enabled) continue;
+                String pkg=item.activityInfo.packageName;
+                if (!context.getPackageName().equals(pkg) && seen.add(pkg)) found.add(item);
+            }
+        }
+        found.sort(java.util.Comparator.comparing(item -> !STORE_PKG.equals(item.activityInfo.packageName)));
+        return found;
+    }
+
+    private void refreshSettingsShelf(SharedPreferences prefs) {
+        // Imports may replace favorites while the panel is open. Leave the live
+        // list alone on an ordinary Back instead of clearing and parsing it again.
+        String previous=favoritesAtSettingsOpen;
+        favoritesAtSettingsOpen=null;
+        if (!TextUtils.equals(previous,prefs.getString("favorite_packages",null))
+                || reflectionEnabled!=TileReflection.enabled(prefs)) {
+            refreshApplications();
+            return;
+        }
+        scheduleShelfCheck();
+    }
+
+    private void scheduleShelfCheck() {
+        int generation=resumeGeneration;
+        // Avoid competing with the first frames of the returning shelf.
+        handler.postDelayed(()->{
+            if (!foreground || generation!=resumeGeneration) return;
+            List<String> snapshot=new ArrayList<>(favorites);
+            List<String> shown=new ArrayList<>(shelfPackages);
+            iconLoader.checkShelf(snapshot,shown,()->{
+                if (foreground && generation==resumeGeneration && snapshot.equals(favorites)
+                        && shown.equals(shelfPackages) && movingTile==null && pendingLaunch==null)
+                    refreshApplications();
+            });
+        },TvMotion.FOCUS_MS+80L);
+    }
+
+    private void refreshApplications() {
+        finishMove(false);
+        loadFavorites(getPreferences(MODE_PRIVATE));
+        View focused = root.findFocus();
+        if (appsPanel != null && catalogVisibility != null) {
+            CatalogVisibility old = catalogVisibility;
+            List<ResolveInfo> now = installedApps();
+            boolean same = now.size()==old.cards.size();
+            for (int i=0;same && i<now.size();i++)
+                same=now.get(i).activityInfo.packageName.equals(old.cards.get(i).getTag());
+            if (!same) {
+                if (tileMenu != null) dismissTileMenu();
+                clearUndo();
+                focused=root.findFocus();
+                int index=Math.max(0,old.scroll.grid.indexOfChild(focused));
+                Object tag=focused==null?null:focused.getTag();
+                View caller=lastDockFocus;
+                root.removeView(appsPanel);
+                appsPanel=null;
+                showApps(old.editing[0],tag instanceof String ? (String)tag : null);
+                lastDockFocus=caller;
+                if (old.managing) {
+                    catalogVisibility.manageButton.performClick();
+                    catalogVisibility.display(old.hiddenTab,index);
+                }
+                if (!old.editing[0]) catalogVisibility.focusNear(tag,index);
+            }
+        }
+        if (!shelfPackages.equals(availableFavorites())
+                || reflectionEnabled != TileReflection.enabled(getPreferences(MODE_PRIVATE))) {
+            if (appsPanel != null) favoritesDirty=true;
+            else {
+                if (tileMenu != null) dismissTileMenu();
+                rebuildDock(lastDockFocus!=null ? lastDockFocus : root.findFocus(),0);
+            }
+        }
+    }
+
+    private void rebuildDock(View previous, int fallback) {
+        if (resumeShelf!=null) resumeShelf.dismiss();
+        boolean fromApps=previous==appsAction;
+        if (previous instanceof HomeTile) {
+            lastShelfPackage = (String)previous.getTag();
+            fallback = ((ViewGroup)previous.getParent()).indexOfChild(previous);
+        }
+        homeContent.removeView(homeDock);
+        View target = buildDock(homeContent);
+        if (controls!=null) {
+            dimDockForControls();
+            return;
+        }
+        ViewGroup shelf=(ViewGroup)((ViewGroup)homeDock).getChildAt(0);
+        if (fromApps) target=appsAction;
+        else if(previous==centerButton) target=centerButton;
+        else if (shelf.getChildCount()>0 && !shelfPackages.contains(lastShelfPackage))
+            target=shelf.getChildAt(Math.max(0,Math.min(fallback,shelf.getChildCount()-1)));
+        lastDockFocus=target;
+        favoritesDirty=false;
+        restoreDockFocus();
+    }
+
+    private boolean ordinaryTile(View view) {
+        return view instanceof HomeTile || (view instanceof CatalogTile && catalogVisibility!=null
+                && !catalogVisibility.managing && !catalogVisibility.editing[0]);
+    }
+
+    private void cancelHold() {
+        handler.removeCallbacks(onHold);
+        if (heldTile!=null && heldTile.isFocused()) {
+            if (heldTile instanceof HomeTile) animateDockFocus(heldTile,true);
+            else TvMotion.focus(heldTile,1.022f);
+        }
+        heldTile=null;
+    }
+
+    private void openTileMenu(View source) {
+        if (tileMenu!=null || !source.isShown() || !source.isFocused()) return;
+        panels.clear(root);
+        clearUndo();
+        handler.removeCallbacks(hideIdleDock);
+        tileSource=source;
+        String pkg=(String)source.getTag();
+        CatalogPreferences visibility=new CatalogPreferences(getPreferences(MODE_PRIVATE));
+        boolean hidden=visibility.hidden(pkg);
+        List<String> visible=availableFavorites();
+        tileMenu=new TileMenu(this,source.getContentDescription().toString(),
+                visible.indexOf(pkg),visible.size(),hidden,new TileMenu.Actions() {
+            @Override public void close() { dismissTileMenu(); }
+            @Override public void pin() {
+                close();
+                if (favorites.contains(pkg)) favorites.remove(pkg);
+                else if (favorites.size() < MAX_FAVORITES) favorites.add(pkg);
+                else {
+                    Toast.makeText(MainActivity.this,UiLanguage.text(R.string.ui_pin_up_to_9_apps,"На главной помещается до 9 приложений"),
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                saveFavorites();
+                if (appsPanel==null) rebuildDock(source,0);
+            }
+            @Override public void move() {
+                close();
+                beginMove(source,pkg);
+            }
+            @Override public void visibility() {
+                close();
+                int pos=catalogVisibility==null?0:catalogVisibility.scroll.grid.indexOfChild(source);
+                visibility.setHidden(pkg,!hidden);
+                if (catalogVisibility!=null) catalogVisibility.refreshNormal(pkg,pos);
+                if (hidden) {
+                    Toast.makeText(MainActivity.this,UiLanguage.text(R.string.ui_restored_to_catalog,"Возвращено в каталог"),Toast.LENGTH_SHORT).show();
+                } else {
+                    undoHide=() -> {
+                        visibility.setHidden(pkg,false);
+                        if (catalogVisibility!=null) catalogVisibility.refreshNormal(pkg,pos);
+                        else if (source.isShown()) source.requestFocus();
+                    };
+                    showUndo();
+                }
+            }
+        });
+        ViewGroup base=appsPanel==null ? homeContent : (ViewGroup)appsPanel;
+        base.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        root.addView(tileMenu,new FrameLayout.LayoutParams(-1,-1));
+        tileMenu.requestFocus();
+        TvMotion.enter(tileMenu);
+    }
+
+    private void beginMove(View caller,String pkg) {
+        if (appsPanel!=null && favoritesDirty) {
+            homeContent.removeView(homeDock);
+            buildDock(homeContent);
+            lastDockFocus=appsAction;
+            favoritesDirty=false;
+        }
+        ViewGroup shell=(ViewGroup)homeDock;
+        ViewGroup row=(ViewGroup)shell.getChildAt(0);
+        movingTile=row.findViewWithTag(pkg);
+        if (movingTile==null) return;
+        moveCaller=caller;
+        if (appsPanel!=null) {
+            appsPanel.setVisibility(View.INVISIBLE);
+            TvMotion.reset(homeContent);
+            homeContent.setVisibility(View.VISIBLE);
+            homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        }
+        handler.removeCallbacks(hideIdleDock);
+        if (resumeShelf!=null) resumeShelf.clearPreview(false);
+        shell.getChildAt(1).setVisibility(View.INVISIBLE);
+        shell.getChildAt(2).setAlpha(.45f);
+        movingTile.requestFocusFromTouch();
+        moveHint=text(UiLanguage.text(R.string.ui_move_ok_save_back_cancel,"←  →   Переместить     ·     OK   Сохранить     ·     Назад   Отменить"),15,Color.WHITE,false);
+        moveHint.setBackgroundResource(R.drawable.bg_glass_card);
+        moveHint.setPadding(dp(18),dp(10),dp(18),dp(10));
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin=dp(18)+Math.max(shell.getHeight(),dp(166));
+        root.addView(moveHint,lp);
+    }
+
+    // Move the neighbour so the selected view stays attached and keeps focus.
+    private void shiftTile(int direction) {
+        LinearLayout row=(LinearLayout)movingTile.getParent();
+        int from=row.indexOfChild(movingTile);
+        View neighbour=row.getChildAt(from+direction);
+        if (neighbour==null) return;
+        LinearLayout.LayoutParams slot=(LinearLayout.LayoutParams)movingTile.getLayoutParams();
+        int distance=direction*(movingTile.getWidth()+slot.leftMargin+slot.rightMargin);
+        if (row.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) distance=-distance;
+        row.removeView(neighbour);
+        row.addView(neighbour,from);
+        slideTile(movingTile,-distance);
+        slideTile(neighbour,distance);
+    }
+
+    private void slideTile(View tile,int offset) {
+        tile.setTranslationX(tile.getTranslationX()+offset);
+        tile.animate().translationX(0f).setDuration(125).setInterpolator(FOCUS_EASING).start();
+    }
+
+    private void finishMove(boolean save) {
+        if (movingTile==null) return;
+        ViewGroup row=(ViewGroup)movingTile.getParent();
+        if (save && row!=null && shelfPackages.equals(availableFavorites())) {
+            // Entries for temporarily unavailable apps retain their original slots.
+            int next=0;
+            for (int i=0;i<favorites.size();i++) {
+                if (shelfPackages.contains(favorites.get(i)))
+                    favorites.set(i,(String)row.getChildAt(next++).getTag());
+            }
+            saveFavorites();
+        }
+        root.removeView(moveHint);
+        moveHint=null;
+        View selected=movingTile;
+        movingTile=null;
+        if (appsPanel!=null) {
+            homeContent.setVisibility(View.INVISIBLE);
+            homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            appsPanel.setVisibility(View.VISIBLE);
+        }
+        rebuildDock(selected,0);
+        if (appsPanel!=null) {
+            lastDockFocus=appsAction;
+            moveCaller.requestFocusFromTouch();
+        }
+        moveCaller=null;
+        scheduleDockHide();
+        scheduleContext();
+    }
+
+    private void showUndo() {
+        if (catalogVisibility!=null) {
+            catalogVisibility.heading.setText(UiLanguage.text(R.string.ui_hidden_back_to_undo,"Скрыто  ·  Назад — отменить"));
+            catalogVisibility.heading.setTextSize(17);
+        } else {
+            undoMessage=text(UiLanguage.text(R.string.ui_hidden_from_catalog_back_to,"Скрыто из каталога    ·    Назад — отменить"),15,Color.WHITE,false);
+            undoMessage.setBackgroundResource(R.drawable.timer_overlay_focus);
+            undoMessage.setPadding(dp(18),dp(10),dp(18),dp(10));
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,
+                    Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+            lp.topMargin=dp(80);
+            root.addView(undoMessage,lp);
+        }
+        handler.postDelayed(expireUndo,6000);
+    }
+
+    private void dismissTileMenu() {
+        if (tileMenu==null) return;
+        ViewGroup base=appsPanel==null ? homeContent : (ViewGroup)appsPanel;
+        base.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        if (foreground && !timerOverlayPending) panels.dismiss(root,tileMenu);
+        else root.removeView(tileMenu);
+        tileMenu=null;
+        if (tileSource!=null) tileSource.requestFocus();
+        tileSource=null;
+        scheduleDockHide();
+    }
+
+    private void clearUndo() {
+        handler.removeCallbacks(expireUndo);
+        if (undoHide!=null && catalogVisibility!=null && !catalogVisibility.managing) {
+            catalogVisibility.heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
+            catalogVisibility.heading.setTextSize(26);
+        }
+        if (undoMessage!=null) root.removeView(undoMessage);
+        undoMessage=null;
+        undoHide=null;
+    }
+
+    private boolean companionTimersAvailable() {
+        try {
+            getPackageManager().getActivityInfo(new ComponentName("tv.nature.volume.boot",
+                    "tv.nature.volume.boot.TimerActivity"), 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException unavailable) {
+            return false;
+        }
+    }
+
+    private void openSettings(boolean visibilityReturn) {
+        if (settingsPanel!=null || !canShowHomeChrome()) return;
+        ++resumeGeneration;
+        deferStatus=false;
+        handler.removeCallbacks(refreshStatus);
+        handler.removeCallbacks(startIdleScreensaver);
+        handler.removeCallbacks(rotate);
+        if (frameSample!=null) frameSample.stop();
+        if (resumeShelf!=null) resumeShelf.clearPreview(false);
+        panels.clear(root);
+        TvMotion.reset(homeContent);
+        lastDockFocus=root.findFocus();
+        favoritesAtSettingsOpen=getPreferences(MODE_PRIVATE).getString("favorite_packages",null);
+        settingsPanel=new SettingsPanel(this,this::closeSettings);
+        updatePanelVisibility(true);
+        settingsPanel.show(root,visibilityReturn);
+        android.util.Log.d("KassatkaMotion","Settings panel opened");
+    }
+
+    private void closeSettings(int action) {
+        if (settingsPanel==null) return;
+        android.util.Log.d("KassatkaMotion","Settings panel closing");
+        settingsPanel.dispose();
+        settingsPanel=null;
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        jumpMode=TvMotion.mode(prefs);
+        if (foreground && (frameSample!=null)!=UsageStats.get(this).enabled()) {
+            frameSample=frameSample==null
+                    ? new HomeFrameSample(getWindow(),handler,UsageStats.get(this),motion) : null;
+        }
+        refreshSettingsShelf(prefs);
+        deferStatus=true;
+        restoringSettings=true;
+        updatePanelVisibility(false);
+        restoringSettings=false;
+        if (action==SettingsPanel.OPEN_VISIBILITY) {
+            visibilityFromSettings=true;
+            showApps();
+            catalogVisibility.manageButton.performClick();
+        } else if (action==SettingsPanel.OPEN_TIMERS) {
+            openTimers();
+        }
+        // Keep disk, network and media queries out of the focus animation.
+        int generation=resumeGeneration;
+        handler.postDelayed(()->{
+            if (!foreground || generation!=resumeGeneration) return;
+            wallpaperLibrary.reload();
+            applyWeatherPreferences(prefs);
+            if (deferStatus) bindResumeShelf(prefs);
+            deferStatus=false;
+            scheduleWallpaperRotation();
+            scheduleHomeScreensaver();
+            refreshStatus.run();
+        },400);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        closeControls();
+        if (settingsPanel!=null && !settingsPanel.inSetup()) closeSettings(SettingsPanel.CLOSE);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if (settingsPanel!=null) settingsPanel.onActivityResult(requestCode,resultCode,data);
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] results) {
+        super.onRequestPermissionsResult(code,names,results);
+        if (settingsPanel!=null) settingsPanel.onRequestPermissionsResult(code,names,results);
+    }
+
+    private void focusControls() {
+        View from=root.findFocus();
+        if (from==appsAction || from instanceof HomeTile) quickOrigin=from;
+        resumeShelf.dismiss();
+        if (root.findFocus() instanceof HomeTile) quickOrigin=root.findFocus();
+        centerButton.requestFocusFromTouch();
+    }
+
+    private void returnToShelf() {
+        View view=quickOrigin;
+        if(view==null || !view.isShown() || !view.isAttachedToWindow()){
+            ViewGroup shelf=(ViewGroup)((ViewGroup)homeDock).getChildAt(0);
+            view=shelf.getChildCount()==0?appsAction:shelf.getChildAt(0);
+        }
+        view.requestFocusFromTouch();
+    }
+
+    String quickNetwork() {
+        String network=networkLabel.getText().toString();
+        return "Wi-Fi".equals(network)?UiLanguage.text(R.string.ui_connected,"Подключено"):"LAN".equals(network)?UiLanguage.text(R.string.ui_ethernet,"Кабель"):network;
+    }
+
+    private String currentBackground() {
+        if(autoWeatherWallpaper) return UiLanguage.text(R.string.ui_weather,"По погоде");
+        WallpaperLibrary.Entry custom=wallpaperLibrary.get(wallpaperIndex);
+        if(custom!=null) return custom.name;
+        if(wallpaperIndex==RIVENDELL_WALLPAPER) {
+            SceneCatalog.Scene scene=new SceneStore(this).forRole(SceneStore.HOME);
+            return scene==null?UiLanguage.text(R.string.ui_rivendell,"Ривенделл"):scene.displayTitle();
+        }
+        String[] names={UiLanguage.text(R.string.ui_forest,"Лес"),UiLanguage.text(R.string.ui_mountains,"Горы"),UiLanguage.text(R.string.ui_valley,"Долина"),UiLanguage.text(R.string.ui_tent,"Палатка"),UiLanguage.text(R.string.ui_ocean,"Океан")};
+        return wallpaperIndex>=0 && wallpaperIndex<names.length?names[wallpaperIndex]:UiLanguage.text(R.string.ui_gallery,"Галерея");
+    }
+
+    private void openControls() {
+        if(!canShowHomeChrome() || tileMenu!=null || movingTile!=null || !foreground
+                || pendingLaunch!=null || launchedTile || root.getHeight()==0) return;
+        revealDock();
+        clearUndo();
+        cancelHold();
+        focusControls();
+        panels.clear(root);
+        handler.removeCallbacks(hideIdleDock);
+        handler.removeCallbacks(startIdleScreensaver);
+        handler.removeCallbacks(rotate);
+        int[] header=new int[2];
+        homeStatus.getLocationInWindow(header);
+        controls=new HomeControls(this,root.getWidth(),root.getHeight(),header[1]+homeStatus.getHeight(),currentBackground());
+        centerButton.setSelected(true);
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+        dimDockForControls();
+        controls.show();
+    }
+
+    private void dimDockForControls() {
+        sceneNotice.setAlpha(controls==null?1f:0f);
+        ViewGroup shell=(ViewGroup)homeDock;
+        ViewGroup shelf=(ViewGroup)shell.getChildAt(0);
+        for(int i=0;i<shelf.getChildCount();i++){
+            View tile=shelf.getChildAt(i);
+            int end=homeContent.getPaddingLeft()+shelf.getLeft()+tile.getRight();
+            tile.setAlpha(controls==null?1f:end>controls.leftEdge?0f:.72f);
+        }
+        appsAction.setAlpha(controls==null?1f:0f);
+    }
+
+    void closeControls() {
+        if(controls==null) return;
+        HomeControls current=controls;
+        controls=null;
+        current.dispose();
+        current.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        dimDockForControls();
+        centerButton.setSelected(false);
+        centerButton.requestFocusFromTouch();
+        panels.dismiss(root,current);
+        scheduleDockHide();
+        scheduleHomeScreensaver();
+        scheduleWallpaperRotation();
+    }
+
+    void quickSettings() {
+        closeControls();
+        openSettings(false);
+    }
+
+    void quickTimers() {
+        closeControls();
+        openTimers(true);
+    }
+
+    private void openTimers() { openTimers(false); }
+
+    private void openTimers(boolean sleep) {
+        if (RemoteKeyService.showGlassTimers(sleep)) return;
+        if (companionTimersAvailable()) {
+            try {
+                startActivity(new Intent().setClassName("tv.nature.volume.boot",
+                        "tv.nature.volume.boot.TimerActivity"));
+                return;
+            } catch (ActivityNotFoundException ignored) { }
+        }
+        startActivity(new Intent(this, TimerMenuActivity.class).putExtra("focus_sleep",sleep));
+    }
+
+    private String favoriteName(String pkg) {
+        switch (pkg) {
+            case "com.gsgroup.tricoloronline": return "Триколор Кино и ТВ";
+            case "top.rootu.lampa": return "Lampa";
+            case "ru.ivi.client": return "Иви";
+            case "ru.kinopoisk.tv": return "Кинопоиск";
+            case "com.google.android.youtube.tv": return "YouTube";
+            case "ru.rutube.app": return "Rutube";
+            default:
+                try { return getPackageManager().getApplicationLabel(
+                        getPackageManager().getApplicationInfo(pkg, 0)).toString(); }
+                catch (PackageManager.NameNotFoundException ignored) { return pkg; }
+        }
+    }
+
+    private void toggleFavorite(String pkg, TextView status) {
+        if (favorites.contains(pkg)) favorites.remove(pkg);
+        else {
+            if (favorites.size() >= MAX_FAVORITES) {
+                Toast.makeText(this, UiLanguage.text(R.string.ui_pin_up_to_9_apps,"На главной помещается до 9 приложений"), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            favorites.add(pkg);
+        }
+        saveFavorites();
+        updateFavoriteStatus(pkg, status);
+    }
+
+    private void saveFavorites() {
+        getPreferences(MODE_PRIVATE).edit()
+                .putString("favorite_packages", TextUtils.join(",", favorites)).apply();
+        if (catalogVisibility != null) {
+            for (CatalogTile card : catalogVisibility.cards) {
+                card.setPinned(favorites.contains(card.getTag()));
+            }
+        }
+        favoritesDirty = true;
+    }
+
+    private void updateFavoriteStatus(String pkg, TextView status) {
+        boolean selected = favorites.contains(pkg);
+        status.setText(favoriteName(pkg) + (selected
+                ? (" " + UiLanguage.text(R.string.ui_ok_to_unpin,"· OK — убрать с главной")) : (" " + UiLanguage.text(R.string.ui_ok_to_pin,"· OK — добавить на главную"))));
+    }
+
+    private void buildHome() {
+        handler.removeCallbacks(hideIdleDock);
+        dockAutoHidden = false;
+        lastDockFocus = null;
+        stopVideoWallpaper();
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(12, 20, 28));
+        // The opaque root already fills the window behind the wallpaper.
+        getWindow().setBackgroundDrawable(null);
+        wallpaperLayer = new FrameLayout(this);
+        root.addView(wallpaperLayer, new FrameLayout.LayoutParams(-1, -1));
+        wallpaper = new ImageView(this);
+        wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // Keep decoder buffers out of the launcher render pass. Cover the surface
+        // with the existing poster until the decoder has presented its first frame.
+        videoWallpaper = new SurfaceView(this);
+        videoWallpaper.setVisibility(View.GONE);
+        videoWallpaper.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) {
+                if (holder == videoWallpaper.getHolder()) startVideoWallpaper();
+            }
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) { }
+            @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                if (holder != videoWallpaper.getHolder()) return;
+                wallpaper.setVisibility(View.VISIBLE);
+                releaseVideoPlayer();
+            }
+        });
+        wallpaperLayer.addView(videoWallpaper, new FrameLayout.LayoutParams(-1, -1));
+        wallpaperLayer.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
+        campfireMotion = new CampfireMotionView();
+        wallpaperLayer.addView(campfireMotion, new FrameLayout.LayoutParams(-1, -1));
+        oceanMotion = new OceanMotionView();
+        root.addView(oceanMotion, new FrameLayout.LayoutParams(-1, -1));
+        weatherParticles = new WeatherParticlesView(this);
+        root.addView(weatherParticles, new FrameLayout.LayoutParams(-1, -1));
+
+        View scrim = new View(this);
+        GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x33000000, 0x08000000, 0x08000000, 0x2106111C, 0xA3050B15});
+        scrim.setBackground(fade);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        wallpaperDim = new View(this);
+        appliedDim = -1;
+        root.addView(wallpaperDim, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout content = new LinearLayout(this);
+        homeContent = content;
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(42), dp(26), dp(42), dp(10));
+        content.setClipChildren(false);
+        content.setClipToPadding(false);
+        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        LinearLayout statusCapsule = new LinearLayout(this);
+        homeStatus = statusCapsule;
+        statusCapsule.setGravity(Gravity.CENTER_VERTICAL);
+        statusCapsule.setPadding(dp(18), dp(5), dp(22), dp(5));
+        // Let the weather, network, and clock float over the wallpaper.
+        header.addView(statusCapsule, new LinearLayout.LayoutParams(-2, dp(54)));
+        weatherStatus = text("", 20, 0xFFE8F0F6, false);
+        weatherStatus.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        weatherStatus.setGravity(Gravity.CENTER);
+        weatherStatus.setVisibility(View.GONE);
+        LinearLayout.LayoutParams weatherParams = new LinearLayout.LayoutParams(-2, dp(42));
+        weatherParams.rightMargin = dp(11);
+        weatherStatus.setSingleLine();
+        weatherStatus.setEllipsize(TextUtils.TruncateAt.END);
+        weatherParams.weight=1;
+        statusCapsule.addView(weatherStatus, weatherParams);
+        networkStatus = new LinearLayout(this);
+        networkStatus.setOrientation(LinearLayout.HORIZONTAL);
+        networkStatus.setGravity(Gravity.CENTER);
+        networkStatus.setPadding(0, 0, 0, 0);
+        networkDot = new View(this);
+        GradientDrawable dotBackground = new GradientDrawable();
+        dotBackground.setShape(GradientDrawable.OVAL);
+        dotBackground.setColor(0xFF4ADE9C);
+        networkDot.setBackground(dotBackground);
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(10), dp(10));
+        dotParams.rightMargin = dp(7);
+        networkStatus.addView(networkDot, dotParams);
+        networkLabel = text(UiLanguage.text(R.string.ui_checking_network,"Проверка сети"), 14, 0xFFF4F8FB, false);
+        networkStatus.addView(networkLabel);
+        networkBars = new LinearLayout(this);
+        networkBars.setGravity(Gravity.BOTTOM);
+        LinearLayout.LayoutParams barsParams = new LinearLayout.LayoutParams(-2, dp(14));
+        barsParams.leftMargin = dp(8);
+        networkStatus.addView(networkBars, barsParams);
+        for (int i = 0; i < signalBars.length; i++) {
+            View bar = new View(this);
+            GradientDrawable barBackground = new GradientDrawable();
+            barBackground.setColor(0xFFF4FFFA);
+            barBackground.setCornerRadius(dp(2));
+            bar.setBackground(barBackground);
+            bar.setAlpha(0.25f);
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(dp(3), dp(5 + i * 3));
+            if (i > 0) barParams.leftMargin = dp(2);
+            networkBars.addView(bar, barParams);
+            signalBars[i] = bar;
+        }
+        LinearLayout.LayoutParams networkParams = new LinearLayout.LayoutParams(-2, dp(30));
+        networkParams.rightMargin = dp(16);
+        statusCapsule.addView(networkStatus, networkParams);
+        centerButton=HomeControls.trigger(this);
+        centerButton.setOnClickListener(v->openControls());
+        centerButton.setPadding(dp(8),dp(10),dp(8),dp(10));
+        LinearLayout.LayoutParams centerParams=new LinearLayout.LayoutParams(dp(40),dp(44));
+        centerParams.rightMargin=dp(12);
+        statusCapsule.addView(centerButton,centerParams);
+        LinearLayout clockColumn = new LinearLayout(this);
+        clockColumn.setOrientation(LinearLayout.VERTICAL);
+        clockColumn.setGravity(Gravity.LEFT);
+        TextClock clock = new TextClock(this);
+        clock.setFormat24Hour("HH:mm");
+        clock.setTextColor(Color.WHITE);
+        clock.setTextSize(20);
+        clock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        clock.setGravity(Gravity.LEFT);
+        clockColumn.addView(clock);
+        TextView date = new TextView(this);
+        java.util.Locale locale=getResources().getConfiguration().getLocales().get(0);
+        String pattern=android.text.format.DateFormat.getBestDateTimePattern(locale,"MMMEd");
+        java.time.format.DateTimeFormatter calendarFormat=java.time.format.DateTimeFormatter.ofPattern(pattern,locale);
+        date.setText(calendarFormat.format(java.time.LocalDate.now()));
+        clock.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {}
+            public void afterTextChanged(android.text.Editable s) {
+                String today=calendarFormat.format(java.time.LocalDate.now());
+                if (!today.contentEquals(date.getText())) date.setText(today);
+            }
+        });
+        date.setTextColor(0xFFAFC6D8);
+        date.setTextSize(12);
+        date.setGravity(Gravity.LEFT);
+        clockColumn.addView(date);
+        statusCapsule.addView(clockColumn);
+        restoreCachedWeather();
+
+        sceneNotice=text("",15,Color.WHITE,true);
+        sceneNotice.setBackgroundResource(R.drawable.bg_glass_card);
+        sceneNotice.setPadding(dp(16),dp(8),dp(16),dp(8));
+        sceneNotice.setVisibility(View.GONE);
+        LinearLayout.LayoutParams noticeParams=new LinearLayout.LayoutParams(-2,-2);
+        noticeParams.gravity=Gravity.END;
+        content.addView(sceneNotice,noticeParams);
+
+        resumeShelf = new ResumeShelf(this, () -> launch(EmbyResume.CLIENT));
+        resumeShelf.onTop(this::focusControls);
+        View spacer = resumeShelf;
+        content.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        View initialFocus = buildDock(content);
+        setContentView(root);
+        initialFocus.requestFocus();
+        scheduleDockHide();
+    }
+
+    private View buildDock(LinearLayout content) {
+        quickOrigin=null;
+        FrameLayout dockShell = new FrameLayout(this);
+        homeDock = dockShell;
+        dockShell.setClipChildren(false);
+        dockShell.setClipToPadding(false);
+        dockShell.setPadding(0, dp(8), 0, dp(6));
+        content.addView(dockShell, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout dock = new LinearLayout(this);
+        dock.setClipChildren(false);
+        dock.setClipToPadding(false);
+        FrameLayout reflectionRow = new FrameLayout(this);
+        LinearLayout actions = new LinearLayout(this);
+        shelfPackages=availableFavorites();
+        int count = shelfPackages.size();
+        reflectionEnabled=TileReflection.enabled(getPreferences(MODE_PRIVATE));
+        TileReflection reflection=reflectionEnabled ? new TileReflection(this,dock) : null;
+        int horizontalMargin = dp(4);
+        int availableWidth = getResources().getDisplayMetrics().widthPixels
+                - content.getPaddingLeft() - content.getPaddingRight();
+        int cardWidth=Math.min(dp(164),availableWidth/(count+1)-2*horizontalMargin);
+        int slot=cardWidth+2*horizontalMargin;
+        int offset=(availableWidth-slot*(count+1))/2;
+        int cardHeight = Math.round(cardWidth * 9f / 16f);
+        if (reflection!=null) reflectionRow.addView(reflection,new FrameLayout.LayoutParams(cardWidth,-1));
+        for (int i = 0; i < count; i++) {
+            String pkg = shelfPackages.get(i);
+            String name = systemAppName(pkg);
+            FrameLayout card = dockCard(pkg, name, cardWidth);
+            ((HomeTile)card).reflection=reflection;
+            LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(cardWidth, cardHeight);
+            tile.setMargins(horizontalMargin, 0, horizontalMargin, 0);
+            dock.addView(card, tile);
+        }
+        int shelfHeight=cardHeight;
+        FrameLayout.LayoutParams shelfParams=new FrameLayout.LayoutParams(slot*count,cardHeight);
+        shelfParams.leftMargin=offset;
+        dockShell.addView(dock,shelfParams);
+        FrameLayout.LayoutParams mirrorSpace=new FrameLayout.LayoutParams(-1,dp(30));
+        mirrorSpace.topMargin=shelfHeight;
+        dockShell.addView(reflectionRow,mirrorSpace);
+        actions.setClipChildren(false);
+        TileReflection appsMirror=reflectionEnabled ? new TileReflection(this,actions) : null;
+        if (appsMirror!=null) reflectionRow.addView(appsMirror,new FrameLayout.LayoutParams(cardWidth,-1));
+        appsAction=appsShortcut(cardWidth,cardHeight,appsMirror);
+        actions.addView(appsAction,cardWidth,cardHeight);
+        FrameLayout.LayoutParams shortcut=new FrameLayout.LayoutParams(cardWidth,cardHeight);
+        shortcut.leftMargin=offset+slot*count+horizontalMargin;
+        dockShell.addView(actions,shortcut);
+        appsAction.setOnKeyListener((v,key,e)->{
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT && count>0 && e.getAction()==KeyEvent.ACTION_DOWN)
+                dock.getChildAt(count-1).requestFocusFromTouch();
+            return key==KeyEvent.KEYCODE_DPAD_RIGHT || key==KeyEvent.KEYCODE_DPAD_LEFT
+                    || key==KeyEvent.KEYCODE_DPAD_DOWN;
+        });
+        if (count==0) return appsAction;
+        View previous=dock.getChildAt(0);
+        for(int i=0;i<count;i++){
+            View tile=dock.getChildAt(i);
+            tile.setNextFocusDownId(appsAction.getId());
+            tile.setOnKeyListener((v,key,event)->{
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN || (key==KeyEvent.KEYCODE_DPAD_RIGHT && v==dock.getChildAt(count-1))){
+                    if(event.getAction()==KeyEvent.ACTION_DOWN){
+                        lastShelfPackage=(String)v.getTag();
+                        appsAction.requestFocusFromTouch();
+                    }
+                    return true;
+                }
+                return key==KeyEvent.KEYCODE_DPAD_LEFT && v==dock.getChildAt(0);
+            });
+            if(tile.getTag().equals(lastShelfPackage)) previous=tile;
+        }
+        return previous;
+    }
+
+    private String systemAppName(String pkg) {
+        try {
+            PackageManager packages = getPackageManager();
+            return packages.getApplicationLabel(packages.getApplicationInfo(pkg, 0)).toString();
+        } catch (PackageManager.NameNotFoundException missing) {
+            return favoriteName(pkg);
+        }
+    }
+
+    private FrameLayout dockCard(String pkg, String name, int width) {
+        HomeTile card = new HomeTile(this);
+        card.bind(pkg, name, width, iconLoader);
+        card.setId(View.generateViewId());
+        card.setFocusable(true);
+        card.setClickable(true);
+        card.setTag(pkg);
+        card.setElevation(dp(2));
+        card.setOnClickListener(v -> launchTile(v,pkg));
+        card.setOnFocusChangeListener((v, focused) -> {
+            // Android can briefly give the first tile focus while its parent
+            // becomes visible. Only animate the actual returning button.
+            if (restoringSettings && lastDockFocus!=null && lastDockFocus!=v) return;
+            if (focused && foreground && frameSample!=null && ValueAnimator.areAnimatorsEnabled())
+                frameSample.sample(TvMotion.FOCUS_MS,false);
+            animateDockFocus(v, focused);
+            v.setElevation(focused ? dp(10) : dp(2));
+            card.refreshReflection();
+            if (focused) scheduleContext();
+            else if (resumeShelf!=null) resumeShelf.clearPreview(true);
+        });
+        return card;
+    }
+
+    private void animateDockFocus(View view, boolean focused) {
+        // Keep the focus animation on Android's render thread and land on whole
+        // horizontal pixels without relaying out neighbouring cards.
+        TvMotion.focus(view,focused ? TvMotion.dockScale(view) : 1f);
+    }
+
+    private TextView editButton(String label) {
+        TextView button = text(label, 14, Color.WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(17), dp(9), dp(17), dp(9));
+        button.setMinHeight(dp(42));
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setBackgroundResource(R.drawable.selector_timer_item);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        button.setLayoutParams(lp);
+        return button;
+    }
+
+    private View appsShortcut(int width,int height,TileReflection mirror) {
+        FrameLayout button=new FrameLayout(this);
+        button.setId(View.generateViewId());
+        button.setContentDescription(UiLanguage.text(R.string.ui_apps,"Приложения"));
+        button.setFocusable(true);
+        button.setClipChildren(false);
+        FrameLayout art=HomeTile.addSurface(button,width,dp(5),dp(2),true);
+        ImageView grid=new ImageView(this);
+        grid.setImageResource(R.drawable.dock_apps);
+        int box=Math.round(height*.70f);
+        art.addView(grid,new FrameLayout.LayoutParams(box,box,Gravity.CENTER));
+
+        button.setOnClickListener(v->{v.requestFocusFromTouch();showApps();});
+        button.setOnFocusChangeListener((v,focused)->{
+            animateDockFocus(v,focused);
+            if(mirror!=null) mirror.align();
+        });
+        return button;
+    }
+
+    private void showApps() {
+        showApps(false, null);
+    }
+
+    private void showApps(boolean initialEdit, String initialFocusPackage) {
+        if (appsPanel != null) return;
+        handler.removeCallbacks(hideIdleDock);
+        lastDockFocus = getCurrentFocus();
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        panels.clear(root);
+        if (homeContent.isShown()) TvMotion.hideHome(homeContent);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(32), dp(21), dp(32), dp(22));
+        panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x99061120, 0x66061120, 0x59061120}));
+        LinearLayout top = new LinearLayout(this);
+        top.setPadding(dp(5), 0, dp(5), 0);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        TextView heading = text(UiLanguage.text(R.string.ui_all_apps,"Все приложения"), 26, Color.WHITE, true);
+        top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView toggleButton = editButton(initialEdit ? UiLanguage.text(R.string.ui_done,"Готово") : UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
+        toggleButton.setId(View.generateViewId());
+        top.addView(toggleButton);
+        TextView status = text("", 14, 0xFFCAD6E2, false);
+        status.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        status.setSingleLine(true);
+        status.setEllipsize(TextUtils.TruncateAt.END);
+        status.setPadding(dp(5), 0, dp(5), 0);
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
+        statusParams.topMargin = dp(8);
+        panel.addView(status, statusParams);
+        final boolean[] editMode = {initialEdit};
+        final boolean[] moving = {false};
+        final List<String> moveStart = new ArrayList<>();
+        TextView stripHint = text(UiLanguage.text(R.string.ui_on_home,"На главной"), 16, Color.WHITE, true);
+        stripHint.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
+        hintParams.topMargin = dp(8);
+        hintParams.leftMargin = dp(5);
+        panel.addView(stripHint, hintParams);
+        HorizontalScrollView favoriteScroll = new HorizontalScrollView(this);
+        favoriteScroll.setHorizontalScrollBarEnabled(false);
+        favoriteScroll.setFocusable(false);
+        favoriteScroll.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        LinearLayout.LayoutParams favoriteScrollParams = new LinearLayout.LayoutParams(-1, dp(72));
+        favoriteScrollParams.topMargin = dp(4);
+        panel.addView(favoriteScroll, favoriteScrollParams);
+        LinearLayout favoriteStrip = new LinearLayout(this);
+        favoriteStrip.setOrientation(LinearLayout.HORIZONTAL);
+        favoriteStrip.setPadding(dp(5), 0, dp(5), 0);
+        favoriteScroll.addView(favoriteStrip);
+        CatalogScrollView scroll = new CatalogScrollView(this);
+        GridLayout grid = scroll.grid;
+        CatalogVisibility visibility = new CatalogVisibility(top, heading, toggleButton, status, scroll,
+                () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, false));
+        catalogVisibility = visibility;
+        visibility.editing=editMode;
+        visibility.manageButton.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
+        toggleButton.setOnClickListener(v -> {
+            editMode[0] = !editMode[0];
+            visibility.manageButton.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
+            moving[0] = false;
+            moveStart.clear();
+            toggleButton.setText(editMode[0] ? UiLanguage.text(R.string.ui_done,"Готово") : UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
+            status.setVisibility(editMode[0] ? View.VISIBLE : View.GONE);
+            stripHint.setVisibility(editMode[0] ? View.VISIBLE : View.GONE);
+            favoriteScroll.setVisibility(editMode[0] ? View.VISIBLE : View.GONE);
+            if (editMode[0]) renderFavoriteStrip(favoriteStrip, status,
+                    toggleButton, grid, moving, moveStart, null);
+            updateEditorFocusLinks(toggleButton, grid, favoriteStrip, editMode[0]);
+            if (editMode[0] && !availableFavorites().isEmpty())
+                favoriteStrip.getChildAt(0).requestFocus();
+            else if (grid.getChildCount() > 0) grid.getChildAt(0).requestFocus();
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
+        sp.topMargin = dp(10);
+        panel.addView(scroll, sp);
+        for (ResolveInfo item : installedApps()) {
+            String pkg = item.activityInfo.packageName;
+            CharSequence label = item.loadLabel(getPackageManager());
+            String name = label == null ? "" : label.toString().trim();
+            if (name.isEmpty()) name = systemAppName(pkg);
+            CatalogTile card = new CatalogTile(this, pkg, name, false, iconLoader);
+            card.setTag(pkg);
+            card.setOnClickListener(v -> {
+                if (visibility.managing) {
+                    visibility.change(card);
+                } else if (editMode[0]) {
+                    toggleFavorite(pkg, status);
+                    renderFavoriteStrip(favoriteStrip, status,
+                            toggleButton, grid, moving, moveStart, null);
+                    updateEditorFocusLinks(toggleButton, grid, favoriteStrip, true);
+                }
+                else launchTile(v,pkg);
+            });
+            card.setOnFocusChangeListener((v, focused) -> {
+                card.refreshFocus();
+                TvMotion.focus(v,focused ? 1.022f:1f);
+                if (focused && visibility.managing) visibility.describe(card);
+                if (focused && editMode[0]) updateFavoriteStatus(pkg, status);
+            });
+            visibility.register(card);
+        }
+        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-1, -1);
+        root.addView(panel, fp);
+        appsPanel = panel;
+        TvMotion.enter(panel);
+        if (initialEdit) renderFavoriteStrip(favoriteStrip, status,
+                toggleButton, grid, moving, moveStart, initialFocusPackage);
+        updateEditorFocusLinks(toggleButton, grid, favoriteStrip, initialEdit);
+        if (initialEdit && !availableFavorites().isEmpty()) {
+            View focus = favoriteStrip.getChildAt(0);
+            for (int i = 0; i < favoriteStrip.getChildCount(); i++) {
+                if (initialFocusPackage != null && initialFocusPackage.equals(
+                        favoriteStrip.getChildAt(i).getTag())) {
+                    focus = favoriteStrip.getChildAt(i);
+                    break;
+                }
+            }
+            focus.requestFocus();
+        } else if (grid.getChildCount() > 0) grid.getChildAt(0).requestFocus();
+        else toggleButton.requestFocus();
+    }
+
+    private final class CatalogVisibility {
+        private final CatalogPreferences preferences = new CatalogPreferences(getPreferences(MODE_PRIVATE));
+        private final List<CatalogTile> cards = new ArrayList<>();
+        private final TextView heading, editor, status, manageButton, shown, hidden, done;
+        private final CatalogScrollView scroll;
+        private final Runnable restoreLinks;
+        private boolean managing, hiddenTab;
+        private boolean[] editing;
+
+        void focusNear(Object tag, int position) {
+            GridLayout grid=scroll.grid;
+            View target=tag==null?null:grid.findViewWithTag(tag);
+            if (target!=null) target.requestFocus();
+            else if (grid.getChildCount()>0)
+                grid.getChildAt(Math.max(0,Math.min(position,grid.getChildCount()-1))).requestFocus();
+            else (managing ? (hiddenTab ? hidden : shown) : manageButton).requestFocus();
+        }
+
+        void refreshNormal(String pkg,int position) {
+            manageButton.requestFocus();
+            populate(false);
+            restoreLinks.run();
+            focusNear(pkg,position);
+        }
+        private CatalogTile returnTile;
+
+        CatalogVisibility(LinearLayout top, TextView heading, TextView editor, TextView status,
+                          CatalogScrollView scroll, Runnable restoreLinks) {
+            this.heading = heading;
+            this.editor = editor;
+            this.status = status;
+            this.scroll = scroll;
+            this.restoreLinks = restoreLinks;
+            manageButton = button(top, UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
+            shown = button(top, UiLanguage.text(R.string.ui_in_catalog,"В каталоге"));
+            hidden = button(top, UiLanguage.text(R.string.ui_hidden,"Скрытые"));
+            done = button(top, UiLanguage.text(R.string.ui_done,"Готово"));
+            manageButton.setVisibility(View.VISIBLE);
+            manageButton.setNextFocusRightId(editor.getId());
+            editor.setNextFocusLeftId(manageButton.getId());
+            manageButton.setOnClickListener(v -> {
+                managing = true;
+                returnTile = null;
+                heading.setText(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
+                editor.setVisibility(View.GONE);
+                manageButton.setVisibility(View.GONE);
+                shown.setVisibility(View.VISIBLE);
+                hidden.setVisibility(View.VISIBLE);
+                done.setVisibility(View.VISIBLE);
+                status.setVisibility(View.VISIBLE);
+                display(false, 0);
+            });
+            shown.setOnClickListener(v -> display(false, 0));
+            hidden.setOnClickListener(v -> display(true, 0));
+            done.setOnClickListener(v -> close());
+        }
+
+        private TextView button(LinearLayout top, String title) {
+            TextView button = editButton(title);
+            button.setId(View.generateViewId());
+            button.setVisibility(View.GONE);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = dp(9);
+            top.addView(button, top.indexOfChild(editor), lp);
+            return button;
+        }
+
+        void register(CatalogTile card) {
+            card.setPinned(favorites.contains(card.getTag()));
+            cards.add(card);
+            if (!preferences.hidden((String) card.getTag())) scroll.addTile(card);
+        }
+
+        void describe(CatalogTile card) {
+            if (!hiddenTab) returnTile = card;
+            status.setText((hiddenTab ? UiLanguage.text(R.string.ui_ok_to_show,"OK — Показать") : UiLanguage.text(R.string.ui_ok_to_hide,"OK — Скрыть"))
+                    + "   ·   " + card.getContentDescription() + ("   " + UiLanguage.text(R.string.ui_favorites_stay_unchanged,"·   Избранное не изменится")));
+        }
+
+        void change(CatalogTile card) {
+            int position = scroll.grid.indexOfChild(card);
+            if (position < 0) return;
+            preferences.setHidden((String) card.getTag(), !hiddenTab);
+            returnTile = hiddenTab ? card : null;
+            display(hiddenTab, position);
+        }
+
+        private void populate(boolean showHidden) {
+            scroll.grid.removeAllViews();
+            for (CatalogTile card : cards) {
+                if (preferences.hidden((String) card.getTag()) == showHidden) scroll.addTile(card);
+            }
+        }
+
+        private void display(boolean showHidden, int position) {
+            hiddenTab = showHidden;
+            TextView active = hiddenTab ? hidden : shown;
+            active.requestFocus();
+            populate(hiddenTab);
+            GridLayout grid = scroll.grid;
+            int count = grid.getChildCount();
+            int hiddenCount = hiddenTab ? count : cards.size() - count;
+            shown.setText((UiLanguage.text(R.string.ui_in_catalog,"В каталоге") + "  ") + (cards.size() - hiddenCount));
+            hidden.setText((UiLanguage.text(R.string.ui_hidden,"Скрытые") + "  ") + hiddenCount);
+            shown.setTextColor(hiddenTab ? 0xFFCED8E6 : 0xFF86DEFF);
+            hidden.setTextColor(hiddenTab ? 0xFF86DEFF : 0xFFCED8E6);
+            int first = count == 0 ? View.NO_ID : grid.getChildAt(0).getId();
+            shown.setNextFocusDownId(first);
+            hidden.setNextFocusDownId(first);
+            done.setNextFocusDownId(first);
+            for (int i = 0; i < Math.min(count, grid.getColumnCount()); i++)
+                grid.getChildAt(i).setNextFocusUpId(active.getId());
+            if (count == 0) {
+                status.setText(hiddenTab ? UiLanguage.text(R.string.ui_no_hidden_apps,"Скрытых приложений нет") : UiLanguage.text(R.string.ui_open_hidden_to_restore_apps,"Откройте «Скрытые», чтобы вернуть приложения"));
+                return;
+            }
+            grid.getChildAt(Math.min(position, count - 1)).requestFocus();
+        }
+
+        void close() {
+            managing = false;
+            if (visibilityFromSettings) {
+                visibilityFromSettings=false;
+                MainActivity.this.onBackPressed();
+                openSettings(true);
+                return;
+            }
+            heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
+            editor.setVisibility(View.VISIBLE);
+            manageButton.setVisibility(View.VISIBLE);
+            manageButton.requestFocus();
+            shown.setVisibility(View.GONE);
+            hidden.setVisibility(View.GONE);
+            done.setVisibility(View.GONE);
+            status.setVisibility(View.GONE);
+            status.setText("");
+            populate(false);
+            restoreLinks.run();
+            if (returnTile != null && returnTile.getParent() == scroll.grid) returnTile.requestFocus();
+            else if (scroll.grid.getChildCount() > 0) scroll.grid.getChildAt(0).requestFocus();
+        }
+    }
+
+    private void updateEditorFocusLinks(TextView toggleButton, GridLayout grid,
+                                        LinearLayout favoriteStrip, boolean editing) {
+        // The favorite cards exist only after the editor has rendered the strip.
+        // Hidden editor children must not participate in normal list navigation.
+        int favoriteCount = editing && favoriteStrip.getChildAt(0) instanceof CatalogTile
+                ? favoriteStrip.getChildCount() : 0;
+        View firstFavorite = favoriteCount > 0 ? favoriteStrip.getChildAt(0) : null;
+        View firstGrid = grid.getChildCount() > 0 ? grid.getChildAt(0) : null;
+        if (firstFavorite != null) toggleButton.setNextFocusDownId(firstFavorite.getId());
+        else if (firstGrid != null) toggleButton.setNextFocusDownId(firstGrid.getId());
+        else toggleButton.setNextFocusDownId(toggleButton.getId());
+        int upId = firstFavorite != null ? firstFavorite.getId() : toggleButton.getId();
+        int columns = grid.getColumnCount();
+        for (int i = 0; i < Math.min(columns, grid.getChildCount()); i++)
+            grid.getChildAt(i).setNextFocusUpId(upId);
+        for (int i = 0; i < favoriteCount; i++) {
+            View card = favoriteStrip.getChildAt(i);
+            card.setNextFocusUpId(toggleButton.getId());
+            if (firstGrid != null)
+                card.setNextFocusDownId(grid.getChildAt(Math.min(i,
+                        Math.min(columns - 1, grid.getChildCount() - 1))).getId());
+            if (i > 0) card.setNextFocusLeftId(favoriteStrip.getChildAt(i - 1).getId());
+            if (i + 1 < favoriteCount)
+                card.setNextFocusRightId(favoriteStrip.getChildAt(i + 1).getId());
+        }
+    }
+
+    private void renderFavoriteStrip(LinearLayout strip, TextView status,
+                                     TextView toggleButton, GridLayout grid,
+                                     boolean[] moving, List<String> moveStart,
+                                     String focusPackage) {
+        strip.removeAllViews();
+        List<String> visible=availableFavorites();
+        if (visible.isEmpty()) {
+            strip.addView(text(UiLanguage.text(R.string.ui_add_apps_from_the_list,"Добавьте приложения из списка ниже"), 15,
+                    0xFFCAD6E2, false));
+            return;
+        }
+        for (String pkg : visible) {
+            CatalogTile card = new CatalogTile(this, pkg, favoriteName(pkg), true, iconLoader);
+            card.setTag(pkg);
+            card.setOnClickListener(v -> { });
+            card.setOnFocusChangeListener((v, focused) -> {
+                card.refreshFocus();
+                if (focused) status.setText(favoriteName(pkg) + (moving[0]
+                        ? (" " + UiLanguage.text(R.string.ui_move_ok_pin_back_cancel,"· ← → переместить · OK — закрепить · Назад — отменить"))
+                        : (" " + UiLanguage.text(R.string.ui_ok_move_add_apps,"· OK — переместить · ↓ — добавить приложения"))));
+            });
+            card.setOnKeyListener((v, code, event) -> {
+                boolean confirm = code == KeyEvent.KEYCODE_DPAD_CENTER
+                        || code == KeyEvent.KEYCODE_ENTER
+                        || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
+                boolean moveKey = code == KeyEvent.KEYCODE_DPAD_LEFT
+                        || code == KeyEvent.KEYCODE_DPAD_RIGHT;
+                boolean cancel = code == KeyEvent.KEYCODE_BACK;
+                if (!confirm && !(moving[0] && (moveKey || cancel
+                        || code == KeyEvent.KEYCODE_DPAD_UP
+                        || code == KeyEvent.KEYCODE_DPAD_DOWN))) return false;
+                if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0)
+                    return true;
+                if (confirm) {
+                    if (moving[0]) {
+                        moving[0] = false;
+                        moveStart.clear();
+                    } else {
+                        moveStart.clear();
+                        moveStart.addAll(favorites);
+                        moving[0] = true;
+                    }
+                } else if (cancel) {
+                    favorites.clear();
+                    favorites.addAll(moveStart);
+                    saveFavorites();
+                    moveStart.clear();
+                    moving[0] = false;
+                } else if (moveKey) {
+                    int from = visible.indexOf(pkg);
+                    int to = from + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                    if (from >= 0 && to >= 0 && to < visible.size()) {
+                        Collections.swap(favorites, favorites.indexOf(pkg), favorites.indexOf(visible.get(to)));
+                        saveFavorites();
+                    }
+                } else return true;
+                renderFavoriteStrip(strip, status, toggleButton, grid,
+                        moving, moveStart, pkg);
+                updateEditorFocusLinks(toggleButton, grid, strip, true);
+                return true;
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(112), dp(62));
+            params.rightMargin = dp(10);
+            strip.addView(card, params);
+        }
+        if (focusPackage != null) {
+            for (int i = 0; i < strip.getChildCount(); i++) {
+                View card = strip.getChildAt(i);
+                if (focusPackage.equals(card.getTag())) {
+                    card.requestFocus();
+                    break;
+                }
+            }
+        }
+    }
+
+    private void cancelPendingLaunch() {
+        if (pendingLaunch!=null) {
+            if (!launchedTile && frameSample!=null) frameSample.cancelJump();
+            motion.cancel();
+            pendingLaunch.run();
+        }
+        pendingLaunch=null;
+    }
+
+    private void launchTile(View tile,String pkg) {
+        if (pendingLaunch!=null) return;
+        boolean disabled=jumpMode==TvMotion.SYSTEM && !ValueAnimator.areAnimatorsEnabled();
+        motion.begin(tile instanceof HomeTile,disabled?"disabled":MotionDiagnostics.modeName(jumpMode));
+        if (disabled || jumpMode==TvMotion.OFF) {
+            dispatchTile(pkg,null);
+            return;
+        }
+        if (frameSample!=null && tile instanceof HomeTile) frameSample.sample(TvMotion.JUMP_MS,true);
+        AppIconLoader.LaunchTarget target=iconLoader.prepareLaunch(pkg);
+        boolean fromFocus=tile.isFocused();
+        Runnable landed=()->{
+            if (!foreground || !tile.isShown() || (fromFocus && !tile.isFocused()) || timerOverlayPending || timerPanelOpen) {
+                cancelPendingLaunch();
+                return;
+            }
+            launchedTile=dispatchTile(pkg,target.ready());
+            if (!launchedTile) cancelPendingLaunch();
+        };
+        Runnable finished=()->pendingLaunch=null;
+        if (jumpMode==TvMotion.ALWAYS) {
+            TvMotion.LocalJump jump=new TvMotion.LocalJump(tile,landed,finished);
+            pendingLaunch=jump::cancel;
+            jump.start();
+        } else {
+            ValueAnimator jump=TvMotion.jump(tile,landed,finished);
+            pendingLaunch=jump::cancel;
+            jump.start();
+        }
+    }
+
+    private boolean dispatchTile(String pkg,Intent prepared) {
+        motion.launching();
+        boolean ok=launch(pkg,prepared);
+        motion.launched(ok);
+        return ok;
+    }
+
+    private boolean launch(String pkg) {
+        return launch(pkg,null);
+    }
+
+    private boolean launch(String pkg,Intent prepared) {
+        Intent intent = prepared!=null ? prepared : AppIconLoader.launchIntent(getPackageManager(), pkg);
+        if (intent != null) {
+            try {
+                if (ValueAnimator.areAnimatorsEnabled()) {
+                    startActivity(intent,android.app.ActivityOptions.makeCustomAnimation(this,
+                            R.anim.app_arrive,R.anim.home_recede).toBundle());
+                } else startActivity(intent);
+                return true;
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                DiagnosticLog.add(this, "Application launch unavailable");
+            }
+        }
+        Toast.makeText(this, UiLanguage.text(R.string.ui_app_unavailable_check_that_it,"Приложение недоступно. Проверьте, установлено ли оно и включено ли."),
+                Toast.LENGTH_LONG).show();
+        refreshApplications();
+        return false;
+    }
+
+    private void showWallpaper(int index) {
+        stopVideoWallpaper();
+        stopWallpaperMotion();
+        weatherSceneActive = false;
+        weatherVideo = null;
+        homeVideo = null;
+        weatherSceneResource = 0;
+        if (weatherParticles != null) weatherParticles.setMode(WeatherParticlesView.NONE);
+        wallpaper.setTranslationY(0f);
+        if (campfireMotion != null) campfireMotion.setActive(false);
+        if (oceanMotion != null) oceanMotion.setActive(false);
+        if (autoWeatherWallpaper && weatherCode >= 0) {
+            weatherSceneActive = true;
+            weatherSceneResource = weatherScene(weatherCode, weatherIsDay);
+            wallpaper.setImageResource(weatherSceneResource);
+            int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            weatherPeriod=SceneStore.period(hour);
+            weatherVideo=new SceneStore(this).landscape(hour,weatherCode);
+            if (weatherVideo!=null) startVideoWallpaper();
+            else showBuiltInWeather();
+            return;
+        }
+        WallpaperLibrary.Entry custom = wallpaperLibrary.get(index);
+        if (custom != null && !custom.video) {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(custom.file.getAbsolutePath(), options);
+            options.inSampleSize = 1;
+            while (options.outWidth / options.inSampleSize > 2560
+                    || options.outHeight / options.inSampleSize > 1440) options.inSampleSize *= 2;
+            options.inJustDecodeBounds = false;
+            Bitmap image = BitmapFactory.decodeFile(custom.file.getAbsolutePath(), options);
+            if (image != null) wallpaper.setImageBitmap(image);
+            else wallpaper.setImageResource(R.drawable.nature_1);
+            return;
+        }
+        if (isVideoWallpaper(index)) {
+            if (index == RIVENDELL_WALLPAPER) {
+                homeVideo = new SceneStore(this).forRole(SceneStore.HOME);
+                showVideoPoster(homeVideo);
+            } else wallpaper.setImageResource(R.drawable.nature_1);
+            startVideoWallpaper();
+            return;
+        }
+        if (index == OCEAN_WALLPAPER) {
+            wallpaper.setImageResource(R.drawable.ocean_sunset);
+            if (oceanMotion != null) oceanMotion.setActive(true);
+            return;
+        }
+        if (index == CAMP_WALLPAPER) {
+            wallpaper.setImageResource(FALLBACKS[index]);
+            if (campfireMotion != null) campfireMotion.setActive(true);
+            startWallpaperMotion();
+            return;
+        }
+        File file = new File(getCacheDir(), "nature-" + index + ".jpg");
+        if (file.isFile() && file.length() > 20_000) {
+            Bitmap image = BitmapFactory.decodeFile(file.getAbsolutePath());
+            if (image != null) wallpaper.setImageBitmap(image);
+            else wallpaper.setImageResource(FALLBACKS[index]);
+        } else {
+            wallpaper.setImageResource(FALLBACKS[index]);
+            downloadWallpaper(index, file);
+        }
+    }
+
+    private void selectWallpaper(int index) {
+        if (autoWeatherWallpaper) {
+            autoWeatherWallpaper = false;
+            getPreferences(MODE_PRIVATE).edit().putBoolean("auto_weather_wallpaper", false).apply();
+        }
+        wallpaperIndex = wallpaperLibrary.validIndex(index);
+        wallpaperChangedAt = System.currentTimeMillis();
+        saveWallpaperSelection();
+        showWallpaper(index);
+    }
+
+    private void saveWallpaperSelection() {
+        getPreferences(MODE_PRIVATE).edit()
+                .putInt("wallpaper_index", wallpaperIndex)
+                .putLong("wallpaper_changed_at", wallpaperChangedAt)
+                .apply();
+    }
+
+    private void showBuiltInWeather() {
+        weatherVideo=null;
+        if (weatherParticles!=null) weatherParticles.setMode(weatherParticleMode(weatherCode));
+        if (homeVisible) startWeatherSceneMotion();
+    }
+
+    private boolean usesVideo() {
+        return weatherSceneActive ? weatherVideo!=null : isVideoWallpaper(wallpaperIndex);
+    }
+
+    private void showVideoPoster(SceneCatalog.Scene scene) {
+        if (scene != null && SceneStore.DEFAULT.equals(scene.id)) {
+            wallpaper.setImageResource(R.drawable.rivendell_poster);
+            return;
+        }
+        wallpaper.setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(12, 20, 28)));
+        if (scene == null) return;
+        SceneTransfer cache = new SceneTransfer(this);
+        new Thread(() -> {
+            try {
+                Bitmap poster = cache.preview(scene, false, 640);
+                if (poster != null) handler.post(() -> {
+                    if (!isDestroyed() && scene == homeVideo) wallpaper.setImageBitmap(poster);
+                });
+            } catch (java.io.IOException ignored) { /* Cache can be evicted independently of the video. */ }
+        }, "wallpaper-poster").start();
+    }
+
+    private void startVideoWallpaper() {
+        if (!homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
+        SceneCatalog.Scene scene = weatherSceneActive ? weatherVideo : homeVideo;
+        if (wallpaperIndex == RIVENDELL_WALLPAPER && scene == null) {
+            videoWallpaper.setVisibility(View.GONE);
+            return;
+        }
+        videoWallpaper.setVisibility(View.VISIBLE);
+        android.view.Surface surface = videoWallpaper.getHolder().getSurface();
+        if (surface == null || !surface.isValid() || videoPlayer != null) return;
+        MediaPlayer player = new MediaPlayer();
+        try {
+            WallpaperLibrary.Entry custom = wallpaperLibrary.get(wallpaperIndex);
+            if (scene!=null) {
+                player.setDataSource(scene.file(this).getPath());
+            } else if (custom != null && custom.video) {
+                player.setDataSource(custom.file.getAbsolutePath());
+            } else throw new java.io.FileNotFoundException(UiLanguage.text(R.string.ui_video_wallpaper_missing,"Видеообои не найдены"));
+            player.setDisplay(videoWallpaper.getHolder());
+            player.setOnInfoListener((source, what, extra) -> {
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && source == videoPlayer)
+                    wallpaper.setVisibility(View.INVISIBLE);
+                return false;
+            });
+            player.setVolume(0f, 0f);
+            player.setLooping(true);
+            player.setOnPreparedListener(ready -> {
+                if (homeVisible && usesVideo() && videoPlayer == ready) ready.start();
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                DiagnosticLog.add(this, "Wallpaper playback error=" + what + "/" + extra);
+                handler.post(() -> {
+                    if (videoPlayer == failed) {
+                        stopVideoWallpaper();
+                        if (weatherSceneActive) showBuiltInWeather();
+                        else if (foreground) Toast.makeText(this,
+                                UiLanguage.text(R.string.ui_cannot_play_wallpaper_on_this,"Не удалось воспроизвести видеообои на этом ТВ"),
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+                return true;
+            });
+            videoPlayer = player;
+            player.prepareAsync();
+        } catch (Exception error) {
+            DiagnosticLog.add(this, "Wallpaper playback failed: " + error.getClass().getSimpleName());
+            if (videoPlayer == player) videoPlayer = null;
+            player.release();
+            videoWallpaper.setVisibility(View.GONE);
+            if (weatherSceneActive) showBuiltInWeather();
+        }
+    }
+
+    private boolean isVideoWallpaper(int index) {
+        WallpaperLibrary.Entry custom = wallpaperLibrary == null ? null : wallpaperLibrary.get(index);
+        return index == RIVENDELL_WALLPAPER
+                || custom != null && custom.video;
+    }
+
+    private void releaseVideoPlayer() {
+        if (videoPlayer == null) return;
+        MediaPlayer old = videoPlayer;
+        videoPlayer = null;
+        old.release();
+    }
+
+    private void stopVideoWallpaper() {
+        releaseVideoPlayer();
+        if (wallpaper != null) wallpaper.setVisibility(View.VISIBLE);
+        if (videoWallpaper != null) videoWallpaper.setVisibility(View.GONE);
+    }
+
+    private void startWallpaperMotion() {
+        if (wallpaperMotion != null || wallpaperIndex != CAMP_WALLPAPER) return;
+        wallpaperLayer.setScaleX(1.05f);
+        wallpaperLayer.setScaleY(1.05f);
+        wallpaperMotion = ObjectAnimator.ofFloat(wallpaperLayer, View.TRANSLATION_X, -dp(12), dp(12));
+        wallpaperMotion.setDuration(60000L);
+        wallpaperMotion.setRepeatCount(ValueAnimator.INFINITE);
+        wallpaperMotion.setRepeatMode(ValueAnimator.REVERSE);
+        wallpaperMotion.setInterpolator(new AccelerateDecelerateInterpolator());
+        wallpaperMotion.start();
+    }
+
+    private void startWeatherSceneMotion() {
+        if (wallpaperMotion != null || !weatherSceneActive) return;
+        wallpaperLayer.setScaleX(1.035f);
+        wallpaperLayer.setScaleY(1.035f);
+        wallpaperMotion = ObjectAnimator.ofFloat(wallpaperLayer, View.TRANSLATION_X,
+                -dp(6), dp(6));
+        wallpaperMotion.setDuration(45000L);
+        wallpaperMotion.setRepeatCount(ValueAnimator.INFINITE);
+        wallpaperMotion.setRepeatMode(ValueAnimator.REVERSE);
+        wallpaperMotion.setInterpolator(new AccelerateDecelerateInterpolator());
+        wallpaperMotion.start();
+    }
+
+    private int weatherParticleMode(int code) {
+        if (code >= 71 && code <= 77 || code == 85 || code == 86)
+            return WeatherParticlesView.SNOW;
+        if (code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95)
+            return WeatherParticlesView.RAIN;
+        return WeatherParticlesView.NONE;
+    }
+
+    private int weatherScene(int code, boolean isDay) {
+        int effect = weatherParticleMode(code);
+        if (effect == WeatherParticlesView.SNOW) return R.drawable.weather_snow;
+        if (effect == WeatherParticlesView.RAIN)
+            return isDay ? R.drawable.weather_rain_day : R.drawable.weather_rain_night;
+        if (code >= 1 && code <= 3 || code == 45 || code == 48)
+            return isDay ? R.drawable.weather_cloud_day : R.drawable.weather_cloud_night;
+        return isDay ? R.drawable.nature_3 : R.drawable.weather_clear_night;
+    }
+
+    private void stopWallpaperMotion() {
+        if (wallpaperMotion != null) {
+            wallpaperMotion.cancel();
+            wallpaperMotion = null;
+        }
+        if (wallpaperLayer != null) {
+            wallpaperLayer.setScaleX(1f);
+            wallpaperLayer.setScaleY(1f);
+            wallpaperLayer.setTranslationX(0f);
+        }
+    }
+
+    private void downloadWallpaper(int index, File file) {
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(PHOTO_URLS[index]).openConnection();
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(10000);
+                connection.setRequestProperty("User-Agent", "NatureTV/1.0");
+                if (connection.getResponseCode() != 200 || connection.getContentLengthLong() > 5_000_000) return;
+                File temp = new File(getCacheDir(), "nature-" + index + ".tmp");
+                try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
+                    byte[] buffer = new byte[8192];
+                    int n;
+                    long bytes = 0;
+                    while ((n = in.read(buffer)) != -1) {
+                        bytes += n;
+                        if (bytes > 5_000_000) return;
+                        out.write(buffer, 0, n);
+                    }
+                }
+                Bitmap decoded = BitmapFactory.decodeFile(temp.getAbsolutePath());
+                if (decoded == null) return;
+                if (!temp.renameTo(file)) return;
+                handler.post(() -> {
+                    if (!isFinishing() && !isDestroyed() && !weatherSceneActive
+                            && wallpaperIndex == index) wallpaper.setImageBitmap(decoded);
+                });
+            } catch (Exception ignored) {
+                // The bundled wallpaper remains visible when the network is unavailable.
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "wallpaper-download").start();
+    }
+
+    private void updateNetworkStatus() {
+        if (networkStatus == null) return;
+        ConnectivityManager manager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        NetworkInfo active = manager == null ? null : manager.getActiveNetworkInfo();
+        boolean connected = active != null && active.isConnected();
+        if (connected && !networkWasConnected && weatherFailures > 0) nextWeatherAttemptAt = 0;
+        networkWasConnected = connected;
+        boolean wifi = connected && active.getType() == ConnectivityManager.TYPE_WIFI;
+        int dotColor = connected ? 0xFF4ADE9C : 0xFFFF6868;
+        ((GradientDrawable) networkDot.getBackground()).setColor(dotColor);
+        networkLabel.setText(!connected ? UiLanguage.text(R.string.ui_offline_124,"Нет сети") : wifi ? "Wi-Fi"
+                : active.getType() == ConnectivityManager.TYPE_ETHERNET ? "LAN" : UiLanguage.text(R.string.ui_network,"Сеть"));
+        networkLabel.setTextColor(connected ? 0xFFF4F8FB : 0xFFFFD3D3);
+        networkBars.setVisibility(wifi ? View.VISIBLE : View.GONE);
+        if (wifi) {
+            int level = 0;
+            WifiManager wifiManager = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            WifiInfo connection = wifiManager == null ? null : wifiManager.getConnectionInfo();
+            if (connection != null && connection.getRssi() > -127) {
+                level = Math.max(1, WifiManager.calculateSignalLevel(connection.getRssi(), 5));
+            }
+            for (int i = 0; i < signalBars.length; i++) {
+                signalBars[i].setAlpha(i < level ? 1f : 0.22f);
+            }
+            networkStatus.setContentDescription("Wi-Fi, " + level + (" " + UiLanguage.text(R.string.ui_of_4_bars,"из 4 делений")));
+        } else {
+            networkStatus.setContentDescription(connected ? UiLanguage.text(R.string.ui_connected_127,"Сеть подключена") : UiLanguage.text(R.string.ui_offline_124,"Нет сети"));
+        }
+    }
+
+    private void restoreCachedWeather() {
+        SharedPreferences preferences = getPreferences(MODE_PRIVATE);
+        weatherCity = preferences.getString("weather_city", DEFAULT_WEATHER_CITY).trim();
+        weatherCoords = preferences.getString(WeatherPlaces.COORDS,"");
+        weatherVisible = preferences.getBoolean("weather_visible", true);
+        if (weatherCity.isEmpty()) {
+            weatherCode = -1;
+            weatherStatus.setVisibility(View.GONE);
+            return;
+        }
+        long updatedAt = preferences.getLong("weather_updated_at", 0);
+        long age=System.currentTimeMillis()-updatedAt;
+        if (updatedAt > 0 && age>=0 && age < 3L * 60L * 60L * 1000L) {
+            weatherCode = preferences.getInt("weather_code", -1);
+            weatherIsDay = preferences.getBoolean("weather_is_day", true);
+            if (weatherVisible) showWeather(preferences.getInt("weather_temperature", 0));
+            else weatherStatus.setVisibility(View.GONE);
+            if (weatherCode >= 0) lastWeatherAttemptAt = updatedAt;
+        } else {
+            weatherCode = -1;
+            weatherStatus.setVisibility(View.GONE);
+        }
+    }
+
+    private void showWeather(int temperature) {
+        if (!weatherVisible || weatherCity.isEmpty()) return;
+        String primary = weatherCity + " " + (temperature > 0 ? "+" : "") + temperature + "°";
+        weatherStatus.setText(primary);
+        weatherStatus.setVisibility(View.VISIBLE);
+    }
+
+    private final class CampfireMotionView extends View {
+        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint flamePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sparkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path flamePath = new Path();
+        private boolean active;
+
+        CampfireMotionView() {
+            super(MainActivity.this);
+            glowPaint.setShader(new RadialGradient(688f, 601f, 108f,
+                    new int[]{0xAFFFAD42, 0x66FF7614, 0x00FF6B00},
+                    new float[]{0f, 0.42f, 1f}, Shader.TileMode.CLAMP));
+            setVisibility(GONE);
+            setClickable(false);
+        }
+
+        void setActive(boolean enabled) {
+            active = enabled;
+            setVisibility(enabled ? VISIBLE : GONE);
+            if (enabled) invalidate();
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (!active || getWidth() == 0 || getHeight() == 0) return;
+            float imageScale = Math.max(getWidth() / 1672f, getHeight() / 941f);
+            float left = (getWidth() - 1672f * imageScale) / 2f;
+            float top = (getHeight() - 941f * imageScale) / 2f;
+            float time = SystemClock.uptimeMillis() / 1000f;
+            float flicker = 0.5f + 0.3f * (float) Math.sin(time * 4.7f)
+                    + 0.2f * (float) Math.sin(time * 9.1f + 1.3f);
+
+            canvas.save();
+            canvas.translate(left, top);
+            canvas.scale(imageScale, imageScale);
+            glowPaint.setAlpha((int) (105f + 115f * flicker));
+            canvas.drawCircle(688f, 601f, 108f, glowPaint);
+
+            drawFlame(canvas, 677f, 611f, 28f + 12f * flicker, 9f,
+                    9f * (float) Math.sin(time * 5.2f), 0xFFFF8216, 105);
+            drawFlame(canvas, 688f, 612f, 42f + 14f * flicker, 10f,
+                    12f * (float) Math.sin(time * 4.6f + 0.8f), 0xFFFFB42A, 155);
+            drawFlame(canvas, 699f, 611f, 29f + 11f * flicker, 9f,
+                    9f * (float) Math.sin(time * 6.1f + 2f), 0xFFFF8216, 105);
+            drawFlame(canvas, 689f, 607f, 24f + 8f * flicker, 4f,
+                    6f * (float) Math.sin(time * 5.9f + 1.7f), 0xFFFFE8A2, 135);
+
+            sparkPaint.setColor(0xFFFFC960);
+            for (int i = 0; i < 3; i++) {
+                float rise = (time * (0.38f + i * 0.06f) + i * 0.31f) % 1f;
+                sparkPaint.setAlpha((int) (110f * (1f - rise)));
+                float x = 685f + i * 7f + 3f * (float) Math.sin(time * 2.3f + i);
+                canvas.drawCircle(x, 578f - rise * 28f, 1.5f, sparkPaint);
+            }
+            canvas.restore();
+            if (foreground || !launchedTile) postInvalidateOnAnimation(
+                    (int) (left + 575f * imageScale), (int) (top + 490f * imageScale),
+                    (int) (left + 800f * imageScale), (int) (top + 715f * imageScale));
+        }
+
+        private void drawFlame(Canvas canvas, float x, float baseY, float height,
+                               float width, float sway, int color, int alpha) {
+            flamePath.reset();
+            flamePath.moveTo(x - width, baseY);
+            flamePath.cubicTo(x - width * 0.8f, baseY - height * 0.35f,
+                    x + sway - width * 0.35f, baseY - height * 0.72f,
+                    x + sway, baseY - height);
+            flamePath.cubicTo(x + sway + width * 0.3f, baseY - height * 0.68f,
+                    x + width * 0.85f, baseY - height * 0.3f,
+                    x + width, baseY);
+            flamePath.close();
+            flamePaint.setColor(color);
+            flamePaint.setAlpha(alpha);
+            canvas.drawPath(flamePath, flamePaint);
+        }
+    }
+
+    private final class OceanMotionView extends View {
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Rect source = new Rect();
+        private final RectF destination = new RectF();
+        private boolean active;
+        private long startedAt;
+
+        OceanMotionView() {
+            super(MainActivity.this);
+            setVisibility(GONE);
+            setClickable(false);
+        }
+
+        void setActive(boolean enabled) {
+            active = enabled && wallpaper.getDrawable() instanceof BitmapDrawable;
+            setVisibility(active ? VISIBLE : GONE);
+            if (active) {
+                if (startedAt == 0) startedAt = System.currentTimeMillis();
+                invalidate();
+            }
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (!active) return;
+            // Share the current background without pinning the ocean after a scene change.
+            Drawable background = wallpaper.getDrawable();
+            if (!(background instanceof BitmapDrawable)) return;
+            Bitmap image = ((BitmapDrawable) background).getBitmap();
+            if (image == null) return;
+            float width = getWidth();
+            float height = getHeight();
+            float waterTop = height * 0.43f;
+            float elapsed = (System.currentTimeMillis() - startedAt) / 1000f;
+            int bands = 32;
+            paint.setAlpha(230);
+            for (int band = 0; band < bands; band++) {
+                float y0 = waterTop + (height - waterTop) * band / bands;
+                float y1 = waterTop + (height - waterTop) * (band + 1) / bands;
+                int srcY0 = Math.round(image.getHeight() * y0 / height);
+                int srcY1 = Math.min(image.getHeight(), Math.round(image.getHeight() * y1 / height) + 1);
+                source.set(0, srcY0, image.getWidth(), srcY1);
+                float drift = (float) (7.0 * Math.sin(elapsed * 0.65 + band * 0.63)
+                        + 3.0 * Math.sin(elapsed * 1.15 - band * 0.29));
+                destination.set(drift, y0, width + drift, y1 + 1f);
+                canvas.drawBitmap(image, source, destination, paint);
+            }
+            if (foreground || !launchedTile) postInvalidateOnAnimation();
+        }
+    }
+
+    private void maybeFetchWeather() {
+        if ((!weatherVisible && !autoWeatherWallpaper && new SceneStore(this).mode()!=4) || weatherCity.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (lastWeatherAttemptAt > 0 && (now<lastWeatherAttemptAt || now - lastWeatherAttemptAt >= 3L * 60L * 60L * 1000L)) {
+            weatherStatus.setVisibility(View.GONE);
+            weatherCode = -1;
+            if (weatherSceneActive) showWallpaper(wallpaperIndex);
+        } else if (weatherSceneActive && !SceneStore.period(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)).equals(weatherPeriod)) {
+            showWallpaper(wallpaperIndex);
+        }
+        if (weatherLoading || SystemClock.elapsedRealtime() < nextWeatherAttemptAt
+                || now >= lastWeatherAttemptAt && now - lastWeatherAttemptAt < WEATHER_INTERVAL_MS) return;
+        weatherLoading = true;
+        String requestedCity = weatherCity;
+        String requestedCoords = weatherCoords;
+        SharedPreferences weatherPrefs=getPreferences(MODE_PRIVATE);
+        WeatherPlaces.Place selected=WeatherPlaces.saved(weatherPrefs,requestedCity);
+        new Thread(() -> {
+            Integer temperature = null;
+            Integer fetchedCode = null;
+            Boolean daylight = null;
+            try {
+                WeatherPlaces places=new WeatherPlaces();
+                WeatherPlaces.Place place=selected;
+                if (place==null) {
+                    java.util.List<WeatherPlaces.Place> matches=places.search(requestedCity);
+                    if (matches.isEmpty()) throw new java.io.IOException();
+                    place=matches.get(0);
+                }
+                JSONObject current=places.forecast(place);
+                temperature=WeatherPlaces.temperature(current);
+                fetchedCode = current.getInt("weather_code");
+                daylight = current.getInt("is_day") == 1;
+            } catch (Exception error) {
+                DiagnosticLog.add(getApplicationContext(), "Weather request failed: "
+                        + error.getClass().getSimpleName());
+            }
+            Integer result = temperature;
+            Integer condition = fetchedCode;
+            Boolean isDay = daylight;
+            handler.post(() -> {
+                weatherLoading = false;
+                if (isFinishing() || isDestroyed() || !requestedCity.equals(weatherCity)
+                        || !requestedCoords.equals(weatherCoords)
+                        || !requestedCoords.equals(weatherPrefs.getString(WeatherPlaces.COORDS,""))
+                        || !requestedCity.equals(weatherPrefs.getString("weather_city","").trim())) return;
+                if (result != null && condition != null && isDay != null) {
+                    lastWeatherAttemptAt = System.currentTimeMillis();
+                    nextWeatherAttemptAt = 0;
+                    weatherFailures = 0;
+                    if (weatherVisible) showWeather(result);
+                    SharedPreferences.Editor change = getPreferences(MODE_PRIVATE).edit()
+                            .putInt("weather_temperature", result)
+                            .putLong("weather_updated_at", System.currentTimeMillis());
+                    if (condition != null) change.putInt("weather_code", condition);
+                    if (isDay != null) change.putBoolean("weather_is_day", isDay);
+                    change.apply();
+                    String oldWeather = SceneStore.weather(weatherCode);
+                    weatherCode = condition == null ? -1 : condition;
+                    weatherIsDay = isDay != null && isDay;
+                    if (autoWeatherWallpaper && weatherCode >= 0
+                            && (!weatherSceneActive
+                            || weatherScene(weatherCode, weatherIsDay) != weatherSceneResource
+                            || !SceneStore.weather(weatherCode).equals(oldWeather)))
+                        showWallpaper(wallpaperIndex);
+                } else {
+                    weatherFailures++;
+                    nextWeatherAttemptAt = SystemClock.elapsedRealtime()
+                            + WeatherRetryPolicy.delayMillis(weatherFailures);
+                }
+            });
+        }, "weather-city").start();
+    }
+
+
+    private TextView text(String value, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(color);
+        t.setTextSize(sp);
+        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        return t;
+    }
+
+    private int dp(float v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+}

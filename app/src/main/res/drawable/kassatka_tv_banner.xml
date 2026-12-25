@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The square mark occupies 136 x 136 units of the 320 x 180 TV banner. -->
+    <item android:width="160dp" android:height="90dp" android:gravity="fill">
+        <inset
+            android:insetLeft="28.75%"
+            android:insetRight="28.75%"
+            android:insetBottom="24.4444%">
+            <bitmap android:src="@drawable/kassatka_tv_icon"
+                android:filter="true" android:gravity="fill" />
+        </inset>
+    </item>
+    <item android:drawable="@drawable/kassatka_tv_wordmark" />
+</layer-list>

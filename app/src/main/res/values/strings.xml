@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Кассатка-ТВ</string>
+    <string name="remote_key_service_label">Кассатка-ТВ: кнопки пульта</string>
+    <string name="remote_key_service_description">На Haier открывает Кассатка-ТВ кнопкой «Домой» и меню «Таймер» кнопкой Netflix. На Xiaomi кнопка MI открывает меню «Таймер». Содержимое экрана не обрабатывает.</string>
+    <string name="scene_news_home">Новые заставки в каталоге · %1$d</string>
+    <string name="scene_news_enabled">Уведомлять о новых заставках · вкл</string>
+    <string name="scene_news_disabled">Уведомлять о новых заставках · выкл</string>
+    <string name="scene_retained">Останется на ТВ · %1$s</string>
+    <string name="scene_reclaimable">Можно освободить · %1$s</string>
+    <string name="scene_freed">Освобождено %1$s</string>
+    <string name="scene_partial">Освобождено %1$s. Часть файлов сохранена.</string>
+    <string name="volume_hold_on">Удержание громкости · вкл</string>
+    <string name="volume_hold_off">Удержание громкости · выкл</string>
+    <string name="volume_hold_hint">Если громкость меняется на один шаг, нажмите кнопку и зажмите снова. Во время регулировки назначения пульта ненадолго отключатся.</string>
+    <string name="volume_filter_test">Проверить без перехвата · 60 с</string>
+    <string name="volume_filter_stop">Завершить проверку</string>
+    <string name="setup_home_status">%1$s · %2$s</string>
+    <string name="setup_weather_status">%1$s　%2$s</string>
+    <string name="quick_hdmi_count">Входы · %1$d</string>
+</resources>

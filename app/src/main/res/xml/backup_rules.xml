@@ -1,0 +1,5 @@
+<full-backup-content>
+    <exclude domain="sharedpref" path="usage_stats_v1.xml" />
+    <exclude domain="sharedpref" path="media_servers.xml" />
+    <exclude domain="file" path="diagnostics.txt" />
+</full-backup-content>

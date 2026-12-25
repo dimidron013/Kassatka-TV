@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "rivendell",
+      "title": "Ривенделл",
+      "video": "rivendell/video.mp4",
+      "preview": "rivendell/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "24aef288a6fd9afeef255bf696ca19516c265ae636ffc3c0065e47faf4d4176f",
+      "durationSeconds": 200,
+      "hasAudio": true,
+      "times": [
+        "morning",
+        "day"
+      ],
+      "weather": [
+        "clear",
+        "cloudy"
+      ]
+    },
+    {
+      "id": "alaska-snow",
+      "title": "Окна в сумерках",
+      "video": "alaska-snow/video.mp4",
+      "preview": "alaska-snow/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "ebb70db6c284aed4ffc815289b619baa27bef55a251c0aecf33c92c84a7387de",
+      "durationSeconds": 24,
+      "hasAudio": false,
+      "times": [
+        "evening",
+        "night"
+      ],
+      "weather": [
+        "snow"
+      ]
+    },
+    {
+      "id": "london-rain",
+      "title": "Лондон за стеклом",
+      "video": "london-rain/video.mp4",
+      "preview": "london-rain/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "99e6ef54c5c897173eb372baf7c9bfe515fcff8352553b7faece5af94d88f7a3",
+      "durationSeconds": 24,
+      "hasAudio": false,
+      "times": [
+        "evening",
+        "night"
+      ],
+      "weather": [
+        "rain"
+      ]
+    },
+    {
+      "id": "myvatn-aurora",
+      "title": "Бирюзовое небо",
+      "video": "myvatn-aurora/video.mp4",
+      "preview": "myvatn-aurora/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "1b975eead40a082fbc411804cd826005a627ef68c84e99bee178418bb62d439e",
+      "durationSeconds": 16,
+      "hasAudio": false,
+      "times": [
+        "night"
+      ],
+      "weather": [
+        "clear"
+      ]
+    },
+    {
+      "id": "cape-clouds",
+      "title": "Выше облаков",
+      "video": "cape-clouds/video.mp4",
+      "preview": "cape-clouds/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "f0a66057b40b69c2ef1e4ed4b31d4ff934c9bb3aabe9264f0559728584e332d9",
+      "durationSeconds": 36,
+      "hasAudio": false,
+      "times": [
+        "morning"
+      ],
+      "weather": [
+        "cloudy"
+      ]
+    },
+    {
+      "id": "kukup-sunset",
+      "title": "Скала у воды",
+      "video": "kukup-sunset/video.mp4",
+      "preview": "kukup-sunset/preview.webp",
+      "sizeBytes": 171546,
+      "sha256": "4dbc95410054085d2a0397a8e928bf41741bf2f5fcbc69d021009bcd9f90dfbd",
+      "previewSha256": "e79ff87be927b8336e565ef57f469a59c7de9b89a8552045f30e937766fdd835",
+      "durationSeconds": 36,
+      "hasAudio": false,
+      "times": [
+        "evening"
+      ],
+      "weather": [
+        "clear",
+        "cloudy"
+      ]
+    }
+  ]
+}

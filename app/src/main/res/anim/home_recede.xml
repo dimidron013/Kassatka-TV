@@ -1,0 +1,3 @@
+<!-- Only the incoming window scales and fades. Keep the jumping shelf at native resolution. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fromAlpha="1" android:toAlpha="1" android:duration="235" />

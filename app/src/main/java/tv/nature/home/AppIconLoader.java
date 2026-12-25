@@ -1,0 +1,275 @@
+package tv.nature.home;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.widget.ImageView;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Third-party resources and icon decoding must not block remote navigation. */
+final class AppIconLoader {
+    private final Context app;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap bitmap) { return bitmap.getByteCount(); }
+    };
+    private volatile boolean closed;
+    AppIconLoader(Context context) { app = context.getApplicationContext(); }
+
+    void checkShelf(java.util.List<String> packages,java.util.List<String> shown,Runnable changed) {
+        worker.execute(()->{
+            if (closed) return;
+            java.util.List<String> available=new java.util.ArrayList<>();
+            try {
+                for (String pkg:packages)
+                    if (launchIntent(app.getPackageManager(),pkg)!=null) available.add(pkg);
+            } catch (RuntimeException unavailable) {
+                return; // A transient PackageManager failure must not clear the shelf.
+            }
+            if (!available.equals(shown)) ui.post(()->{ if (!closed) changed.run(); });
+        });
+    }
+
+    void loadBanner(HomeTile tile, String pkg) {
+        WeakReference<HomeTile> target = new WeakReference<>(tile);
+        worker.execute(() -> {
+            if (closed) return;
+            Bitmap artwork = readBanner(pkg);
+            ui.post(() -> {
+                HomeTile card = target.get();
+                if (!closed && card != null) card.showArtwork(pkg, artwork, this);
+            });
+        });
+    }
+
+    private Bitmap readBanner(String pkg) {
+        try {
+            PackageManager packages = app.getPackageManager();
+            Intent launch = launchIntent(packages, pkg);
+            ActivityInfo activity = launch == null || launch.getComponent() == null ? null
+                    : packages.getActivityInfo(launch.getComponent(), 0);
+            ApplicationInfo appInfo = activity == null ? packages.getApplicationInfo(pkg, 0)
+                    : activity.applicationInfo;
+            int resource = activity != null && activity.banner != 0 ? activity.banner : appInfo.banner;
+            if (resource == 0) return null;
+            String key = "banner:" + pkg + ":" + resource + ":" + packages.getPackageInfo(pkg, 0).lastUpdateTime;
+            Bitmap cached = cache.get(key);
+            if (cached != null) return cached;
+            Drawable source = packages.getDrawable(pkg, resource, appInfo);
+            if (source == null || source.getIntrinsicWidth() <= source.getIntrinsicHeight()) return null;
+            Bitmap bitmap = render(source, 480, 270);
+            cache.put(key, bitmap);
+            return bitmap;
+        } catch (RuntimeException | PackageManager.NameNotFoundException failure) {
+            return null;
+        }
+    }
+
+    static Bitmap render(Drawable source, int maxWidth, int maxHeight) {
+        int width = source.getIntrinsicWidth();
+        int height = source.getIntrinsicHeight();
+        // Avoid enlarging a raster into the cache only to shrink it again in ImageView.
+        // Drawable intrinsic sizes may already include Android density scaling.
+        if (source instanceof BitmapDrawable) {
+            Bitmap original = ((BitmapDrawable) source).getBitmap();
+            if (original != null) {
+                width = original.getWidth();
+                height = original.getHeight();
+                maxWidth = Math.min(maxWidth, width);
+                maxHeight = Math.min(maxHeight, height);
+            }
+        }
+        if (width > 0 && height > 0) {
+            float scale = Math.min((float) maxWidth / width, (float) maxHeight / height);
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
+        } else {
+            width = maxWidth;
+            height = maxHeight;
+        }
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        source.setBounds(0, 0, width, height);
+        source.setFilterBitmap(true);
+        source.draw(new Canvas(bitmap));
+        bitmap.prepareToDraw();
+        return bitmap;
+    }
+
+    // The result belongs to one press. Never wait for the icon queue or reuse it across launches.
+    static final class LaunchTarget {
+        private volatile Intent intent;
+        Intent ready() { return intent; }
+    }
+
+    LaunchTarget prepareLaunch(String pkg) {
+        LaunchTarget target=new LaunchTarget();
+        worker.execute(()->{
+            if (closed) return;
+            try { target.intent=launchIntent(app.getPackageManager(),pkg); }
+            catch (RuntimeException unavailable) { /* Retry through the normal launch path. */ }
+        });
+        return target;
+    }
+
+    static Intent launchIntent(PackageManager packages, String pkg) {
+        Intent tv = packages.getLeanbackLaunchIntentForPackage(pkg);
+        return tv == null ? packages.getLaunchIntentForPackage(pkg) : tv;
+    }
+
+    private static Bitmap readIcon(PackageManager packages, ApplicationInfo info, Intent launch,
+                                   boolean catalog) {
+        int size = catalog ? 160 : 320;
+        if (launch != null && launch.getComponent() != null) {
+            try {
+                ActivityInfo activity = packages.getActivityInfo(launch.getComponent(), 0);
+                if (activity.icon != 0 && (!catalog || activity.icon != android.R.drawable.sym_def_app_icon)) {
+                    Drawable icon = packages.getDrawable(info.packageName, activity.icon, info);
+                    if (icon != null) {
+                        Bitmap bitmap = render(icon, size, size);
+                        if (!catalog || prepareCatalogIcon(bitmap)) return bitmap;
+                    }
+                }
+            } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+                // An updated activity alias may disappear before its icon is decoded.
+            }
+        }
+        if (catalog && (info.icon == 0 || info.icon == android.R.drawable.sym_def_app_icon))
+            return null;
+        Bitmap bitmap = render(packages.getApplicationIcon(info), size, size);
+        return !catalog || prepareCatalogIcon(bitmap) ? bitmap : null;
+    }
+
+    void loadCatalogTile(CatalogTile target, String pkg) {
+        WeakReference<CatalogTile> view = new WeakReference<>(target);
+        worker.execute(() -> {
+            if (closed) return;
+            Bitmap banner = readBanner(pkg);
+            Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
+            int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);
+            ui.post(() -> {
+                CatalogTile tile = view.get();
+                if (!closed && tile != null) tile.show(banner, fallback, color);
+            });
+        });
+    }
+
+    private int catalogColor(String pkg, Bitmap bitmap) {
+        try {
+            int flags = app.getPackageManager().getApplicationInfo(pkg, 0).flags;
+            if ((flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0)
+                return CatalogTile.NEUTRAL;
+        } catch (PackageManager.NameNotFoundException | RuntimeException missing) {
+            return CatalogTile.NEUTRAL;
+        }
+        // Prefer a prevalent saturated hue. Keep white labels readable even on bright icons.
+        int[] bins = new int[24];
+        int best = 0;
+        float[] hsv = new float[3];
+        for (int y = 0; y < 12; y++) {
+            for (int x = 0; x < 12; x++) {
+                int pixel = bitmap.getPixel((2*x+1)*bitmap.getWidth()/24, (2*y+1)*bitmap.getHeight()/24);
+                if (Color.alpha(pixel) < 160) continue;
+                Color.colorToHSV(pixel, hsv);
+                if (hsv[1] < .3f || hsv[2] < .25f) continue;
+                int bin = Math.round(hsv[0] / 15f) % bins.length;
+                if (++bins[bin] > bins[best]) best = bin;
+            }
+        }
+        return bins[best] < 5 ? CatalogTile.NEUTRAL
+                : Color.HSVToColor(new float[]{best * 15f, .55f, .40f});
+    }
+
+    private Bitmap cachedIcon(String pkg, boolean catalog) {
+        try {
+            PackageManager packages = app.getPackageManager();
+            Intent launch = launchIntent(packages, pkg);
+            String key = (catalog ? "catalog:" : "icon:") + pkg + ":" + (launch == null ? null : launch.getComponent())
+                    + ":" + packages.getPackageInfo(pkg, 0).lastUpdateTime;
+            Bitmap bitmap = cache.get(key);
+            if (bitmap == null) {
+                ApplicationInfo info = packages.getApplicationInfo(pkg, 0);
+                bitmap = readIcon(packages, info, launch, catalog);
+                if (bitmap != null) cache.put(key, bitmap);
+            }
+            return bitmap;
+        } catch (RuntimeException | PackageManager.NameNotFoundException failure) {
+            DiagnosticLog.add(app, "App icon failed: " + failure.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    void load(ImageView target, String pkg) {
+        target.setImageResource(android.R.drawable.sym_def_app_icon);
+        WeakReference<ImageView> view = new WeakReference<>(target);
+        worker.execute(() -> {
+            if (closed) return;
+            Bitmap loaded = cachedIcon(pkg, false);
+            if (loaded == null) return;
+            ui.post(() -> {
+                ImageView icon = view.get();
+                if (!closed && icon != null) icon.setImageBitmap(loaded);
+            });
+        });
+    }
+
+    // Sample once on the worker, before caching. Keep dark transparent glyphs
+    // legible against the catalog without tinting the application's artwork.
+    private static boolean prepareCatalogIcon(Bitmap image) {
+        int size = image.getWidth();
+        int height = image.getHeight();
+        int visible = 0;
+        int bright = 0;
+        int green = 0;
+        int white = 0;
+        for (int y = 0; y < 20; y++) {
+            for (int x = 0; x < 20; x++) {
+                int pixel = image.getPixel((2 * x + 1) * size / 40, (2 * y + 1) * height / 40);
+                if (Color.alpha(pixel) >= 32) {
+                    visible++;
+                    if (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel) > 300) bright++;
+                }
+                if (Color.alpha(pixel) < 225) continue;
+                if (Color.red(pixel) < 110 && Color.green(pixel) > 160
+                        && Color.blue(pixel) >= 70 && Color.blue(pixel) < 170) green++;
+                if (x >= 6 && x < 14 && y >= 8 && y < 12
+                        && Color.red(pixel) > 240 && Color.green(pixel) > 240
+                        && Color.blue(pixel) > 240) white++;
+            }
+        }
+        if (visible == 0) return false;
+        // Default Android Studio robot: green grid, white head and two green eyes.
+        if (size == height && green >= 235 && white >= 24
+                && Color.red(image.getPixel(size * 35 / 100, size * 52 / 100)) < 130
+                && Color.red(image.getPixel(size * 65 / 100, size * 52 / 100)) < 130) return false;
+        if (visible < 300 && bright == 0) {
+            Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+            base.setColor(0xFFCBD8E6);
+            base.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OVER));
+            float radius = Math.min(size, height) * 0.22f;
+            new Canvas(image).drawRoundRect(0, 0, size, height, radius, radius, base);
+        }
+        return true;
+    }
+    void close() {
+        closed = true;
+        worker.shutdownNow();
+        ui.removeCallbacksAndMessages(null);
+        cache.evictAll();
+    }
+}

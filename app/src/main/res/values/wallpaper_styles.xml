@@ -1,0 +1,14 @@
+<resources>
+    <style name="GlassWindowMotion" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/panel_enter</item>
+        <item name="android:activityOpenExitAnimation">@null</item>
+        <item name="android:activityCloseEnterAnimation">@null</item>
+        <item name="android:activityCloseExitAnimation">@anim/panel_exit</item>
+    </style>
+    <style name="WallpaperLibraryTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/GlassWindowMotion</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

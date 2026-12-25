@@ -1,0 +1,37 @@
+# Privacy and permissions · Данные и разрешения
+
+## Русский
+
+**Статистика включена по умолчанию.** На видимом главном экране при наличии сети лаунчер отправляет технический отчёт на `logs.kassatka.online/v1/tv-stats`. Первая отправка возможна через минуту после первого открытия главной. Далее выполняется одна попытка в сутки и дополнительная после обновления. При совпадении условий отправляется один отчёт.
+
+В отчёте есть случайные идентификаторы установки и отчёта, номер отправки, версия приложения и Android, производитель и модель, объём памяти процесса при доступности, состояние службы пульта и нескольких функций, счётчики кадров, сбоев и обновлений. История просмотра, город, имена приложений, журнал, серийный номер, MAC-адрес, имя сети и пароли в этот отчёт не входят.
+
+Отключение в «Настройки → Система → Статистика использования» удаляет локальный идентификатор и счётчики. При повторном включении создаётся другой ID. Уже отправленные отчёты остаются до истечения срока хранения. По политике сервиса показания хранятся 90 дней, состояние установки удаляется через 90 дней без активности, суточные агрегаты без идентификаторов хранятся 365 дней, резервные копии — 7 дней.
+
+**Журнал отправляется отдельно.** Перед подтверждением посмотрите отчёт на экране. Он может содержать модель, версию, коды клавиш, ошибки, замеры производительности и состояние главного экрана и службы кнопок при запуске, засыпании и пробуждении. При подтверждении отчёт уходит через `logs.kassatka.online/v1/tv-logs` в поддержку. Контакт — log_tv@kassatka.online.
+
+### Остальные функции
+
+- Служба специальных возможностей для пульта включается в Android вручную. Она получает события смены окон и клавиш для назначений, вызова панелей и контроля простоя. Настройка службы не запрашивает чтение содержимого окон.
+- Лаунчер читает список доступных приложений для каталога. Доступ Android к телепрограммам нужен для поддерживаемых полок просмотра. Карточки могут загружать обложки по ссылкам поставщиков.
+- При определении города по сети запрос уходит в Sypex Geo. Поиск города передаёт запрос в Open-Meteo, получение погоды использует координаты. При сетевых запросах получатель видит IP подключения.
+- Для обоев и заставок могут использоваться файлы устройства, Unsplash и `download.kassatka.online`. Выбор своих файлов может потребовать доступа к фото и видео. Тот же домен обслуживает обновления. Автопроверка отключается отдельно.
+- При настройке Emby и TorrServer приложение связывается с указанными серверами. Для Emby используйте HTTPS. На локальном HTTP логин, пароль и данные сеанса передаются без шифрования.
+- Разрешение на установку приложений используется для обновления через системный установщик. Сохраните экспорт настроек в доверенном месте.
+
+## English
+
+**Technical reporting is on by default.** With Home visible and a network connection available, the app contacts `logs.kassatka.online/v1/tv-stats` at most once per day plus an attempt after a version change. The first attempt is delayed by at least one minute after first opening Home. Simultaneous triggers produce one report.
+
+The report contains random installation and report IDs, a sequence number, OS and app versions, device make and model, process memory if available, remote service state, feature flags, and aggregate frame, crash and update counters. It excludes viewing history, city, app names, diagnostic logs, serial numbers, MAC addresses, Wi-Fi names and passwords.
+
+Disable reporting in Settings → System → Usage statistics to erase the local ID and counters. Enabling it again creates a fresh ID. Previously submitted data expires under the service policy. Reports are kept for 90 days, installation state expires after 90 inactive days, daily aggregates without identifiers are kept for 365 days and backups for seven days.
+
+**Diagnostics require separate confirmation.** Review the report first. It may include device model, version, remote key codes, errors, performance samples, and the state of Home and the remote service at startup, sleep and wake. Confirmation sends it via `logs.kassatka.online/v1/tv-logs` to support at log_tv@kassatka.online.
+
+- Android accessibility for remote controls is optional. The service receives window changes and key events for shortcuts, panels and idle detection. It does not request window contents.
+- The catalog uses installed apps. TV listings access enables supported viewing shelves. Artwork may come from provider URLs.
+- Network city detection contacts Sypex Geo. Open-Meteo processes city searches and coordinates for weather. Network services can see the connecting IP address.
+- Wallpapers and screensavers can use local files, Unsplash and `download.kassatka.online`. Personal files may require photo or video access. The download host also serves app updates. Automatic checks have a separate switch.
+- Optional Emby and TorrServer integrations connect to the servers you configure. Prefer HTTPS. Local HTTP transmits credentials and session data in clear text.
+- The Android package installer handles confirmed updates. Keep exported settings in a trusted location.

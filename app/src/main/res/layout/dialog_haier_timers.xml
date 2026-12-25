@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingStart="48dp"
+    android:paddingTop="30dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:background="@android:color/transparent">
+
+    <LinearLayout
+        android:id="@+id/haierTimerGlassCard"
+        android:layout_width="480dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="22dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:background="@drawable/bg_glass_card">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ui_timers_3"
+            android:textColor="#FFFFFF"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="18dp"
+            android:text="@string/ui_tv_power_timers"
+            android:textColor="#AFC2D2"
+            android:textSize="14sp" />
+
+        <LinearLayout android:id="@+id/haierTurnOn" style="@style/TimerGlassItem">
+            <TextView style="@style/TimerGlassLabel" android:text="@string/ui_turn_on_tv" />
+            <TextView android:id="@+id/haierTurnOnValue" style="@style/TimerGlassValue" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/haierTurnOff" style="@style/TimerGlassItem">
+            <TextView style="@style/TimerGlassLabel" android:text="@string/ui_turn_off_tv" />
+            <TextView android:id="@+id/haierTurnOffValue" style="@style/TimerGlassValue" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

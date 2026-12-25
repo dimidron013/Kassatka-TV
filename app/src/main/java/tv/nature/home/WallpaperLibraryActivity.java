@@ -1,0 +1,508 @@
+package tv.nature.home;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Build;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.EditorInfo;
+import android.content.Context;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+
+public final class WallpaperLibraryActivity extends LocalizedActivity {
+    private static WeakReference<WallpaperLibraryActivity> current = new WeakReference<>(null);
+    private static boolean windowVisible;
+    private final String[] BUILTIN = {
+            UiLanguage.text(R.string.ui_forest,"Лес"), UiLanguage.text(R.string.ui_mountains,"Горы"), UiLanguage.text(R.string.ui_valley,"Долина"), UiLanguage.text(R.string.ui_tent,"Палатка"), UiLanguage.text(R.string.ui_ocean,"Океан"), null, UiLanguage.text(R.string.ui_rivendell_video,"Ривенделл · видео")
+    };
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private WallpaperLibrary library;
+    private FrameLayout root;
+    private LinearLayout rows;
+    private TextView subtitle;
+    private File currentDirectory;
+    private boolean busy;
+    private int screen;
+
+    @Override public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        current = new WeakReference<>(this);
+        windowVisible = true;
+        MainActivity.setWallpaperLibraryVisible(true);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        library = new WallpaperLibrary(this);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        setContentView(root);
+        showLibrary();
+    }
+
+    static boolean isOpen() {
+        WallpaperLibraryActivity activity = current.get();
+        return windowVisible && activity != null && !activity.isFinishing();
+    }
+
+    static boolean closeForTimer() {
+        WallpaperLibraryActivity activity = current.get();
+        if (!isOpen()) return false;
+        MainActivity.setTimerOverlayPending(true);
+        activity.finish();
+        return true;
+    }
+
+    @Override public void finish() {
+        if (current.get() == this) {
+            windowVisible = false;
+            current.clear();
+            MainActivity.setWallpaperLibraryVisible(false);
+        }
+        super.finish();
+    }
+
+    @Override protected void onDestroy() {
+        if (current.get() == this) {
+            windowVisible = false;
+            current.clear();
+            MainActivity.setWallpaperLibraryVisible(false);
+        }
+        super.onDestroy();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        windowVisible = true;
+        MainActivity.setWallpaperLibraryVisible(true);
+    }
+
+    @Override protected void onStop() {
+        windowVisible = false;
+        MainActivity.setWallpaperLibraryVisible(false);
+        super.onStop();
+    }
+
+    private void frame(String title, String description) {
+        root.removeAllViews();
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(22), dp(22), dp(22), dp(22));
+        panel.setBackgroundResource(R.drawable.bg_glass_card);
+        FrameLayout.LayoutParams box = new FrameLayout.LayoutParams(dp(510), -1, Gravity.START | Gravity.TOP);
+        box.leftMargin = dp(30);
+        box.topMargin = dp(24);
+        box.bottomMargin = dp(24);
+        root.addView(panel, box);
+        TextView heading = label(title, 30, Color.WHITE);
+        heading.setTypeface(null, Typeface.BOLD);
+        panel.addView(heading);
+        subtitle = label(description, 14, 0xFFD4E3F3);
+        LinearLayout.LayoutParams sub = new LinearLayout.LayoutParams(-1, -2);
+        sub.topMargin = dp(3);
+        sub.bottomMargin = dp(14);
+        panel.addView(subtitle, sub);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setClipChildren(false);
+        rows.setClipToPadding(false);
+        rows.setPadding(dp(5), dp(5), dp(5), dp(5));
+        scroll.addView(rows);
+    }
+
+    private void showLibrary() {
+        screen = 0;
+        library.reload();
+        int selected = library.validIndex(getSharedPreferences("MainActivity", MODE_PRIVATE)
+                .getInt("wallpaper_index", library.fallbackIndex()));
+        frame(UiLanguage.text(R.string.ui_wallpapers,"Обои"), UiLanguage.text(R.string.ui_adjust_ok_select,"← →  Изменить значение   ·   OK  Выбрать"));
+        SceneCatalog.Scene scene=new SceneStore(this).forRole(SceneStore.HOME);
+        BUILTIN[library.fallbackIndex()]=scene==null?UiLanguage.text(R.string.ui_rivendell_photo,"Ривенделл · фото"):scene.displayTitle()+(" " + UiLanguage.text(R.string.ui_video,"· видео"));
+        addRow(UiLanguage.text(R.string.ui_next_wallpaper,"Следующий фон"), "→", () -> {
+            int next = library.nextVisible(selected);
+            if (next == selected && !getSharedPreferences("MainActivity", MODE_PRIVATE)
+                    .getBoolean("auto_weather_wallpaper", false)) {
+                subtitle.setText(UiLanguage.text(R.string.ui_only_one_wallpaper_add_more,"Доступен один фон. Добавьте обои или верните скрытые."));
+                return;
+            }
+            saveSelection(next);
+            showLibrary();
+        });
+        addOption(UiLanguage.text(R.string.ui_dimming,"Затемнение"), WallpaperOptions.DIM);
+        addOption(UiLanguage.text(R.string.ui_wallpaper_rotation,"Смена обоев"), WallpaperOptions.MINUTES);
+        addRow(UiLanguage.text(R.string.ui_add_from_storage_or_usb,"Добавить из памяти / USB"), "+", this::showSources);
+        addRow(UiLanguage.text(R.string.ui_add_via_https,"Добавить по ссылке HTTPS"), "+", this::showUrl);
+        addHeading(UiLanguage.text(R.string.ui_built_in,"ВСТРОЕННЫЕ"));
+        for (int i = 0; i < WallpaperLibrary.BUILTIN_COUNT; i++) {
+            final int index = i;
+            if (library.isBuiltinVisible(i))
+                addRow(BUILTIN[i], selected == i ? "✓" : "", () -> showBuiltin(index));
+        }
+        List<WallpaperLibrary.Entry> entries = library.list();
+        if (!entries.isEmpty()) addHeading(UiLanguage.text(R.string.ui_custom_ok_to_select,"СВОИ · OK — ВЫБРАТЬ"));
+        for (int i = 0; i < entries.size(); i++) {
+            WallpaperLibrary.Entry entry = entries.get(i);
+            int index = WallpaperLibrary.BUILTIN_COUNT + i;
+            addRow(entry.name + (entry.video ? (" " + UiLanguage.text(R.string.ui_video,"· видео")) : ""), selected == index ? "✓" : "", () -> showCustom(entry, index));
+        }
+        boolean hiddenHeading = false;
+        for (int i = 0; i < WallpaperLibrary.BUILTIN_COUNT - 1; i++) {
+            if (BUILTIN[i] != null && !library.isBuiltinVisible(i)) {
+                if (!hiddenHeading) { addHeading(UiLanguage.text(R.string.ui_hidden_restorable,"СКРЫТЫЕ · МОЖНО ВЕРНУТЬ")); hiddenHeading = true; }
+                final int index = i;
+                addRow(BUILTIN[i], "+", () -> {
+                    library.setBuiltinVisible(index, true);
+                    showLibrary();
+                });
+            }
+        }
+        rows.getChildAt(0).requestFocusFromTouch();
+    }
+
+    private void showBuiltin(int index) {
+        screen = 6;
+        frame(BUILTIN[index], index == library.fallbackIndex()
+                ? UiLanguage.text(R.string.ui_always_in_library,"Этот фон всегда остаётся в библиотеке")
+                : UiLanguage.text(R.string.ui_built_in_wallpapers_can_be,"Встроенные обои можно скрыть и вернуть позже"));
+        addRow(UiLanguage.text(R.string.ui_set_on_home,"Установить на главный экран"), "→", () -> select(index));
+        if (index != library.fallbackIndex()) addRow(UiLanguage.text(R.string.ui_exclude_from_rotation,"Скрыть из смены фонов"), "×", () -> {
+            int selected = getSharedPreferences("MainActivity", MODE_PRIVATE)
+                    .getInt("wallpaper_index", library.fallbackIndex());
+            if (selected == index) getSharedPreferences("MainActivity", MODE_PRIVATE).edit()
+                    .putInt("wallpaper_index", library.fallbackIndex()).apply();
+            library.setBuiltinVisible(index, false);
+            if (selected == index) MainActivity.wallpaperSelectionChanged();
+            showLibrary();
+        });
+        addBackRow(this::showLibrary);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void showCustom(WallpaperLibrary.Entry entry, int index) {
+        screen = 3;
+        frame(entry.name, entry.video ? UiLanguage.text(R.string.ui_video_wallpaper,"Видеообои") : UiLanguage.text(R.string.ui_photo_wallpaper,"Фотообои"));
+        addRow(UiLanguage.text(R.string.ui_set_on_home,"Установить на главный экран"), "→", () -> select(index));
+        addRow(UiLanguage.text(R.string.ui_remove_from_library,"Удалить из библиотеки"), "×", () -> confirmDelete(entry, index));
+        addBackRow(this::showLibrary);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void confirmDelete(WallpaperLibrary.Entry entry, int index) {
+        screen = 4;
+        frame(UiLanguage.text(R.string.ui_delete_wallpaper,"Удалить обои?"), entry.name);
+        addRow(UiLanguage.text(R.string.ui_keep,"Оставить"), "←", () -> showCustom(entry, index));
+        addRow(UiLanguage.text(R.string.ui_delete_my_file,"Удалить свой файл"), "×", () -> {
+            int selected = getSharedPreferences("MainActivity", MODE_PRIVATE)
+                    .getInt("wallpaper_index", library.fallbackIndex());
+            boolean affectsSelection = selected >= index;
+            if (selected == index) selected = library.fallbackIndex();
+            else if (selected > index) selected--;
+            getSharedPreferences("MainActivity", MODE_PRIVATE).edit()
+                    .putInt("wallpaper_index", selected).apply();
+            library.remove(entry.id);
+            if (affectsSelection) MainActivity.wallpaperSelectionChanged();
+            showLibrary();
+        });
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void select(int index) {
+        saveSelection(index);
+        finish();
+    }
+
+    private void addOption(String title, String key) {
+        android.content.SharedPreferences prefs = getSharedPreferences("MainActivity", MODE_PRIVATE);
+        LinearLayout row = addRow(title, "", () -> {});
+        TextView value = (TextView) row.getChildAt(1);
+        value.setText(WallpaperOptions.label(key, WallpaperOptions.read(prefs, key)));
+        row.setOnClickListener(v -> { if (!busy) adjustOption(key, value, 1, true); });
+        row.setOnKeyListener((v, code, event) -> {
+            if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+            if (!busy && event.getAction() == KeyEvent.ACTION_DOWN)
+                adjustOption(key, value, code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1, false);
+            return true;
+        });
+        if (WallpaperOptions.MINUTES.equals(key) && prefs.getBoolean("auto_weather_wallpaper", false)) {
+            View.OnFocusChangeListener animate = row.getOnFocusChangeListener();
+            row.setOnFocusChangeListener((v, focused) -> {
+                animate.onFocusChange(v, focused);
+                subtitle.setText(focused ? UiLanguage.text(R.string.ui_turn_off_weather_scenes_to,"Смена начнётся после отключения пейзажа по погоде")
+                        : UiLanguage.text(R.string.ui_adjust_ok_select,"← →  Изменить значение   ·   OK  Выбрать"));
+            });
+        }
+    }
+
+    private void adjustOption(String key, TextView label, int direction, boolean wrap) {
+        int next = WallpaperOptions.step(getSharedPreferences("MainActivity", MODE_PRIVATE),
+                key, direction, wrap);
+        label.setText(WallpaperOptions.label(key, next));
+        if (WallpaperOptions.DIM.equals(key)) MainActivity.previewWallpaperDim(next);
+    }
+
+    private void saveSelection(int index) {
+        getSharedPreferences("MainActivity", MODE_PRIVATE).edit()
+                .putBoolean("auto_weather_wallpaper", false)
+                .putInt("wallpaper_index", index)
+                .putLong("wallpaper_changed_at", System.currentTimeMillis()).apply();
+        MainActivity.wallpaperSelectionChanged();
+    }
+
+    private void showSources() {
+        for (String action : new String[]{Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT}) {
+            try {
+                startActivityForResult(new Intent(action)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"})
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 11);
+                return;
+            } catch (android.content.ActivityNotFoundException unavailable) {
+                // Some TV firmwares omit DocumentsUI and any external file picker.
+            }
+        }
+        DiagnosticLog.add(this, "Document picker unavailable; using local browser");
+        showLegacySources();
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 11 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            runImport(() -> library.importUri(uri));
+        }
+    }
+
+    private void showLegacySources() {
+        screen = 1;
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
+                && checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES,
+                    Manifest.permission.READ_MEDIA_VIDEO}, 10);
+            return;
+        }
+        if (Build.VERSION.SDK_INT <= 32 && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 10);
+            return;
+        }
+        frame(UiLanguage.text(R.string.ui_choose_file,"Выбрать файл"), UiLanguage.text(R.string.ui_images_and_videos_up_to,"Изображения и видео до 256 МБ"));
+        addRow(UiLanguage.text(R.string.ui_tv_downloads,"Загрузки ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Download")));
+        addRow(UiLanguage.text(R.string.ui_tv_movies,"Фильмы ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Movies")));
+        addRow(UiLanguage.text(R.string.ui_tv_pictures,"Изображения ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Pictures")));
+        File storage = new File("/storage");
+        File[] mounts = storage.listFiles();
+        if (mounts != null) for (File mount : mounts) {
+            if (!mount.getName().equals("emulated") && !mount.getName().equals("self")
+                    && mount.isDirectory() && mount.canRead())
+                addRow("USB · " + mount.getName(), "→", () -> showFiles(mount));
+        }
+        addBackRow(this::showLibrary);
+        rows.getChildAt(0).requestFocus();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == 10) {
+            boolean granted = false;
+            for (int result : results) granted |= result == PackageManager.PERMISSION_GRANTED;
+            if (granted) showLegacySources();
+            else {
+                showLibrary();
+                subtitle.setText(UiLanguage.text(R.string.ui_allow_tv_file_access_to,"Разрешите доступ к файлам ТВ для импорта с USB"));
+            }
+        }
+    }
+
+    private void showFiles(File directory) {
+        screen = 2;
+        currentDirectory = directory;
+        frame(UiLanguage.text(R.string.ui_files,"Файлы"), directory.getAbsolutePath());
+        addBackRow(this::showSources);
+        File[] files = directory.listFiles(file -> file.isDirectory() && !file.getName().startsWith(".")
+                || file.isFile() && WallpaperLibrary.recognized(file.getName()));
+        if (files == null) {
+            subtitle.setText((UiLanguage.text(R.string.ui_cannot_open_folder,"Папка недоступна:") + " ") + directory.getAbsolutePath());
+        } else {
+            Arrays.sort(files, Comparator.comparing((File file) -> !file.isDirectory())
+                    .thenComparing(file -> file.getName().toLowerCase()));
+            int shown = 0;
+            for (File file : files) {
+                if (shown++ >= 100) break;
+                addRow(file.getName(), file.isDirectory() ? "→" : "+",
+                        () -> { if (file.isDirectory()) showFiles(file); else importFile(file); });
+            }
+            if (shown == 0) addHeading(UiLanguage.text(R.string.ui_no_supported_files_here,"Здесь нет подходящих файлов"));
+        }
+        rows.getChildAt(0).requestFocus();
+    }
+
+    private void importFile(File file) {
+        runImport(() -> library.importFile(file));
+    }
+
+    private void showUrl() {
+        screen = 5;
+        frame(UiLanguage.text(R.string.ui_add_from_url,"Добавить по ссылке"), UiLanguage.text(R.string.ui_direct_https_link_to_jpg,"Прямая ссылка HTTPS на JPG, PNG, WebP, MP4 или WebM"));
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("https://…/wallpaper.mp4");
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(0xFFC5D6E8);
+        input.setBackgroundResource(R.drawable.selector_timer_item);
+        input.setPadding(dp(16), 0, dp(16), 0);
+        input.setTextSize(16);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(56));
+        params.bottomMargin = dp(12);
+        rows.addView(input, params);
+        View download = addRow(UiLanguage.text(R.string.ui_download_and_add,"Скачать и добавить"), "↓", () -> {
+            String address = input.getText().toString().trim();
+            if (address.isEmpty()) { subtitle.setText(UiLanguage.text(R.string.ui_enter_file_url,"Введите адрес файла")); return; }
+            ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(), 0);
+            runImport(() -> library.importUrl(address));
+        });
+        input.setNextFocusDownId(download.getId());
+        input.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE
+                    || event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER) {
+                ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                        .hideSoftInputFromWindow(input.getWindowToken(), 0);
+                download.requestFocus();
+                return true;
+            }
+            return false;
+        });
+        input.setOnKeyListener((view, key, event) -> {
+            if (key == KeyEvent.KEYCODE_DPAD_DOWN && event.getAction() == KeyEvent.ACTION_DOWN) {
+                ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE))
+                        .hideSoftInputFromWindow(input.getWindowToken(), 0);
+                download.requestFocus();
+                return true;
+            }
+            return false;
+        });
+        addBackRow(this::showLibrary);
+        input.requestFocus();
+    }
+
+    private interface Importer { WallpaperLibrary.Entry run() throws Exception; }
+    private void runImport(Importer importer) {
+        if (busy) return;
+        busy = true;
+        subtitle.setText(UiLanguage.text(R.string.ui_adding_wallpaper,"Добавляю обои…"));
+        new Thread(() -> {
+            try {
+                WallpaperLibrary.Entry entry = importer.run();
+                handler.post(() -> {
+                    busy = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    int index = WallpaperLibrary.BUILTIN_COUNT + library.list().indexOf(entry);
+                    // Entry is newly added at the end; selection applies after the file is complete.
+                    select(index >= WallpaperLibrary.BUILTIN_COUNT ? index : library.count() - 1);
+                });
+            } catch (Exception error) {
+                DiagnosticLog.add(getApplicationContext(), "Wallpaper import failed: "
+                        + error.getClass().getSimpleName());
+                handler.post(() -> {
+                    busy = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    subtitle.setText((UiLanguage.text(R.string.ui_could_not_add,"Не добавлено:") + " ") + error.getMessage());
+                });
+            }
+        }, "wallpaper-import").start();
+    }
+
+    private void addHeading(String text) {
+        TextView heading = label(text, 11, 0xFFD4E3F3);
+        heading.setPadding(dp(15), dp(15), 0, dp(7));
+        rows.addView(heading);
+    }
+
+    private void addBackRow(Runnable click) {
+        addRow(getString(R.string.ui_back),null,click);
+    }
+
+    private LinearLayout addRow(String title, String value, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setId(View.generateViewId());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), 0, dp(16), 0);
+        row.setBackgroundResource(R.drawable.selector_timer_item);
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setOnClickListener(v -> { if (!busy) click.run(); });
+        row.setOnFocusChangeListener((v, focused) -> {
+            row.animate().scaleX(focused ? 1.015f : 1f).scaleY(focused ? 1.015f : 1f)
+                    .setDuration(140).setInterpolator(new AccelerateDecelerateInterpolator()).start();
+        });
+        TextView left = label(title, 15, Color.WHITE);
+        left.setSingleLine(true);
+        left.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        if (value==null) {
+            left.setGravity(Gravity.CENTER);
+        } else {
+            TextView right = label(value, 15, 0xFFD0E4F9);
+            right.setDuplicateParentStateEnabled(true);
+            right.setTextColor(getColorStateList(R.color.glass_value));
+            right.setPadding(dp(10), 0, 0, 0);
+            row.addView(right);
+        }
+        LinearLayout.LayoutParams item = new LinearLayout.LayoutParams(-1,
+                getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        item.bottomMargin = dp(8);
+        rows.addView(row, item);
+        return row;
+    }
+
+    private TextView label(String text, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
+    @Override public void onBackPressed() {
+        if (busy) return;
+        if (screen == 2) {
+            File parent = currentDirectory == null ? null : currentDirectory.getParentFile();
+            if (parent != null && !parent.getAbsolutePath().equals("/storage")) showFiles(parent);
+            else showSources();
+        } else if (screen == 0) finish();
+        else showLibrary();
+    }
+}

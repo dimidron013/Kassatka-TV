@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="glass_menu_row_height">46dp</dimen>
+    <dimen name="glass_menu_row_gap">8dp</dimen>
+    <dimen name="glass_menu_row_text">15sp</dimen>
+    <dimen name="glass_menu_title_text">30sp</dimen>
+</resources>

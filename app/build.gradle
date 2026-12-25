@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'tv.nature.home'
+    compileSdk 34
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'tv.nature.home'
+        minSdk 26
+        targetSdk 34
+        versionCode 147
+        versionName '3.125'
+        testInstrumentationRunner 'tv.nature.home.RegressionInstrumentation'
+    }
+    androidResources { noCompress 'mp4' }
+    buildTypes {
+        release {
+            minifyEnabled false
+            vcsInfo.include = false
+            // Public builds stay unsigned until signed on the separate release machine.
+        }
+    }
+    testBuildType 'release'
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            maxHeapSize = '1400m'
+            if (System.getProperty('os.name').startsWith('Windows')) {
+                systemProperty 'java.library.path', System.getProperty('java.home') + '/bin'
+            }
+            if (project.hasProperty('robolectricDir')) {
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', file(project.property('robolectricDir')).absolutePath
+            }
+            def previews = layout.buildDirectory.dir('reports/tv-previews').get().asFile
+            systemProperty 'tv.previews', previews.absolutePath
+            doFirst { previews.mkdirs() }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+}

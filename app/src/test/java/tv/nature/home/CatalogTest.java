@@ -1,0 +1,1094 @@
+package tv.nature.home;
+
+import android.app.Application;
+import android.content.*;
+import android.content.pm.*;
+import android.graphics.*;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Looper;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.util.concurrent.TimeUnit;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.*;
+import static android.view.KeyEvent.*;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=34, application=Application.class, qualifiers="ru-w960dp-h540dp-land-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class CatalogTest {
+    Application context = RuntimeEnvironment.getApplication();
+    String[] names = {"Google Play","Настройки","YouTube","Кинопоиск","Иви","Lampa",
+        "Триколор Кино и ТВ","Emby","EVO TV","FX","im","Трансляция экрана",
+        "Приложения","Защита","Системный сервис","Видео","Обновление системы","Помощь","Медиаплеер",
+        "Приложение с длинным названием","Галерея","Поиск","Музыка","Часы",
+        "Проигрыватель","Управление ТВ","Справка и поддержка","Factory Menu","HMagicBoard","HKCFactoryAT"};
+    String[] packages={"com.android.vending","local.settings","com.google.android.youtube.tv",
+        "ru.kinopoisk.tv","ru.ivi.client","top.rootu.lampa","com.gsgroup.tricoloronline","tv.emby.embyatv"};
+    String pkg(int n) {
+        if(n==27) return "mediatek.factorymenu.ui";
+        if(n==28) return "com.haier.tv.hmagicboard";
+        if(n==29) return "com.haier.hkcfac";
+        return n<packages.length ? packages[n] : String.format(java.util.Locale.US,"local.app%02d",n);
+    }
+    String favorites = String.join(",",pkg(6),pkg(5),pkg(2),pkg(3),pkg(4),pkg(7));
+    SharedPreferences prefs = context.getSharedPreferences("MainActivity",0);
+    MainActivity home;
+    ActivityController<MainActivity> controller;
+    ViewGroup root;
+    ViewGroup chrome;
+    ImageView wallpaper;
+    android.graphics.drawable.Drawable original;
+    CatalogScrollView scroll;
+    GridLayout grid;
+    private static Bitmap artwork(int width,int height,int index) {
+        Bitmap image=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        image.eraseColor(Color.HSVToColor(new float[]{(index*53)%360,0.65f,0.75f}));
+        if(width>height && index<8) {
+            String[] examples={"Store","Setup","Films","Cinema","Radio","Live","Music","TV"};
+            Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);
+            text.setColor(Color.WHITE);
+            text.setTextSize(height*.28f);
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            new Canvas(image).drawText(examples[index],width*.5f,height*.5f-(text.ascent()+text.descent())*.5f,text);
+        }
+        return image;
+    }
+    void addApps() {
+        int[] banners={0x7f0801f1,0,0x7f08007a,0x7f110002,0x7f0800c8,0x7f0700b4,0x7f080158,0x7f080054};
+        int[] icons = {android.R.drawable.ic_media_play,android.R.drawable.ic_menu_manage,
+                android.R.drawable.ic_menu_help,android.R.drawable.ic_media_ff,0,
+                android.R.drawable.ic_menu_gallery,android.R.drawable.ic_menu_search,
+                android.R.drawable.ic_media_next,android.R.drawable.ic_lock_idle_alarm};
+        for(int i=0;i<names.length;i++){
+            PackageInfo info=new PackageInfo();
+            info.packageName=pkg(i);
+            ApplicationInfo ai=new ApplicationInfo();
+            ai.nonLocalizedLabel=names[i];
+            ai.packageName=info.packageName;
+            if(i==1 || i>=15) ai.flags |= ApplicationInfo.FLAG_SYSTEM;
+            if(i<banners.length) ai.banner=banners[i];
+            ai.icon=i<15? android.R.drawable.ic_menu_camera:icons[(i-15)%icons.length];
+            if(i>=27) ai.icon=0;
+            info.applicationInfo=ai;
+            ActivityInfo a=new ActivityInfo();
+            a.packageName=info.packageName;
+            a.name=info.packageName+".Main";
+            a.applicationInfo=ai;
+            a.exported=true;
+            a.nonLocalizedLabel=names[i];
+            info.activities=new ActivityInfo[]{a};
+            var pm=shadowOf(context.getPackageManager());
+            pm.installPackage(info);
+            if(ai.banner!=0) {
+                Bitmap banner=i==0 ? artwork(267,150,i) : artwork(254,143,i);
+                pm.addDrawableResolution(pkg(i),ai.banner,new BitmapDrawable(context.getResources(),banner));
+            }
+            ResolveInfo result=new ResolveInfo();
+            result.activityInfo=a;
+            result.isDefault=true;
+            result.nonLocalizedLabel=names[i];
+            Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            pm.addResolveInfoForIntent(query,result);
+            pm.addResolveInfoForIntent(new Intent(query).setPackage(pkg(i)),result);
+            if(i<15){
+                Bitmap icon=artwork(184,184,i);
+                if (i==14) {
+                    // Simulate the stock green robot so the placeholder classifier is exercised.
+                    icon.eraseColor(0xFF39C784);
+                    Canvas canvas=new Canvas(icon);
+                    Paint paint=new Paint();
+                    paint.setColor(Color.WHITE);
+                    canvas.drawRect(45,65,139,115,paint);
+                    paint.setColor(0xFF39C784);
+                    canvas.drawCircle(64,96,7,paint);
+                    canvas.drawCircle(120,96,7,paint);
+                }
+                pm.setApplicationIcon(pkg(i),new BitmapDrawable(context.getResources(),icon));
+            } else if(ai.icon!=0) pm.setApplicationIcon(pkg(i),context.getDrawable(ai.icon));
+        }
+    }
+    void tick(){ shadowOf(Looper.getMainLooper()).idleFor(80,TimeUnit.MILLISECONDS); }
+    void press(int code) {
+        boolean handled=home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,code));
+        if(!handled && code>=19 && code<=22){
+            int direction=new int[]{View.FOCUS_UP,View.FOCUS_DOWN,View.FOCUS_LEFT,View.FOCUS_RIGHT}[code-19];
+            View next=home.getCurrentFocus().focusSearch(direction);
+            if(next!=null) next.requestFocus(direction);
+        }
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,code));
+        tick();
+    }
+    void screenshot(String file) throws Exception {
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+        worker.submit(() -> {}).get(10,TimeUnit.SECONDS);
+        tick();
+        Bitmap b=Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        try(FileOutputStream s=new FileOutputStream(new File(System.getProperty("tv.previews"),file+".png"))){
+            b.compress(Bitmap.CompressFormat.PNG,100,s);
+        }
+    }
+    @Before public void setup() throws Exception {
+        // Catalog tests start after onboarding and track every activity launched by the remote.
+        prefs.edit().putBoolean("watch_permission_introduced",true).commit();
+        setupFirstHome();
+    }
+    void setupFirstHome() throws Exception {
+        addApps();
+        prefs.edit().putString("favorite_packages",favorites).putBoolean("ocean_introduced",true)
+            .putString("weather_city","").putString("hidden_builtin_wallpapers","")
+            .putInt("wallpaper_index",3).putLong("wallpaper_changed_at",System.currentTimeMillis()).commit();
+        open();
+        assertEquals(27,grid.getChildCount());
+    }
+    void open() {
+        controller=Robolectric.buildActivity(MainActivity.class).setup();
+        home=controller.get();
+        controller.windowFocusChanged(true);
+        root=org.robolectric.util.ReflectionHelpers.getField(home,"root");
+        // ShadowActivity keeps its own focus field independent of the window.
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((oldView, view) ->
+            shadowOf(home).setCurrentFocus(view));
+        shadowOf(home).setCurrentFocus(root.findFocus());
+        tick();
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        chrome=org.robolectric.util.ReflectionHelpers.getField(home,"homeContent");
+        wallpaper=org.robolectric.util.ReflectionHelpers.getField(home,"wallpaper");
+        original=wallpaper.getDrawable();
+        assertNotNull(original);
+        assertTrue(chrome.isShown());
+        if(!dock.isShown()) press(19);
+        View allApps=((ViewGroup)dock.getChildAt(dock.getChildCount()-1)).getChildAt(0);
+        assertTrue("all apps "+root+" "+dock+" "+allApps,allApps.requestFocusFromTouch());
+        assertEquals("Приложения",allApps.getContentDescription());
+        assertSame(allApps,home.getCurrentFocus());
+        press(KEYCODE_DPAD_CENTER);
+        shadowOf(Looper.getMainLooper()).idleFor(180,TimeUnit.MILLISECONDS);
+        checkBackground(false);
+        ViewGroup panel=(ViewGroup)root.getChildAt(root.getChildCount()-1);
+        scroll=(CatalogScrollView)panel.getChildAt(panel.getChildCount()-1);
+        grid=scroll.grid;
+        assertEquals(root.getWidth()<root.getHeight()?5:6,grid.getColumnCount());
+    }
+    void checkBackground(boolean homeShown) {
+        assertSame(root,org.robolectric.util.ReflectionHelpers.getField(home,"root"));
+        assertSame(wallpaper,org.robolectric.util.ReflectionHelpers.getField(home,"wallpaper"));
+        assertSame(original,wallpaper.getDrawable());
+        assertTrue(wallpaper.isShown());
+        assertEquals(homeShown,chrome.isShown());
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        View status=org.robolectric.util.ReflectionHelpers.getField(home,"homeStatus");
+        assertEquals(homeShown,dock.isShown());
+        assertEquals(homeShown,status.isShown());
+    }
+    @Test public void bannerNamesAreAccessibleWithoutOutsideLabels() throws Exception {
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+        worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+        tick();
+        ViewGroup item=grid.findViewWithTag(pkg(2));
+        assertTrue(item.requestFocus());
+        assertEquals(2,item.getChildCount());
+        home.onBackPressed();
+        HomeTile tile=(HomeTile)shelf74().getChildAt(2);
+        assertTrue(tile.requestFocus());
+        ImageView art=(ImageView)((ViewGroup)tile.getChildAt(0)).getChildAt(0);
+        Bitmap banner=((BitmapDrawable)art.getDrawable()).getBitmap();
+        assertEquals(254,banner.getWidth());
+        assertEquals(143,banner.getHeight());
+        assertEquals("YouTube",tile.getContentDescription().toString());
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        ViewGroup mirrors=(ViewGroup)dock.getChildAt(1);
+        for (int i=0;i<shelf74().getChildCount();i++) {
+            HomeTile app=(HomeTile)shelf74().getChildAt(i);
+            assertTrue(app.requestFocusFromTouch());
+            assertNotNull(app.getContentDescription());
+            assertEquals(1,app.getChildCount());
+            for(int j=0;j<mirrors.getChildCount();j++) assertTrue(mirrors.getChildAt(j) instanceof TileReflection);
+        }
+    }
+
+    @Test public void oceanOnlyWhileSelected() {
+        home.onBackPressed();
+        View ocean=org.robolectric.util.ReflectionHelpers.getField(home,"oceanMotion");
+        assertEquals(View.GONE,ocean.getVisibility());
+        for(int index:new int[]{4,3,4,6}) {
+            controller.pause();
+            prefs.edit().putInt("wallpaper_index",index).apply();
+            controller.resume();tick();
+            assertEquals(index==4?View.VISIBLE:View.GONE,ocean.getVisibility());
+            if(index==4) {
+                Bitmap image=((BitmapDrawable)wallpaper.getDrawable()).getBitmap();
+                assertEquals(1672,image.getWidth());
+                Bitmap out=Bitmap.createBitmap(ocean.getWidth(),ocean.getHeight(),Bitmap.Config.ARGB_8888);
+                ocean.draw(new Canvas(out));
+                assertTrue(Color.alpha(out.getPixel(out.getWidth()/2,out.getHeight()*3/4))>0);
+            }
+        }
+    }
+    @Test public void lightScene() throws Exception {
+        home.onBackPressed();
+        checkBackground(true);
+        wallpaper.setImageResource(R.drawable.weather_cloud_day);
+        original=wallpaper.getDrawable();
+        press(KEYCODE_DPAD_CENTER);
+        press(22);press(22);press(22);
+        MainActivity.setTimerOverlayPending(true);
+        MainActivity.setTimerOverlayPending(false);
+        checkBackground(false);
+        screenshot("day");
+        home.onBackPressed();
+        checkBackground(true);
+    }
+    private void checkFocusEdge(ViewGroup tile, View art, float strokeDp) {
+        Bitmap frame = Bitmap.createBitmap(tile.getWidth(), tile.getHeight(), Bitmap.Config.ARGB_8888);
+        tile.draw(new Canvas(frame));
+        int x = art.getLeft() + art.getWidth()/2, y = art.getTop() + art.getHeight()/2;
+        int stroke = Math.round(context.getResources().getDisplayMetrics().density * strokeDp);
+        for (int i=1; i<=stroke; i++) {
+            assertEquals(Color.WHITE, frame.getPixel(art.getLeft()-i, y));
+            assertEquals(Color.WHITE, frame.getPixel(art.getRight()+i-1, y));
+            assertEquals(Color.WHITE, frame.getPixel(x, art.getTop()-i));
+            assertEquals(Color.WHITE, frame.getPixel(x, art.getBottom()+i-1));
+        }
+        assertNotEquals(frame.getPixel(x,y), frame.getPixel(art.getLeft(),art.getTop()));
+    }
+
+    @Test public void dock() throws Exception {
+        CatalogTile first=(CatalogTile)grid.getChildAt(0);
+        assertTrue(first.requestFocus());
+        checkFocusEdge(first, first.getChildAt(1), 2.5f);
+        home.onBackPressed();
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        ViewGroup shelf=(ViewGroup)dock.getChildAt(0);
+        ViewGroup actions=(ViewGroup)dock.getChildAt(2);
+        assertTrue(shelf.getChildAt(3).requestFocus());
+        shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
+        HomeTile selected=(HomeTile)shelf.getChildAt(3);
+        checkFocusEdge(selected, selected.getChildAt(0), 2f);
+        shadowOf(Looper.getMainLooper()).idleFor(8,TimeUnit.SECONDS);
+        screenshot("after");
+        assertEquals(6,shelf.getChildCount());
+        assertEquals(1,actions.getChildCount());
+        assertEquals(shelf.getTop(),actions.getTop());
+        assertTrue(actions.getLeft()>=shelf.getRight());
+        View apps=actions.getChildAt(0);
+        View icon=((ViewGroup)apps).getChildAt(0);
+        assertEquals(1,((ViewGroup)apps).getChildCount());
+        assertEquals("Приложения",apps.getContentDescription());
+        assertEquals(shelf.getHeight()/2f,icon.getTop()+icon.getHeight()/2f,0.6f);
+        assertEquals(shelf.getChildAt(0).getWidth(),apps.getWidth());
+        assertEquals(shelf.getHeight(),apps.getHeight());
+        assertNotNull(icon.getBackground());
+        for(int i=0;i<6;i++) {
+            View tile=shelf.getChildAt(i);
+            assertTrue(tile.requestFocus());
+            press(19);assertEquals("Центр управления",root.findFocus().getContentDescription());
+            press(20);assertSame(tile,root.findFocus());
+            press(20);assertSame(apps,root.findFocus());
+            press(22);assertSame(apps,root.findFocus());
+            press(21);assertSame(shelf.getChildAt(5),root.findFocus());
+        }
+        press(22);assertSame(apps,root.findFocus());
+        assertEquals(1,((ViewGroup)apps).getChildCount());
+        assertTrue(apps.isFocused());
+        tick();tick();screenshot("apps-focus");
+        press(23);
+        assertTrue(root.findFocus() instanceof CatalogTile);
+        home.onBackPressed();tick();
+        assertSame(apps,root.findFocus());
+        press(19);
+        View trigger=root.findFocus();
+        assertEquals("Центр управления",trigger.getContentDescription());
+        assertEquals(1,((ViewGroup)apps).getChildCount());
+        assertEquals(255,trigger.getBackground().getAlpha());
+        tick();tick();screenshot("control-focus");
+        press(23);
+        assertEquals(0,trigger.getBackground().getAlpha());
+        assertEquals("Wi-Fi",root.findFocus().getContentDescription());
+        press(20);assertEquals("HDMI",root.findFocus().getContentDescription());
+        shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
+        screenshot("after-hdmi");
+        press(23);
+        Intent intent=shadowOf(home).getNextStartedActivity();
+        assertEquals(InputSourceActivity.class.getName(),intent.getComponent().getClassName());
+        controller.pause();
+        MainActivity.setInputSourcesVisible(true);
+        assertFalse(chrome.isShown());
+        controller.resume();
+        MainActivity.setInputSourcesVisible(false);
+        tick();
+        assertSame(trigger,root.findFocus());
+        press(20);assertSame(apps,root.findFocus());
+        press(21);assertSame(shelf.getChildAt(5),root.findFocus());
+        wallpaper.setImageResource(R.drawable.weather_cloud_day);
+        View camp=org.robolectric.util.ReflectionHelpers.getField(home,"campfireMotion");
+        camp.setVisibility(View.INVISIBLE);
+        tick();screenshot("light");
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+    @Test public void emptyShelfKeepsAccessibleNameWithoutCaption() throws Exception {
+        home.onBackPressed();tick();
+        controller.pause();
+        prefs.edit().putString("favorite_packages","").commit();
+        controller.resume();tick();
+        assertEquals(0,shelf74().getChildCount());
+        ViewGroup apps=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(apps.requestFocusFromTouch());
+        press(KEYCODE_DPAD_UP);
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+        assertEquals("Приложения",apps.getContentDescription());
+        assertEquals(1,apps.getChildCount());
+        press(KEYCODE_DPAD_DOWN);
+        assertSame(apps,root.findFocus());
+        assertEquals(1,apps.getChildCount());
+        screenshot("empty-apps");
+        press(KEYCODE_DPAD_CENTER);
+        assertTrue(root.findFocus() instanceof CatalogTile);
+        press(KEYCODE_BACK);
+        assertSame(apps,root.findFocus());
+    }
+
+    @Test public void centerAdjustmentsAndBack() {
+        home.onBackPressed(); tick();
+        View tile=shelf74().getChildAt(2);
+        assertTrue(tile.requestFocus());
+        prefs.edit().putInt(WallpaperOptions.DIM,30).commit();
+        press(KEYCODE_MENU);
+        assertEquals("Wi-Fi",root.findFocus().getContentDescription());
+        press(22);assertEquals("Bluetooth",root.findFocus().getContentDescription());
+        press(20);assertEquals("Таймер сна",root.findFocus().getContentDescription());
+        press(20);assertEquals("Заставки",root.findFocus().getContentDescription());
+        press(20);assertEquals("Android TV",root.findFocus().getContentDescription());
+        press(20);
+        assertTrue(root.findFocus().getContentDescription().toString().startsWith("Громкость"));
+        android.media.AudioManager audio=home.getSystemService(android.media.AudioManager.class);
+        int music=android.media.AudioManager.STREAM_MUSIC;
+        audio.setStreamVolume(music,3,0);
+        shadowOf(Looper.getMainLooper()).idleFor(2100,TimeUnit.MILLISECONDS);
+        press(22);assertEquals(4,audio.getStreamVolume(music));
+        press(21);assertEquals(3,audio.getStreamVolume(music));
+        press(20);press(22);
+        assertEquals(40,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
+        press(4);assertEquals("Центр управления",root.findFocus().getContentDescription());
+        press(KEYCODE_MENU);
+        for(int i=0;i<5;i++) press(20);
+        assertEquals("Затемнение обоев, 40%",root.findFocus().getContentDescription());
+        press(21);assertEquals(30,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
+        press(KEYCODE_MENU);press(20);
+        assertSame(tile,root.findFocus());
+    }
+
+    @Config(qualifiers="ru-w540dp-h864dp-port-237dpi")
+    @Test public void portraitControls() throws Exception {
+        home.onBackPressed();tick();
+        View apps=root.findFocus();
+        assertEquals("Приложения",apps.getContentDescription());
+        assertEquals(1,((ViewGroup)apps).getChildCount());
+        screenshot("apps-portrait");
+        press(19);
+        View trigger=root.findFocus();
+        assertTrue(trigger.performClick());
+        tick();tick();tick();
+        HomeControls overlay=org.robolectric.util.ReflectionHelpers.getField(home,"controls");
+        View card=overlay.getChildAt(0);
+        assertTrue(card.getBottom()<=root.getHeight());
+        assertTrue(card.getLeft()>=0);
+        screenshot("controls-portrait");
+        assertTrue(overlay.performClick());
+        tick();
+        assertSame(trigger,root.findFocus());
+        press(20);assertSame(apps,root.findFocus());
+    }
+
+    @Test public void editedShelfFocus() {
+        home.onBackPressed();
+        for(int i=0;i<6;i++) press(21);
+        for(int i=1;i<6;i++) press(22);
+        assertEquals(pkg(7),root.findFocus().getTag());
+        press(20);press(23);press(19);press(23);
+        press(23);press(22);press(4);
+        home.onBackPressed();
+        tick();
+        assertEquals("Приложения",root.findFocus().getContentDescription());
+        press(21);
+        assertEquals(pkg(7),root.findFocus().getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+    @After public void close(){ if(controller!=null) controller.pause().stop().destroy(); }
+    void at(int index){
+        assertSame("focus "+index, grid.getChildAt(index),home.getCurrentFocus());
+        View tile=grid.getChildAt(index);
+        assertTrue("top",tile.getTop()>=scroll.getScrollY());
+        assertTrue("bottom "+index,tile.getBottom()<=scroll.getHeight()+scroll.getScrollY());
+    }
+    @Test public void arrows() throws Exception {
+        at(0);
+        press(22);press(22);press(22);
+        screenshot("catalog");
+        for(int i=0;i<grid.getChildCount();i++){
+            ViewGroup card=(ViewGroup)grid.getChildAt(i);
+            ViewGroup surface=(ViewGroup)card.getChildAt(1);
+            assertEquals(names[i],card.getContentDescription());
+            assertEquals(16f/9,surface.getWidth()/(float)surface.getHeight(),.02f);
+            if(i==0 || i>=2 && i<=7){
+                assertTrue(names[i],surface.getChildAt(0) instanceof ImageView);
+                assertEquals(2,card.getChildCount());
+            } else {
+                ViewGroup row=(ViewGroup)surface.getChildAt(0);
+                TextView label=(TextView)row.getChildAt(1);
+                assertTrue(label.getLineCount()<=2);
+                if(i==1 || i==12 || i==18) {
+                    assertEquals(1,label.getLineCount());
+                    assertEquals(0,label.getLayout().getEllipsisCount(0));
+                }
+                assertEquals(names[i],label.getText().toString());
+                ImageView image=(ImageView)row.getChildAt(0);
+                assertNotNull(image.getDrawable());
+                if(i==14 || i==19) assertFalse(image.getDrawable() instanceof BitmapDrawable);
+            }
+        }
+        press(21);press(21);press(21);
+        at(0);
+        press(21);at(0);
+        for(int i=1;i<=5;i++){press(22);at(i);}
+        press(22);at(5);
+        for(int i:new int[]{11,17,23,26}){press(20);at(i);}
+        press(22);press(20);at(26);
+        screenshot("last-row");
+        press(19);at(20);
+        press(21);at(19);
+        ViewGroup longName=(ViewGroup)grid.getChildAt(19);
+        assertEquals(names[19],longName.getContentDescription());
+        assertEquals(2,longName.getChildCount());
+        screenshot("long-name");
+        press(22);at(20);
+        assertEquals(2,longName.getChildCount());
+        for(int i:new int[]{14,8,2}){press(19);at(i);}
+        press(23);
+        Intent launched=shadowOf(home).getNextStartedActivity();
+        assertEquals(pkg(2),launched.getComponent().getPackageName());
+        controller.pause().stop().restart().start().resume().visible();
+        tick();at(2);
+        checkBackground(false);
+        home.onBackPressed();
+        checkBackground(true);
+        assertEquals("Приложения",home.getCurrentFocus().getContentDescription());
+    }
+    private View catalogArt(int index) {
+        return ((CatalogTile)grid.getChildAt(index)).getChildAt(1);
+    }
+    @Test public void pinnedShadeFollowsFocusAndLongPress() {
+        assertNull(catalogArt(0).getForeground());
+        assertEquals(64,catalogArt(2).getForeground().getAlpha());
+        hold();press(23);
+        assertEquals(0,catalogArt(0).getForeground().getAlpha());
+        press(22);
+        assertEquals(64,catalogArt(0).getForeground().getAlpha());
+        assertNull(catalogArt(1).getForeground());
+        press(21);
+        assertEquals(0,catalogArt(0).getForeground().getAlpha());
+        hold();press(23);
+        assertNull(catalogArt(0).getForeground());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+    @Test public void edit() throws Exception {
+        press(19);press(23);
+        screenshot("editor");
+        assertEquals(pkg(6),home.getCurrentFocus().getTag());
+        press(23);press(22);
+        assertNotEquals(favorites,prefs.getString("favorite_packages",""));
+        press(4);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        press(20);
+        assertTrue(grid.hasFocus());
+        at(0);
+        press(23);
+        assertEquals(favorites+","+pkg(0),prefs.getString("favorite_packages",""));
+        assertEquals(0,catalogArt(0).getForeground().getAlpha());
+        press(22);
+        assertEquals(64,catalogArt(0).getForeground().getAlpha());
+        press(21);
+        press(23);
+        assertNull(catalogArt(0).getForeground());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        press(19);press(19);press(23);at(0);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        home.onBackPressed();
+        tick();
+        checkBackground(true);
+        assertEquals("Приложения",home.getCurrentFocus().getContentDescription());
+        for(int i=0;i<6;i++) press(21);
+        assertEquals(pkg(6),home.getCurrentFocus().getTag());
+    }
+    void manage() {
+        press(19);press(21);
+        assertEquals("Видимость приложений",((TextView)home.getCurrentFocus()).getText());
+        press(23);at(0);
+    }
+    void hidden() {
+        press(19);press(22);
+        assertTrue(((TextView)home.getCurrentFocus()).getText().toString().startsWith("Скрытые"));
+        press(23);at(0);
+    }
+    @Test public void visibility() throws Exception {
+        screenshot("play");
+        assertEquals(2,((ViewGroup)grid.getChildAt(0)).getChildCount());
+        for(int i=0;i<27;i++) assertEquals(pkg(i),grid.getChildAt(i).getTag());
+        manage();
+        press(22);press(22);press(22);
+        screenshot("visibility");
+        press(23);at(3);
+        assertEquals(pkg(4),home.getCurrentFocus().getTag());
+        assertEquals(26,grid.getChildCount());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        hidden();
+        screenshot("hidden");
+        assertEquals(4,grid.getChildCount());
+        assertEquals(pkg(3),grid.getChildAt(0).getTag());
+        for(int i=1;i<=3;i++) assertEquals(pkg(26+i),grid.getChildAt(i).getTag());
+        press(22);press(23);at(1);
+        assertEquals(pkg(28),home.getCurrentFocus().getTag());
+        assertNull(shadowOf(home).getNextStartedActivity());
+        press(4);at(26);
+        assertEquals(pkg(27),home.getCurrentFocus().getTag());
+        close();open();
+        assertEquals(27,grid.getChildCount());
+        assertEquals(pkg(27),grid.getChildAt(26).getTag());
+        assertEquals(pkg(4),grid.getChildAt(3).getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        manage();hidden();press(23);at(0);
+        assertEquals(pkg(28),home.getCurrentFocus().getTag());
+        press(19);press(22);press(23);at(3);
+        assertEquals(pkg(3),home.getCurrentFocus().getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+    @Test public void emptyHidden() {
+        manage();hidden();
+        press(22);press(22);press(23);at(1);
+        press(23);at(0);
+        press(23);
+        assertEquals(0,grid.getChildCount());
+        assertTrue(((TextView)home.getCurrentFocus()).getText().toString().startsWith("Скрытые"));
+        press(4);at(27);
+        assertEquals(30,grid.getChildCount());
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+    @Test public void hideLastRow() {
+        manage();
+        for(int i=0;i<4;i++) press(20);
+        at(24);press(22);press(22);at(26);
+        press(23);at(25);
+        press(23);at(24);
+        press(23);at(23);
+        press(4);at(23);
+        assertEquals(pkg(23),home.getCurrentFocus().getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+    @Test public void emptyCatalog() {
+        manage();
+        for(int i=0;i<27;i++) press(23);
+        assertEquals(0,grid.getChildCount());
+        press(4);
+        assertEquals("Видимость приложений",((TextView)home.getCurrentFocus()).getText());
+        press(23);press(22);press(23);at(0);
+        assertEquals(30,grid.getChildCount());
+        press(23);press(4);at(0);
+        assertEquals(pkg(0),home.getCurrentFocus().getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+    @Test @Config(qualifiers="ru-w960dp-h540dp-land-tvdpi")
+    public void savedOrder() {
+        at(0);
+        for(int i:new int[]{6,12,18,24}) { press(20); at(i); }
+        press(21);at(24);
+        for(int i:new int[]{18,12,6,0}) { press(19); at(i); }
+        press(19);press(23);
+        press(23);press(22);press(23);
+        String reordered=favorites.replace(pkg(6)+","+pkg(5),pkg(5)+","+pkg(6));
+        assertEquals(reordered,prefs.getString("favorite_packages",""));
+        press(19);press(23);at(0);
+        press(19);press(23);
+        assertEquals(pkg(5),home.getCurrentFocus().getTag());
+        press(23);press(22);press(23);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    void hold(){
+        home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
+        shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getLongPressTimeout()+200,TimeUnit.MILLISECONDS);
+        home.dispatchKeyEvent(new KeyEvent(1,2,ACTION_DOWN,KEYCODE_DPAD_CENTER,4));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_CENTER));
+        tick();
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertTrue(String.valueOf(root.findFocus()),root.findFocus() instanceof TextView);
+    }
+    ViewGroup shelf74(){
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        return (ViewGroup)dock.getChildAt(0);
+    }
+    private void enableAnimations(){
+        org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+                "setDurationScale",org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class,1f));
+        assertTrue(android.animation.ValueAnimator.areAnimatorsEnabled());
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16));
+    }
+
+    // Paused Choreographer delivers one vsync per clock advance.
+    private void frames(int n) {
+        for(int i=0;i<n;i++) shadowOf(Looper.getMainLooper()).idleFor(16,TimeUnit.MILLISECONDS);
+    }
+
+    private void checkJumpMode(int mode,boolean systemOn,boolean expectJump) {
+        press(KEYCODE_BACK);
+        controller.pause();
+        prefs.edit().putInt(TvMotion.MODE,mode).apply();
+        controller.resume().visible();
+        tick();
+        View first=shelf74().getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        tick();
+        enableAnimations();
+        if (!systemOn) org.robolectric.util.ReflectionHelpers.callStaticMethod(android.animation.ValueAnimator.class,
+                "setDurationScale",org.robolectric.util.ReflectionHelpers.ClassParameter.from(float.class,0f));
+        assertEquals(systemOn,android.animation.ValueAnimator.areAnimatorsEnabled());
+        press(KEYCODE_DPAD_CENTER);
+        if (expectJump) {
+            frames(20);
+            assertNull(shadowOf(home).getNextStartedActivity());
+            assertTrue(first.getTranslationY()<0f);
+            assertTrue(((HomeTile)first).reflection.getTranslationY()>0);
+            frames(36);
+        } else {
+            assertEquals(0f,first.getTranslationY(),.01f);
+        }
+        assertEquals(pkg(6),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+        frames(60);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertEquals(systemOn,android.animation.ValueAnimator.areAnimatorsEnabled());
+    }
+
+    @Test public void alwaysEvenWhenSystemOff() { checkJumpMode(TvMotion.ALWAYS,false,true); }
+    @Test public void disabledByUser() { checkJumpMode(TvMotion.OFF,true,false); }
+    @Test public void systemRespectsZeroScale() { checkJumpMode(TvMotion.SYSTEM,false,false); }
+    @Test public void systemNormalScale() { checkJumpMode(TvMotion.SYSTEM,true,true); }
+
+    @Test public void localJumpAbort() {
+        press(KEYCODE_BACK);
+        controller.pause();
+        prefs.edit().putInt(TvMotion.MODE,TvMotion.ALWAYS).apply();
+        controller.resume().visible();
+        tick();
+        View first=shelf74().getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        enableAnimations();
+        press(KEYCODE_DPAD_CENTER);
+        frames(12);
+        assertTrue(first.getTranslationY()<0);
+        press(KEYCODE_BACK);
+        HomeFrameSample sample=org.robolectric.util.ReflectionHelpers.getField(home,"frameSample");
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(sample,"active"));
+        frames(64);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertEquals(0f,first.getTranslationY(),.01f);
+        assertEquals(1f,((HomeTile)first).reflection.getAlpha(),.01f);
+    }
+
+    @Test public void launchAnimationCancelsBeforeDispatchAndKeepsMovingUntilStop() {
+        enableAnimations();
+        View first=grid.getChildAt(0);
+        assertSame(first,root.findFocus());
+        home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_CENTER));
+        controller.pause();
+        tick();
+        assertNull(shadowOf(home).getNextStartedActivity());
+        controller.resume().visible();
+        tick();
+        for(int i=0;i<2;i++) {
+            home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
+            home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_CENTER));
+        }
+        frames(20);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertTrue(first.getTranslationY()<0f);
+        frames(44);
+        assertEquals(pkg(0),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+        assertTrue("animation repeats during a slow launch",first.getTranslationY()<0f);
+        home.onWindowFocusChanged(false);
+        controller.pause();
+        float startY=first.getTranslationY();
+        frames(15);
+        assertNotEquals("paused but still visible",startY,first.getTranslationY(),.1f);
+        frames(30);
+        assertTrue("third bounce without a second launch",first.getTranslationY()<0f);
+        controller.stop();
+        assertEquals(0f,first.getTranslationY(),.01f);
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void launchAnimationResetsOnReturnWithoutStop() {
+        enableAnimations();
+        View first=grid.getChildAt(0);
+        press(KEYCODE_DPAD_CENTER);
+        home.onWindowFocusChanged(false);
+        frames(60);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        home.onWindowFocusChanged(true);
+        press(KEYCODE_DPAD_CENTER);
+        frames(60);
+        assertEquals(pkg(0),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+        controller.pause();
+        home.onWindowFocusChanged(false);
+        frames(45);
+        assertTrue(first.getTranslationY()<0f);
+        controller.resume().visible();
+        home.onWindowFocusChanged(true);
+        frames(50);
+        assertEquals(0f,first.getTranslationY(),.01f);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"pendingLaunch"));
+    }
+
+    @Test public void reverseCatalogTransition() {
+        enableAnimations();
+        for(int i=0;i<3;i++) {
+            home.onBackPressed();
+            assertEquals("Приложения",root.findFocus().getContentDescription());
+            home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
+            home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_CENTER));
+            frames(5);
+            View panel=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+            assertTrue("alpha="+panel.getAlpha(),panel.getAlpha()>0f && panel.getAlpha()<1f);
+        }
+        home.onBackPressed();
+        frames(25);
+        assertTrue(chrome.isShown());
+        assertEquals(1f,chrome.getAlpha(),.001f);
+        assertEquals(0f,chrome.getTranslationY(),.001f);
+        assertEquals("Приложения",root.findFocus().getContentDescription());
+        TvMotion motion=org.robolectric.util.ReflectionHelpers.getField(home,"panels");
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(motion,"leaving"));
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void tileHideUndo() throws Exception {
+        hold();
+        assertEquals("На главную",((TextView)root.findFocus()).getText());
+        press(20);press(23);
+        assertEquals(26,grid.getChildCount());
+        assertEquals(pkg(1),root.findFocus().getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        screenshot("undo");
+        press(4);
+        assertEquals(27,grid.getChildCount());
+        at(0);
+        hold();press(23);
+        assertEquals(favorites+","+pkg(0),prefs.getString("favorite_packages",""));
+        hold();press(23);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        press(23);
+        assertEquals(pkg(0),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+    }
+    @Test public void tileMoveReturn() throws Exception {
+        home.onBackPressed();tick();for(int i=0;i<6;i++) press(21);
+        assertEquals(pkg(6),root.findFocus().getTag());
+        hold();
+        screenshot("context");
+        press(4);
+        assertEquals(pkg(6),root.findFocus().getTag());
+        hold();press(20);press(23);
+        assertSame(shelf74().getChildAt(0),root.findFocus());
+        press(21);
+        assertSame(shelf74().getChildAt(0),root.findFocus());
+        press(22);
+        assertSame(shelf74().getChildAt(1),root.findFocus());
+        assertEquals(pkg(5),shelf74().getChildAt(0).getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        screenshot("move-live");
+        press(4);
+        assertSame(shelf74().getChildAt(0),root.findFocus());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        hold();press(20);press(23);press(22);press(23);
+        assertEquals(pkg(6),shelf74().getChildAt(1).getTag());
+        assertEquals(pkg(6),root.findFocus().getTag());
+        hold();press(20);press(20);press(23);
+        assertTrue(new CatalogPreferences(prefs).hidden(pkg(6)));
+        assertEquals(6,shelf74().getChildCount());
+        press(4);assertFalse(new CatalogPreferences(prefs).hidden(pkg(6)));
+        hold();press(23);
+        assertEquals(5,shelf74().getChildCount());
+        assertEquals(pkg(2),root.findFocus().getTag());
+        press(23);
+        assertEquals(pkg(2),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+    }
+    @Test public void moveFromCatalogKeepsCaller() {
+        press(22);press(22);at(2);
+        hold();press(20);press(23);
+        assertSame(shelf74().getChildAt(2),root.findFocus());
+        press(22);press(22);
+        assertSame(shelf74().getChildAt(4),root.findFocus());
+        press(23);at(2);
+        assertEquals(favorites.replace(pkg(2)+","+pkg(3)+","+pkg(4),pkg(3)+","+pkg(4)+","+pkg(2)),
+                prefs.getString("favorite_packages",""));
+        home.onBackPressed();tick();
+        assertEquals(pkg(2),shelf74().getChildAt(4).getTag());
+    }
+    private void openQuickSettings(){
+        press(KeyEvent.KEYCODE_MENU);
+        for(int i=0;i<6;i++) press(20);
+        assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
+        press(23);tick();
+    }
+    @Test public void returnFromVisibility() {
+        home.onBackPressed();tick();
+        openQuickSettings();
+        assertNull(shadowOf(home).getNextStartedActivity());
+        press(23); tick();
+        press(20); press(23); tick();
+        assertTrue(root.findFocus() instanceof CatalogTile);
+        press(4); tick();
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertEquals("Видимость приложений",((TextView)root.findFocus()).getText().toString());
+        press(4); press(4);
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+    }
+    @Test public void settingsNestedReturnAndTimer() {
+        home.onBackPressed(); tick();
+        openQuickSettings(); tick();
+        assertFalse(chrome.isShown());
+        View first=root.findFocus();
+        press(23); tick();
+        View wallpaperRow=root.findFocus();
+        assertEquals("Обои",((TextView)wallpaperRow).getText().toString());
+        press(23);
+        assertEquals(WallpaperLibraryActivity.class.getName(),
+                shadowOf(home).getNextStartedActivity().getComponent().getClassName());
+        controller.pause();
+        MainActivity.setWallpaperLibraryVisible(true);
+        controller.resume();
+        MainActivity.setWallpaperLibraryVisible(false);
+        assertFalse(chrome.isShown());
+        assertSame(wallpaperRow,root.findFocus());
+        press(4); tick();
+        assertEquals(first.getClass(),root.findFocus().getClass());
+        assertTrue(MainActivity.closeSettingsForTimer());
+        assertFalse(MainActivity.closeSettingsForTimer());
+        assertFalse(chrome.isShown());
+        MainActivity.setTimerOverlayPending(false);
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+    }
+
+    @Test public void settingsReturnRestoresCaller() throws Exception {
+        home.onBackPressed(); tick();
+        View tile=shelf74().getChildAt(3);
+        assertTrue(tile.requestFocus());
+        press(19);
+        View settings=root.findFocus();
+        assertEquals("Центр управления",settings.getContentDescription());
+        openQuickSettings();
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertFalse(chrome.isShown());
+        press(4);
+        assertTrue(chrome.isShown());
+        assertSame(settings,root.findFocus());
+        press(20);
+        assertSame(tile,root.findFocus());
+        tick();
+        assertSame(tile,root.findFocus());
+        assertSame(tile,shelf74().getChildAt(3));
+        shadowOf(Looper.getMainLooper()).idleFor(450,TimeUnit.MILLISECONDS);
+        assertFalse(org.robolectric.util.ReflectionHelpers.<Boolean>getField(home,"deferStatus"));
+        openQuickSettings();
+        assertFalse(chrome.isShown());
+        prefs.edit().putBoolean(TileReflection.ENABLED,false).apply();
+        press(4);
+        assertNull(((HomeTile)shelf74().getChildAt(3)).reflection);
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+    }
+
+    @Test public void settingsReturnHonorsImportedOrderAndPendingLayout() {
+        home.onBackPressed(); tick();
+        openQuickSettings();
+        assertFalse(chrome.isShown());
+        String reordered=String.join(",",pkg(5),pkg(6),pkg(2),pkg(3),pkg(4),pkg(7));
+        prefs.edit().putString("favorite_packages",reordered).apply();
+        root.requestLayout();
+        home.onBackPressed();
+        assertTrue(root.isLayoutRequested());
+        tick();
+        assertEquals(pkg(5),shelf74().getChildAt(0).getTag());
+        assertEquals(pkg(6),shelf74().getChildAt(1).getTag());
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+        View shelf=shelf74();
+        openQuickSettings(); press(4);
+        assertSame(shelf,shelf74());
+        assertEquals(reordered,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void settingsRapidReopenAndHome() {
+        home.onBackPressed(); tick();
+        press(19);
+        View settings=root.findFocus();
+        int original=root.getChildCount();
+        for (int i=0;i<3;i++) {
+            openQuickSettings();
+            assertEquals(original+1,root.getChildCount());
+            assertFalse(chrome.isShown());
+            press(4);
+            assertSame(settings,root.findFocus());
+            assertEquals(original,root.getChildCount());
+        }
+        openQuickSettings();
+        shadowOf(Looper.getMainLooper()).idleFor(500,TimeUnit.MILLISECONDS);
+        assertFalse(chrome.isShown());
+        assertNotNull(root.findFocus());
+        home.onNewIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+        assertSame(settings,root.findFocus());
+        assertEquals(original,root.getChildCount());
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void delayedShelfCheckKeepsSettingsFocus() throws Exception {
+        home.onBackPressed(); tick();
+        press(19);
+        View settings=root.findFocus();
+        assertEquals("Центр управления",settings.getContentDescription());
+        var background=settings.getBackground();
+        openQuickSettings();
+        assertFalse(chrome.isShown());
+        context.getPackageManager().setApplicationEnabledSetting(pkg(3),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,0);
+        press(4);
+        var loop=shadowOf(Looper.getMainLooper());
+        loop.idleFor(TvMotion.FOCUS_MS,TimeUnit.MILLISECONDS);
+        assertSame(settings,root.findFocus());
+        assertSame(background,settings.getBackground());
+        assertEquals(6,shelf74().getChildCount());
+        loop.idleFor(100,TimeUnit.MILLISECONDS);
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+        worker.submit(()->{}).get(5,TimeUnit.SECONDS);
+        loop.idle();
+        assertEquals(5,shelf74().getChildCount());
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void disabledFavoriteRestored() {
+        home.onBackPressed();tick();
+        View tile=shelf74().getChildAt(3);tile.requestFocus();
+        PackageManager pm=context.getPackageManager();
+        controller.pause();
+        pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,0);
+        controller.resume();tick();
+        assertEquals(5,shelf74().getChildCount());
+        assertNotNull(root.findFocus());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+        controller.pause();
+        pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_ENABLED,0);
+        controller.resume();tick();
+        assertEquals(6,shelf74().getChildCount());
+        assertEquals(pkg(3),shelf74().getChildAt(3).getTag());
+    }
+    @Test public void reflectionAB() throws Exception {
+        home.onBackPressed();tick();
+        View flame=org.robolectric.util.ReflectionHelpers.getField(home,"campfireMotion");
+        flame.setVisibility(View.INVISIBLE);
+        assertFalse(prefs.contains("tile_reflection"));
+        assertNotNull(((HomeTile)shelf74().getChildAt(3)).reflection);
+        int left=shelf74().getChildAt(3).getLeft();
+        int[] scenes={R.drawable.nature_1,R.drawable.tenet_inspired_camp};
+        String[] sceneNames={"lake","night"};
+        for(int mode=0;mode<2;mode++) {
+            controller.pause();
+            prefs.edit().putBoolean("tile_reflection",mode==1).commit();
+            controller.resume();tick();
+            ViewGroup shelf=shelf74();
+            HomeTile tile=(HomeTile)shelf.getChildAt(3);
+            assertTrue(tile.requestFocus());
+            assertEquals(left,tile.getLeft());
+            assertEquals(mode==1,tile.reflection!=null);
+            for(int i=0;i<2;i++){
+                flame.setVisibility(View.INVISIBLE);
+                wallpaper.setImageResource(scenes[i]);
+                shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
+                screenshot(sceneNames[i]+"-"+(mode==0?"A":"B"));
+            }
+            if(mode==1){
+                assertEquals(tile.getWidth(),tile.reflection.getWidth());
+                assertEquals(shelf.getLeft()+tile.getLeft(),tile.reflection.getTranslationX(),.01f);
+                press(22);
+                assertEquals(pkg(4),root.findFocus().getTag());
+                assertEquals(shelf.getLeft()+shelf.getChildAt(4).getLeft(),tile.reflection.getTranslationX(),.01f);
+                shadowOf(Looper.getMainLooper()).idleFor(300,TimeUnit.MILLISECONDS);
+                screenshot("night-next");
+                assertEquals(1f,tile.reflection.getAlpha(),.01f);
+                assertEquals(left,tile.getLeft());
+            }
+        }
+    }
+
+    @Test public void disabledCatalogAndMissingLaunch() {
+        PackageManager pm=context.getPackageManager();
+        press(22);press(22);press(22);
+        at(3);
+        pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,0);
+        press(23);
+        assertNull(shadowOf(home).getNextStartedActivity());
+        assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("недоступно"));
+        assertNull(((ViewGroup)root.getChildAt(root.getChildCount()-1)).findViewWithTag(pkg(3)));
+        assertEquals(pkg(4),root.findFocus().getTag());
+        controller.pause();
+        pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_ENABLED,0);
+        controller.resume();tick();
+        assertEquals(pkg(4),root.findFocus().getTag());
+        assertNotNull(((ViewGroup)root.getChildAt(root.getChildCount()-1)).findViewWithTag(pkg(3)));
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void uninstallReinstall() throws Exception {
+        home.onBackPressed();tick();
+        var pm=context.getPackageManager();
+        var shadow=shadowOf(pm);
+        String pkg=pkg(5);
+        var info=pm.getPackageInfo(pkg,PackageManager.GET_ACTIVITIES);
+        Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        Intent explicit=new Intent(query).setPackage(pkg);
+        var resolved=pm.queryIntentActivities(explicit,0).get(0);
+        controller.pause();
+        shadow.removeResolveInfosForIntent(query,pkg);
+        shadow.removeResolveInfosForIntent(explicit,pkg);
+        shadow.removePackage(pkg);
+        controller.resume();tick();
+        assertNull(shelf74().findViewWithTag(pkg));
+        assertEquals(5,shelf74().getChildCount());
+        controller.pause();
+        shadow.installPackage(info);
+        shadow.addResolveInfoForIntent(query,resolved);
+        shadow.addResolveInfoForIntent(explicit,resolved);
+        controller.resume();tick();
+        assertEquals(pkg,shelf74().getChildAt(1).getTag());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+    @Test public void lastHideUndo() {
+        grid.getChildAt(26).requestFocus();
+        hold();press(20);press(23);
+        assertEquals(pkg(25),root.findFocus().getTag());
+        press(4);
+        assertEquals(pkg(26),root.findFocus().getTag());
+    }
+}

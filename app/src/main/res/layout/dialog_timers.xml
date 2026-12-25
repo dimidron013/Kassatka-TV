@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:paddingStart="48dp"
+    android:paddingTop="20dp"
+    android:paddingBottom="20dp"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:background="@android:color/transparent">
+
+    <LinearLayout
+        android:id="@+id/timerGlassCard"
+        android:layout_width="500dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="22dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:background="@drawable/bg_glass_card">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ui_control_center"
+            android:textColor="#FFFFFF"
+            android:textSize="@dimen/glass_menu_title_text"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal">
+            <TextView android:id="@+id/timerTab" style="@style/CenterTab" android:text="@string/ui_timers_3" />
+            <TextView android:id="@+id/deviceTab" style="@style/CenterTab" android:text="@string/ui_quick_settings_5" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/deviceItems" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical"
+            android:visibility="gone" android:clipChildren="false">
+            <LinearLayout android:id="@+id/networkRow" style="@style/TimerGlassItem">
+                <TextView style="@style/TimerGlassLabel" android:text="@string/ui_wi_fi_and_network" />
+                <TextView android:id="@+id/networkStatus" style="@style/TimerGlassValue" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/bluetoothRow" style="@style/TimerGlassItem">
+                <TextView style="@style/TimerGlassLabel" android:text="Bluetooth" />
+                <TextView style="@style/TimerGlassValue" android:text="@string/ui_connect_a_device" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/soundRow" style="@style/TimerGlassItem">
+                <TextView style="@style/TimerGlassLabel" android:text="@string/ui_sound" />
+                <TextView android:id="@+id/soundStatus" style="@style/TimerGlassValue" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/androidRow" style="@style/TimerGlassItem">
+                <TextView style="@style/TimerGlassLabel" android:text="@string/ui_all_android_settings" />
+                <TextView style="@style/TimerGlassValue" android:text="→" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/timerItemsScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="0dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <LinearLayout android:id="@+id/btnTurnOnTv" style="@style/TimerGlassItem">
+                    <TextView style="@style/TimerGlassLabel" android:text="@string/ui_turn_on_tv" />
+                    <TextView android:id="@+id/valueTurnOnTv" style="@style/TimerGlassValue" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/btnRivendell" style="@style/TimerGlassItem">
+                    <TextView android:id="@+id/labelRivendell" style="@style/TimerGlassLabel" android:text="@string/ui_alarm_sound" />
+                    <TextView android:id="@+id/valueRivendell" style="@style/TimerGlassValue" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/btnWatchRivendell" style="@style/TimerGlassItem">
+                    <TextView android:id="@+id/labelWatchRivendell" style="@style/TimerGlassLabel"
+                        android:text="@string/ui_preview_screensaver" />
+                    <TextView android:id="@+id/valueWatchRivendell" style="@style/TimerGlassValue" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/btnTurnOffTv" style="@style/TimerGlassItem">
+                    <TextView style="@style/TimerGlassLabel" android:text="@string/ui_turn_off_tv" />
+                    <TextView android:id="@+id/valueTurnOffTv" style="@style/TimerGlassValue" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/btnSleepTimer" style="@style/TimerGlassItem">
+                    <TextView android:id="@+id/labelSleepTimer" style="@style/TimerGlassLabel" android:text="@string/ui_turn_off_after" />
+                    <TextView android:id="@+id/valueSleepTimer" style="@style/TimerGlassValue" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/btnStockTimers" style="@style/TimerGlassItem">
+                    <TextView android:id="@+id/labelStockTimers" style="@style/TimerGlassLabel" android:text="@string/ui_xiaomi_timers" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/btnInputs" style="@style/TimerGlassItem" android:layout_marginBottom="0dp">
+                    <TextView style="@style/TimerGlassLabel" android:text="@string/ui_hdmi_inputs" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+</FrameLayout>
