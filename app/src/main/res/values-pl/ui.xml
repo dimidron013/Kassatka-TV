@@ -1,4 +1,6 @@
 <resources>
+    <string name="catalog_settings">Ustawienia Kassatki</string>
+    <string name="home_settings_hint">Strzałką ↑ wybierz ikonę obok zegara i naciśnij OK. Na dole menu wybierz „%1$s”.</string>
     <string name="ui_on_home">Na ekranie głównym</string>
     <string name="ui_recommendations">Zalecenia</string>
     <string name="ui_timers">←  Minutniki</string>

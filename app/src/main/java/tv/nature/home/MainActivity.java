@@ -146,6 +146,9 @@ public class MainActivity extends LocalizedActivity {
     private boolean timerOverlayPending;
     private boolean wallpaperLibraryVisible;
     private SettingsPanel settingsPanel;
+    private boolean settingsFromCatalog;
+    private HomeSettingsHint settingsHint;
+    private final Runnable expireSettingsHint=this::dismissSettingsHint;
     private HomeControls controls;
     private ImageView centerButton;
     private View quickOrigin;
@@ -414,6 +417,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onPause() {
+        dismissSettingsHint();
         closeControls();
         if (settingsPanel!=null) settingsPanel.pause();
         motion.pause();
@@ -728,6 +732,8 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (settingsHint!=null && event.getAction()==KeyEvent.ACTION_DOWN
+                && event.getKeyCode()!=KeyEvent.KEYCODE_DPAD_UP) dismissSettingsHint();
         if (settingsPanel!=null) return super.dispatchKeyEvent(event);
         if (controls!=null) {
             if (event.getKeyCode()==KeyEvent.KEYCODE_MENU) {
@@ -841,6 +847,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override public void onBackPressed() {
+        dismissSettingsHint();
         if (controls!=null) { closeControls(); return; }
         if (canShowHomeChrome() && centerButton.isFocused()) { returnToShelf(); return; }
         if (settingsPanel!=null) { settingsPanel.onBackPressed(); return; }
@@ -984,7 +991,8 @@ public class MainActivity extends LocalizedActivity {
                     catalogVisibility.manageButton.performClick();
                     catalogVisibility.display(old.hiddenTab,index);
                 }
-                if (!old.editing[0]) catalogVisibility.focusNear(tag,index);
+                if (focused==old.settings) catalogVisibility.settings.requestFocus();
+                else if (!old.editing[0]) catalogVisibility.focusNear(tag,index);
             }
         }
         if (!shelfPackages.equals(availableFavorites())
@@ -1218,8 +1226,16 @@ public class MainActivity extends LocalizedActivity {
         }
     }
 
+    private void dismissSettingsHint() {
+        if (settingsHint==null) return;
+        handler.removeCallbacks(expireSettingsHint);
+        root.removeView(settingsHint);
+        settingsHint=null;
+    }
+
     private void openSettings(boolean visibilityReturn) {
         if (settingsPanel!=null || !canShowHomeChrome()) return;
+        dismissSettingsHint();
         ++resumeGeneration;
         deferStatus=false;
         handler.removeCallbacks(refreshStatus);
@@ -1258,7 +1274,16 @@ public class MainActivity extends LocalizedActivity {
             showApps();
             catalogVisibility.manageButton.performClick();
         } else if (action==SettingsPanel.OPEN_TIMERS) {
+            settingsFromCatalog=false;
             openTimers();
+        } else if (action==SettingsPanel.FIRST_HOME && canShowHomeChrome()) {
+            settingsHint=new HomeSettingsHint(centerButton);
+            root.addView(settingsHint,new FrameLayout.LayoutParams(-1,-1));
+            handler.postDelayed(expireSettingsHint,10_000);
+        } else if (settingsFromCatalog) {
+            settingsFromCatalog=false;
+            showApps();
+            catalogVisibility.settings.requestFocusFromTouch();
         }
         // Keep disk, network and media queries out of the focus animation.
         int generation=resumeGeneration;
@@ -1277,6 +1302,8 @@ public class MainActivity extends LocalizedActivity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        dismissSettingsHint();
+        settingsFromCatalog=false;
         closeControls();
         if (settingsPanel!=null && !settingsPanel.inSetup()) closeSettings(SettingsPanel.CLOSE);
     }
@@ -1326,6 +1353,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void openControls() {
+        dismissSettingsHint();
         if(!canShowHomeChrome() || tileMenu!=null || movingTile!=null || !foreground
                 || pendingLaunch!=null || launchedTile || root.getHeight()==0) return;
         revealDock();
@@ -1726,6 +1754,10 @@ public class MainActivity extends LocalizedActivity {
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(17), dp(9), dp(17), dp(9));
         button.setMinHeight(dp(42));
+        button.setMaxLines(1);
+        button.setEllipsize(TextUtils.TruncateAt.END);
+        button.setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+        button.setMaxWidth(dp(Math.max(100, (getResources().getConfiguration().screenWidthDp-214)/3)));
         button.setFocusable(true);
         button.setClickable(true);
         button.setBackgroundResource(R.drawable.selector_timer_item);
@@ -1760,6 +1792,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void showApps(boolean initialEdit, String initialFocusPackage) {
         if (appsPanel != null) return;
+        dismissSettingsHint();
         handler.removeCallbacks(hideIdleDock);
         lastDockFocus = getCurrentFocus();
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -1775,6 +1808,10 @@ public class MainActivity extends LocalizedActivity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(top, new LinearLayout.LayoutParams(-1, -2));
         TextView heading = text(UiLanguage.text(R.string.ui_all_apps,"Все приложения"), 26, Color.WHITE, true);
+        heading.setMaxLines(1);
+        heading.setAutoSizeTextTypeUniformWithConfiguration(14,26,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setPadding(0,0,dp(8),0);
         top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView toggleButton = editButton(initialEdit ? UiLanguage.text(R.string.ui_done,"Готово") : UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
         toggleButton.setId(View.generateViewId());
@@ -1813,9 +1850,11 @@ public class MainActivity extends LocalizedActivity {
                 () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, false));
         catalogVisibility = visibility;
         visibility.editing=editMode;
+        visibility.settings.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
         visibility.manageButton.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
         toggleButton.setOnClickListener(v -> {
             editMode[0] = !editMode[0];
+            visibility.settings.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
             visibility.manageButton.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
             moving[0] = false;
             moveStart.clear();
@@ -1883,7 +1922,7 @@ public class MainActivity extends LocalizedActivity {
     private final class CatalogVisibility {
         private final CatalogPreferences preferences = new CatalogPreferences(getPreferences(MODE_PRIVATE));
         private final List<CatalogTile> cards = new ArrayList<>();
-        private final TextView heading, editor, status, manageButton, shown, hidden, done;
+        private final TextView heading, editor, status, settings, manageButton, shown, hidden, done;
         private final CatalogScrollView scroll;
         private final Runnable restoreLinks;
         private boolean managing, hiddenTab;
@@ -1913,11 +1952,26 @@ public class MainActivity extends LocalizedActivity {
             this.status = status;
             this.scroll = scroll;
             this.restoreLinks = restoreLinks;
+            settings = button(top, getString(R.string.catalog_settings));
+            settings.setContentDescription(getString(R.string.catalog_settings));
+            settings.setCompoundDrawablesWithIntrinsicBounds(R.drawable.catalog_settings,0,0,0);
+            if (getResources().getConfiguration().screenWidthDp<800) {
+                settings.setText("");
+                settings.setPadding(dp(12),0,dp(12),0);
+            } else settings.setCompoundDrawablePadding(dp(7));
+            settings.setOnClickListener(v -> {
+                clearUndo();
+                MainActivity.this.onBackPressed();
+                openSettings(false);
+                settingsFromCatalog=settingsPanel!=null;
+            });
             manageButton = button(top, UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
             shown = button(top, UiLanguage.text(R.string.ui_in_catalog,"В каталоге"));
             hidden = button(top, UiLanguage.text(R.string.ui_hidden,"Скрытые"));
             done = button(top, UiLanguage.text(R.string.ui_done,"Готово"));
             manageButton.setVisibility(View.VISIBLE);
+            settings.setNextFocusRightId(manageButton.getId());
+            manageButton.setNextFocusLeftId(settings.getId());
             manageButton.setNextFocusRightId(editor.getId());
             editor.setNextFocusLeftId(manageButton.getId());
             manageButton.setOnClickListener(v -> {
@@ -1925,6 +1979,7 @@ public class MainActivity extends LocalizedActivity {
                 returnTile = null;
                 heading.setText(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
                 editor.setVisibility(View.GONE);
+                settings.setVisibility(View.GONE);
                 manageButton.setVisibility(View.GONE);
                 shown.setVisibility(View.VISIBLE);
                 hidden.setVisibility(View.VISIBLE);
@@ -2009,6 +2064,7 @@ public class MainActivity extends LocalizedActivity {
             }
             heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
             editor.setVisibility(View.VISIBLE);
+            settings.setVisibility(View.VISIBLE);
             manageButton.setVisibility(View.VISIBLE);
             manageButton.requestFocus();
             shown.setVisibility(View.GONE);
@@ -2031,6 +2087,11 @@ public class MainActivity extends LocalizedActivity {
                 ? favoriteStrip.getChildCount() : 0;
         View firstFavorite = favoriteCount > 0 ? favoriteStrip.getChildAt(0) : null;
         View firstGrid = grid.getChildCount() > 0 ? grid.getChildAt(0) : null;
+        if (!editing && catalogVisibility!=null) {
+            int down=firstGrid==null ? View.NO_ID : firstGrid.getId();
+            catalogVisibility.settings.setNextFocusDownId(down);
+            catalogVisibility.manageButton.setNextFocusDownId(down);
+        }
         if (firstFavorite != null) toggleButton.setNextFocusDownId(firstFavorite.getId());
         else if (firstGrid != null) toggleButton.setNextFocusDownId(firstGrid.getId());
         else toggleButton.setNextFocusDownId(toggleButton.getId());

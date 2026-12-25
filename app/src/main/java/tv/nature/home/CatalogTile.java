@@ -2,9 +2,11 @@ package tv.nature.home;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -23,6 +25,7 @@ final class CatalogTile extends FrameLayout {
     private final boolean compact;
     private final int stroke;
     private ColorDrawable pinShade;
+    private Drawable star;
 
     CatalogTile(Context context, String pkg, String name, boolean compact, AppIconLoader loader) {
         super(context);
@@ -103,6 +106,8 @@ final class CatalogTile extends FrameLayout {
         if (compact || pinned == (pinShade != null)) return;
         pinShade = pinned ? new ColorDrawable(Color.BLACK) : null;
         surface.setForeground(pinShade);
+        star = pinned ? getContext().getDrawable(R.drawable.catalog_star) : null;
+        invalidate();
         if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(pinned ? UiLanguage.text(R.string.ui_on_home,"На главной") : null);
         refreshFocus();
     }
@@ -110,6 +115,16 @@ final class CatalogTile extends FrameLayout {
     void refreshFocus() {
         if (pinShade != null) pinShade.setColor(isFocused() ? Color.TRANSPARENT : 0x40000000);
         outline.setVisibility(isFocused() ? VISIBLE : INVISIBLE);
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (star == null) return;
+        int size = Math.min(star.getIntrinsicWidth(), surface.getHeight() / 4);
+        int inset = size / 4;
+        int right = surface.getRight() - inset, top = surface.getTop() + inset;
+        star.setBounds(right - size, top, right, top + size);
+        star.draw(canvas);
     }
 
     private int dp(float value) {

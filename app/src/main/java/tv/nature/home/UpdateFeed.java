@@ -12,11 +12,8 @@ import javax.net.ssl.HttpsURLConnection;
 /** One origin, one channel. No user-supplied host, redirects or relative URLs. */
 final class UpdateFeed {
     static final String BASE="https://download.kassatka.online/Kassatka-TV/";
-    // The original feed stays on the bridge for older clients that compare signers directly.
-    static final String INDEX=indexFor(android.os.Build.VERSION.SDK_INT);
-    static String indexFor(int sdk) {
-        return BASE+(sdk>=28 ? "release/latest.json" : "latest.json");
-    }
+    // The release APK retains the original signer on Android 8. The root feed is for old clients only.
+    static final String INDEX=BASE+"release/latest.json";
     static final int LIMIT=16384;
     static final long MAX_APK=160L*1024*1024;
 

@@ -8,15 +8,15 @@
 
 A remote-first home screen for Android TV and Google TV. Keep six favorites next to the app catalog, set a wallpaper or a weather scene, and reach the control center from the clock area.
 
-[**Download APK 3.125**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-3.125.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Download APK 3.127**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.127/Kassatka-TV-3.127.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Universal APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 
-One file covers all four architectures. On **Android 8.0 and 8.1**, the built-in updater uses the legacy channel. To update, download the APK from [Releases](https://github.com/dimidron013/Kassatka-TV/releases/latest) and install it over the existing version.
+One APK covers all four architectures. In 3.127, open All apps → Kassatka settings. Stars mark apps pinned to your home screen.
 
 [![Home screen](media/home.png)](media/home.png)
 
-Captured on a Haier TV running 3.123 and 3.124. The video uses the HTML demo for the YouTube bounce and reflection. Moscow is the sample weather location.
+The All apps screenshot is from a Haier TV running 3.127. The other screenshots show 3.123 and 3.124. The video uses the HTML demo for the YouTube bounce and reflection. Moscow is the sample weather location.
 
 <details>
 <summary>Explore six more screenshots</summary>
@@ -34,11 +34,11 @@ Captured on a Haier TV running 3.123 and 3.124. The video uses the HTML demo for
 ## Compatibility and limitations
 
 - This APK is for Android TV and Google TV. It does not run on Android 7 or earlier, Samsung Tizen or LG webOS.
-- On Android 9 and later, use Settings → System → Updates to check the current release channel.
+- Starting with 3.126, use Settings → System → Updates on Android 8.0 and later. On Android 8.0 or 8.1 with Kassatka 3.125 or earlier, install the new APK over the existing app once.
 - Firmware controls whether you can change the default launcher, override Home, remap remote keys or switch HDMI inputs. If the TV locks the default launcher, open Kassatka TV from the app list.
-- On devices without Wi-Fi hardware, [Google Play filtering](https://developer.android.com/guide/topics/manifest/uses-feature-element) may hide version 3.125. This filter does not apply when installing the APK from GitHub. Ethernet connections are supported.
+- Wi-Fi hardware is optional. Wired Ethernet is supported.
 
-Version 3.125 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9).
+Version 3.127 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9).
 
 ## Install
 
@@ -55,7 +55,10 @@ Version 3.125 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-
 | Pin, move or hide | Hold OK on an app |
 | Open all apps | Press ↓ from a favorite, then OK on the four-square tile |
 | Open the control center | Press ↑ from the four-square tile, then OK on the switches |
+| Open settings | Select the gear in the header of All apps |
 | Return | Back |
+
+After initial setup, a ten-second hint points to the control center next to the clock. The hint and the catalog shortcut follow your interface language.
 
 Use the app visibility menu in the catalog to restore hidden apps. Hiding an app preserves its place in favorites. Settings, timers and HDMI are available from the control center.
 

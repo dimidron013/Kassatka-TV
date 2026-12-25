@@ -36,6 +36,13 @@ public class UiLanguageTest {
             pref.edit().putString("locale",codes[i]).apply();
             Context local=UiLanguage.wrap(base);
             assertEquals(codes[i],captions[i],local.getString(R.string.ui_apps));
+            String hint=local.getString(R.string.home_settings_hint,local.getString(R.string.ui_all_kassatka_tv_settings));
+            assertTrue(hint.contains(local.getString(R.string.ui_all_kassatka_tv_settings)));
+            assertTrue(hint.contains("↑") && hint.contains("OK"));
+            if (i<11) {
+                assertNotEquals("Настройки Кассатки",local.getString(R.string.catalog_settings));
+                assertFalse(hint.contains("Выберите значок"));
+            }
             assertEquals(captions[i],UiLanguage.text(R.string.ui_apps,"Приложения"));
             assertEquals("Приложения",base.getString(R.string.ui_apps));
             assertTrue(local.getString(R.string.quick_hdmi_count,4).contains("4"));

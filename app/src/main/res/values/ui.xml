@@ -1,4 +1,6 @@
 <resources>
+    <string name="catalog_settings">Настройки Кассатки</string>
+    <string name="home_settings_hint">Выберите значок у часов стрелкой ↑ и нажмите OK. Внизу меню откройте «%1$s».</string>
     <string name="ui_on_home">На главной</string>
     <string name="ui_recommendations">Рекомендации</string>
     <string name="ui_timers">←  Таймеры</string>

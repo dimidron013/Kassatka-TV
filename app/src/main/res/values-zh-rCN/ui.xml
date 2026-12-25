@@ -1,4 +1,6 @@
 <resources>
+    <string name="catalog_settings">Kassatka 设置</string>
+    <string name="home_settings_hint">按 ↑ 选中时钟旁的图标，然后按 OK。选择菜单底部的“%1$s”。</string>
     <string name="ui_on_home">已在主屏幕</string>
     <string name="ui_recommendations">建议</string>
     <string name="ui_timers">←  定时器</string>

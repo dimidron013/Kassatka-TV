@@ -487,10 +487,44 @@ public class CatalogTest {
     private View catalogArt(int index) {
         return ((CatalogTile)grid.getChildAt(index)).getChildAt(1);
     }
+    @Test public void settingsFromCatalogAndBack() throws Exception {
+        press(KEYCODE_DPAD_UP);
+        press(KEYCODE_DPAD_LEFT);
+        press(KEYCODE_DPAD_LEFT);
+        assertEquals("Настройки Кассатки",((TextView)root.findFocus()).getText().toString());
+        screenshot("catalog-settings");
+        press(KEYCODE_DPAD_CENTER);
+        assertNotNull(org.robolectric.util.ReflectionHelpers.getField(home,"settingsPanel"));
+        assertNull(shadowOf(home).getNextStartedActivity());
+        press(KEYCODE_BACK);
+        assertEquals("Настройки Кассатки",((TextView)root.findFocus()).getText().toString());
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals(pkg(0),root.findFocus().getTag());
+        press(KEYCODE_BACK);
+        assertEquals("Приложения",root.findFocus().getContentDescription());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    private void checkStar(int index) {
+        View tile=grid.getChildAt(index), surface=catalogArt(index);
+        Bitmap frame=Bitmap.createBitmap(tile.getWidth(),tile.getHeight(),Bitmap.Config.ARGB_8888);
+        tile.draw(new Canvas(frame));
+        int size=Math.min(home.getDrawable(R.drawable.catalog_star).getIntrinsicWidth(),surface.getHeight()/4);
+        int x=surface.getRight()-size/4-size/2, y=surface.getTop()+size/4+size/2;
+        assertEquals(Color.WHITE,frame.getPixel(x,y));
+        assertTrue(Color.red(frame.getPixel(x,y+size*2/5))<70);
+        frame.recycle();
+    }
+
     @Test public void pinnedShadeFollowsFocusAndLongPress() {
+        checkStar(2);
+        assertNotNull(org.robolectric.util.ReflectionHelpers.getField(grid.getChildAt(2),"star"));
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(grid.getChildAt(0),"star"));
         assertNull(catalogArt(0).getForeground());
         assertEquals(64,catalogArt(2).getForeground().getAlpha());
         hold();press(23);
+        assertNotNull(org.robolectric.util.ReflectionHelpers.getField(grid.getChildAt(0),"star"));
+        checkStar(0);
         assertEquals(0,catalogArt(0).getForeground().getAlpha());
         press(22);
         assertEquals(64,catalogArt(0).getForeground().getAlpha());
@@ -498,6 +532,7 @@ public class CatalogTest {
         press(21);
         assertEquals(0,catalogArt(0).getForeground().getAlpha());
         hold();press(23);
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(grid.getChildAt(0),"star"));
         assertNull(catalogArt(0).getForeground());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
     }

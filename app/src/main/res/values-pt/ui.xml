@@ -1,4 +1,6 @@
 <resources>
+    <string name="catalog_settings">Ajustes do Kassatka</string>
+    <string name="home_settings_hint">Use ↑ para selecionar o ícone ao lado do relógio e pressione OK. Abra “%1$s” no fim do menu.</string>
     <string name="ui_on_home">Na tela inicial</string>
     <string name="ui_recommendations">Recomendações</string>
     <string name="ui_timers">←  Temporizadores</string>

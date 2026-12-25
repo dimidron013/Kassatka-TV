@@ -26,7 +26,7 @@ import android.widget.Toast;
 import java.util.function.IntConsumer;
 
 final class SettingsPanel extends ContextWrapper {
-    static final int CLOSE=0, OPEN_TIMERS=1, OPEN_VISIBILITY=2;
+    static final int CLOSE=0, OPEN_TIMERS=1, OPEN_VISIBILITY=2, FIRST_HOME=3;
     private final Activity host;
     private final IntConsumer exit;
     private boolean closed, secureAdded;
@@ -1412,7 +1412,8 @@ final class SettingsPanel extends ContextWrapper {
         setup.dispose();
         setup=null;
         if (!cityOnly) SetupGuide.dismiss(prefs());
-        if (automaticSetup || done) exit.accept(CLOSE);
+        if (automaticSetup) exit.accept(FIRST_HOME);
+        else if (done) exit.accept(CLOSE);
         else display(cityOnly?0:4,cityOnly?cityRow:setupRow);
     }
 

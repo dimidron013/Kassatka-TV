@@ -83,12 +83,15 @@ public class UpdatesTest {
         apk.versionCode=code;
         apk.versionName=name;
         apk.signatures=new Signature[]{new Signature(signer)};
-        apk.signingInfo=new SigningInfo();
-        shadowOf(apk.signingInfo).setSignatures(apk.signatures);
+        if (android.os.Build.VERSION.SDK_INT>=28) {
+            apk.signingInfo=new SigningInfo();
+            shadowOf(apk.signingInfo).setSignatures(apk.signatures);
+        }
         return apk;
     }
     @Test public void archiveCertificateFlags() {
-        assertEquals(PackageManager.GET_SIGNATURES,UpdateInstall.archiveFlags(27));
+        for (int sdk:new int[]{26,27})
+            assertEquals(PackageManager.GET_SIGNATURES,UpdateInstall.archiveFlags(sdk));
         for (int sdk:new int[]{28,29,34}) {
             int flags=UpdateInstall.archiveFlags(sdk);
             assertTrue((flags&PackageManager.GET_SIGNATURES)!=0);
@@ -111,7 +114,7 @@ public class UpdatesTest {
         assertTrue(missing.getMessage().contains("прочитать"));
     }
 
-    @Test @Config(sdk={28,34}) public void rejectForeignPackageSignerVersionSdk() throws Exception {
+    @Test @Config(sdk={26,27,28,34}) public void rejectForeignPackageSignerVersionSdk() throws Exception {
         PackageInfo ours=apk(currentCode,current,"0112");
         PackageInfo next=apk(nextCode,nextName,"0112");
         UpdateFeed.Release release=UpdateFeed.parse(valid);
@@ -125,6 +128,18 @@ public class UpdatesTest {
         next.applicationInfo.minSdkVersion=40;
         assertThrows(UpdateInstall.Failure.class,()->UpdateInstall.verify(ours,next,release));
     }
+    @Test @Config(sdk={26,27}) public void oreoRequiresSingleReadableSignature() throws Exception {
+        PackageInfo ours=apk(currentCode,current,"0112");
+        PackageInfo next=apk(nextCode,nextName,"0112");
+        UpdateFeed.Release release=UpdateFeed.parse(valid);
+        next.signatures=new Signature[]{ours.signatures[0],new Signature("abcd")};
+        assertThrows(UpdateInstall.Failure.class,()->UpdateInstall.verify(ours,next,release));
+        next.signatures=null;
+        assertThrows(UpdateInstall.Failure.class,()->UpdateInstall.verify(ours,next,release));
+        ours.signatures=null;
+        assertThrows(UpdateInstall.Failure.class,()->UpdateInstall.verify(ours,apk(nextCode,nextName,"0112"),release));
+    }
+
     void waitDone(Updates u) throws Exception {
         for(int i=0;i<200 && u.busy();i++) {
             Thread.sleep(10);
@@ -132,10 +147,10 @@ public class UpdatesTest {
         }
         assertFalse(u.busy());
     }
-    @Test public void manualDailyAndOffline() throws Exception {
+    @Test @Config(sdk={26,27,34}) public void manualDailyAndOffline() throws Exception {
         AtomicInteger hits=new AtomicInteger();
         Updates u=new Updates(context,uri->{
-            assertEquals(UpdateFeed.INDEX,uri);
+            assertEquals("https://download.kassatka.online/Kassatka-TV/release/latest.json",uri);
             int i=hits.incrementAndGet();
             if(i==3)throw new IOException();
             return data(i==1?valid:empty);
@@ -244,7 +259,7 @@ public class UpdatesTest {
         ctrl.pause().stop().destroy();
     }
 
-    @Test public void visiblePageAndBack() throws Exception {
+    @Test @Config(sdk={26,27,34}) public void visiblePageAndBack() throws Exception {
         Updates service=new Updates(context,u->data(valid));
         setStaticField(Updates.class,"instance",service);
         var controller=Robolectric.buildActivity(SettingsTestActivity.class).setup();
@@ -275,7 +290,7 @@ public class UpdatesTest {
         controller.pause().stop().destroy();
     }
 
-    @Test public void withdrawalPreventsDownload() throws Exception {
+    @Test @Config(sdk={26,27,34}) public void withdrawalPreventsDownload() throws Exception {
         UsageStats.get(context).enable();
         AtomicInteger hits=new AtomicInteger();
         Updates service=new Updates(context,u->{
@@ -301,12 +316,13 @@ public class UpdatesTest {
         assertEquals(1,context.getSharedPreferences("usage_stats_v1",0).getLong("updateFailed",0));
         ctrl.pause().stop().destroy();
     }
-    @Test public void interruptedTransferAndCleanup() throws Exception {
+    @Test @Config(sdk={26,27,34}) public void interruptedTransferAndCleanup() throws Exception {
         UsageStats.get(context).enable();
         CountDownLatch started=new CountDownLatch(1);
         CountDownLatch proceed=new CountDownLatch(1);
         Updates service=new Updates(context,u->{
-            if (UpdateFeed.INDEX.equals(u))return data(valid);
+            if ("https://download.kassatka.online/Kassatka-TV/release/latest.json".equals(u))return data(valid);
+            assertEquals(url,u);
             started.countDown();
             try {proceed.await(3,TimeUnit.SECONDS);} catch (InterruptedException e){throw new IOException(e);}
             return data("abc");

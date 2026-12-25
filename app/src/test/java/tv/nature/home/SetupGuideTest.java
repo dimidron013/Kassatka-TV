@@ -103,11 +103,19 @@ public class SetupGuideTest {
         c.get().dispatchKeyEvent(new android.view.KeyEvent(1,android.view.KeyEvent.KEYCODE_DPAD_CENTER));
         shadowOf(Looper.getMainLooper()).idle();
         assertNull(getField(c.get(),"settingsPanel"));
+        HomeSettingsHint hint=getField(c.get(),"settingsHint");
+        assertNotNull(hint);
+        assertFalse(hint.hasFocus());
+        preview(c.get(),"first-settings-hint");
+        assertTrue(hint.isShown());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10));
+        assertNull(getField(c.get(),"settingsHint"));
         c.pause().stop().destroy();
         assertFalse(prefs.contains("weather_city"));
         c=Robolectric.buildActivity(MainActivity.class,launch).setup();
         c.windowFocusChanged(true);
         assertNull(getField(c.get(),"settingsPanel"));
+        assertNull(getField(c.get(),"settingsHint"));
         assertFalse(prefs.contains("weather_city"));
         c.pause().stop().destroy();
     }
