@@ -108,7 +108,7 @@ final class Updates {
             DiagnosticLog.add(app,"Update check started " + (manual ? "manual" : "auto")
                     + " v" + BuildConfig.VERSION_NAME);
             try {
-                String raw=UpdateFeed.read(transport);
+                String raw=readIndex();
                 UpdateFeed.Release parsed=UpdateFeed.parse(raw);
                 ui.post(() -> {
                     available=newer(parsed);
@@ -154,11 +154,53 @@ final class Updates {
         worker.execute(() -> prepare(selected));
     }
 
+    private void event(String action,boolean mirror) {
+        DiagnosticLog.add(app,"Update "+action+" "+(mirror?"github":"s3"));
+    }
+
+    String readIndex() throws IOException {
+        try {
+            String raw=UpdateFeed.read(transport);
+            event("feed",false);
+            return raw;
+        } catch (IOException e) {
+            if (!UpdateFeed.unavailable(e)) throw e;
+            event("fallback",true);
+            UsageStats.get(app).sourceEvent("feedFallback");
+            String raw=UpdateFeed.read(ignored -> transport.open(UpdateFeed.MIRROR));
+            event("feed",true);
+            return raw;
+        }
+    }
+
+    boolean download(UpdateFeed.Release live,File file,boolean mirror) throws Exception {
+        UpdateInstall.active(() -> cancelled);
+        event("attempt",mirror);
+        try {
+            UpdateInstall.download(mirror ? ignored -> transport.open(UpdateFeed.mirrorApk(live)) : transport,
+                    live,file,() -> cancelled);
+            return mirror;
+        } catch (IOException e) {
+            if (cancelled) throw e;
+            failedSource(mirror);
+            if (mirror || !UpdateFeed.unavailable(e)) throw e;
+            event("fallback",true);
+            UsageStats.get(app).sourceEvent("apkFallback");
+            // download reopens the file with truncation and computes a fresh digest.
+            return download(live,file,true);
+        }
+    }
+
+    private void failedSource(boolean mirror) {
+        event("failed",mirror);
+        UsageStats.get(app).sourceEvent(mirror?"githubFailed":"s3Failed");
+    }
+
     private void prepare(UpdateFeed.Release selected) {
         File file=null;
         try {
             // Revalidate the offer in case the channel was withdrawn after the check.
-            UpdateFeed.Release live=newer(UpdateFeed.parse(UpdateFeed.read(transport)));
+            UpdateFeed.Release live=newer(UpdateFeed.parse(readIndex()));
             if (!selected.sameAs(live)) {
                 ui.post(() -> {
                     available=null;
@@ -170,9 +212,15 @@ final class Updates {
                 return;
             }
             file=File.createTempFile("update-", ".apk",app.getCacheDir());
-            UpdateInstall.download(transport,live,file,() -> cancelled);
+            boolean mirror=download(live,file,false);
             UpdateInstall.active(() -> cancelled);
-            UpdateInstall.verifyArchive(app,file,live);
+            try { UpdateInstall.verifyArchive(app,file,live); }
+            catch (Exception invalid) {
+                if (!cancelled) failedSource(mirror);
+                throw invalid;
+            }
+            event("verified",mirror);
+            UsageStats.get(app).verifiedSource(mirror);
             int id=UpdateInstall.stage(app,file,() -> cancelled);
             ui.post(() -> {
                 downloading=false;

@@ -9,11 +9,15 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.net.ssl.HttpsURLConnection;
 
-/** One origin, one channel. No user-supplied host, redirects or relative URLs. */
+/** The same stable manifest is published at both origins. Never trust a mirror URL from JSON. */
 final class UpdateFeed {
     static final String BASE="https://download.kassatka.online/Kassatka-TV/";
     // The release APK retains the original signer on Android 8. The root feed is for old clients only.
     static final String INDEX=BASE+"release/latest.json";
+    static final String GITHUB="https://github.com/dimidron013/Kassatka-TV/releases/";
+    static final String MIRROR=GITHUB+"latest/download/latest.json";
+    private static final String CDN="https://release-assets.githubusercontent.com/github-production-release-asset/1511654933/";
+    private static final String VERSION="[0-9]{1,5}(?:\\.[0-9]{1,5}){1,2}";
     static final int LIMIT=16384;
     static final long MAX_APK=160L*1024*1024;
 
@@ -77,7 +81,7 @@ final class UpdateFeed {
         }
         in.endObject();
         require(r.code>0 && r.bytes>0 && r.bytes<=MAX_APK);
-        require(r.name!=null && r.name.matches("[0-9]{1,5}(\\.[0-9]{1,5}){1,2}"));
+        require(r.name!=null && r.name.matches(VERSION));
         String stem="Kassatka-TV-"+r.name;
         require((BASE+stem+".apk").equals(r.url) || (BASE+stem+"/"+stem+".apk").equals(r.url));
         require(r.sha!=null && r.sha.matches("[0-9a-f]{64}"));
@@ -122,8 +126,36 @@ final class UpdateFeed {
         }
     }
 
+    static String mirrorApk(Release r) {
+        return GITHUB+"download/v"+r.name+"/Kassatka-TV-"+r.name+".apk";
+    }
+
+    static boolean unavailable(IOException e) {
+        return e instanceof java.net.UnknownHostException || e instanceof java.net.SocketException
+                || e instanceof java.net.SocketTimeoutException || e instanceof EOFException
+                || e instanceof Unavailable;
+    }
+
+    private static final class Unavailable extends IOException {}
+
+    static boolean redirectAllowed(String from,String to) {
+        if (to==null || to.length()>8192) return false;
+        if (MIRROR.equals(from)) return to.startsWith(GITHUB)
+                && to.substring(GITHUB.length()).matches("download/v"+VERSION+"/latest\\.json");
+        return from.startsWith(GITHUB+"download/v") && to.startsWith(CDN)
+                && to.substring(CDN.length()).matches("[0-9a-fA-F-]{36}\\?[^\\s#\\\\]+");
+    }
+
     static InputStream https(String url) throws IOException {
-        require(url.startsWith(BASE));
+        boolean index=INDEX.equals(url) || MIRROR.equals(url);
+        require(index || (url.startsWith(BASE) && url.substring(BASE.length()).matches(
+                "(?:Kassatka-TV-"+VERSION+"/)?Kassatka-TV-"+VERSION+"\\.apk"))
+                || (url.startsWith(GITHUB) && url.substring(GITHUB.length()).matches(
+                "download/v("+VERSION+")/Kassatka-TV-\\1\\.apk")));
+        return open(url,index,2);
+    }
+
+    private static InputStream open(String url,boolean index,int hops) throws IOException {
         HttpsURLConnection http=(HttpsURLConnection)new URL(url).openConnection();
         try {
             http.setInstanceFollowRedirects(false);
@@ -131,9 +163,17 @@ final class UpdateFeed {
             http.setConnectTimeout(8000);
             http.setReadTimeout(12000);
             http.setRequestProperty("Accept-Encoding","identity");
-            if (http.getResponseCode()!=200) throw new IOException("HTTP");
+            int status=http.getResponseCode();
+            if (status==301 || status==302 || status==303 || status==307 || status==308) {
+                String next=http.getHeaderField("Location");
+                require(hops>0 && redirectAllowed(url,next));
+                http.disconnect();
+                return open(next,index,hops-1);
+            }
+            if (status==403 || status==404 || status==408 || status==429 || status>=500) throw new Unavailable();
+            require(status==200);
             long len=http.getContentLengthLong();
-            require(len<=(url.equals(INDEX)?LIMIT:MAX_APK));
+            require(len<=(index?LIMIT:MAX_APK));
             return new FilterInputStream(http.getInputStream()) {
                 @Override public void close() throws IOException {
                     try { super.close(); } finally { http.disconnect(); }

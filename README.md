@@ -8,11 +8,11 @@
 
 A remote-first home screen for Android TV and Google TV. Keep six favorites next to the app catalog, set a wallpaper or a weather scene, and reach the control center from the clock area.
 
-[**Download APK 3.127**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.127/Kassatka-TV-3.127.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Download APK 3.128**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.128/Kassatka-TV-3.128.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Universal APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 
-One APK covers all four architectures. In 3.127, open All apps → Kassatka settings. Stars mark apps pinned to your home screen.
+One APK covers all four architectures. In 3.128, open All apps → Kassatka settings. Stars mark apps pinned to your home screen.
 
 [![Home screen](media/home.png)](media/home.png)
 
@@ -66,7 +66,7 @@ Continue watching depends on what each provider makes available to Android TV. D
 
 ## Updates and data
 
-Official builds check the Kassatka download service for updates. Download and installation require user action. Manage automatic checks in Settings → System → Updates.
+Starting with 3.128, official builds fall back to GitHub Releases if the Kassatka download service is unavailable. If only the APK is unreachable, the launcher restarts the download from GitHub and checks the same size, SHA-256 and signing identity. Download and installation require user action. Manage automatic checks in Settings → System → Updates.
 
 **Technical statistics are enabled by default.** Turn them off in Settings → System → Usage statistics. Sending a diagnostic report requires separate confirmation. [Read about data use](PRIVACY.md).
 

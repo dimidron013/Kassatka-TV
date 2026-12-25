@@ -132,7 +132,34 @@ final class UsageStats {
     synchronized void beginUpdate(int target) {
         if (!enabled()) return;
         prefs.edit().putLong("updateAttempts",count("updateAttempts")+1)
-                .putInt("target",target).remove("submitted").apply();
+                .putInt("target",target).remove("submitted").remove("apkSource").apply();
+    }
+
+    private static final String[] SOURCE_COUNTS={"s3Verified","githubVerified","s3Installed","githubInstalled",
+            "s3Failed","githubFailed","feedFallback","apkFallback"};
+
+    synchronized void sourceEvent(String key) {
+        if (enabled()) prefs.edit().putLong(key,count(key)+1).apply();
+    }
+
+    synchronized void verifiedSource(boolean mirror) {
+        if (!enabled() || !prefs.contains("target")) return;
+        String source=mirror?"github":"s3";
+        String key=source+"Verified";
+        prefs.edit().putLong(key,count(key)+1).putString("apkSource",source).apply();
+    }
+
+    // Keep v1 JSON unchanged for collectors which reject unknown fields.
+    synchronized String sourceHeader() {
+        if (!enabled()) return null;
+        StringBuilder header=new StringBuilder("v1");
+        boolean used=false;
+        for (String key:SOURCE_COUNTS) {
+            long value=count(key);
+            if (value>0) used=true;
+            header.append(';').append(key).append('=').append(value);
+        }
+        return used?header.toString():null;
     }
 
     synchronized void submitted() {
@@ -147,7 +174,13 @@ final class UsageStats {
 
     synchronized void endUpdate(String outcome) {
         if (!enabled() || !prefs.contains("target")) return;
-        prefs.edit().remove("target").remove("submitted").putLong(outcome,count(outcome)+1).apply();
+        SharedPreferences.Editor change=prefs.edit().remove("target").remove("submitted").remove("apkSource");
+        String source=prefs.getString("apkSource",null);
+        if (source!=null && "updateInstalled".equals(outcome)) {
+            String key=source+"Installed";
+            change.putLong(key,count(key)+1);
+        }
+        change.putLong(outcome,count(outcome)+1).apply();
     }
 
     synchronized void startFirstReportDelay(long now) {
@@ -191,6 +224,7 @@ final class UsageStats {
                         .putInt(VERSION,BuildConfig.VERSION_CODE).putLong("sequence",seq)
                         .putBoolean("accepted",false).commit()) return;
             }
+            String sources=sourceHeader();
             byte[] data=payload(id,seq,videoWallpaper);
             if (data==null || data.length>4096) return;
             http=connection.open();
@@ -205,6 +239,7 @@ final class UsageStats {
             http.setRequestMethod("POST");
             http.setRequestProperty("Content-Type","application/json; charset=utf-8");
             http.setRequestProperty("User-Agent","Kassatka-TV/Stats-1");
+            if (sources!=null) http.setRequestProperty("X-Kassatka-Update-Stats",sources);
             http.setDoOutput(true);
             http.setFixedLengthStreamingMode(data.length);
             try (OutputStream out=http.getOutputStream()) {

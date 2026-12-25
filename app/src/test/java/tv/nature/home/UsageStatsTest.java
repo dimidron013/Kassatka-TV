@@ -459,6 +459,28 @@ public class UsageStatsTest {
         assertEquals(0,calls.get(1).json().getJSONObject("totals").getInt("javaCrashes"));
     }
 
+    @Test public void onlyVerifiedSourceSurvivesUpgradeAndOptOutClearsIt() throws Exception {
+        stats.startFirstReportDelay(NOW-60000);
+        assertNull(stats.sourceHeader());
+        stats.beginUpdate(150);
+        stats.sourceEvent("s3Failed");
+        stats.sourceEvent("apkFallback");
+        stats.verifiedSource(true);
+        stats.submitted();
+        UsageStats next=service(Runnable::run);
+        next.installedVersion(150);
+        next.installedVersion(150);
+        next.visibleHome(NOW,false);
+        assertEquals("v1;s3Verified=0;githubVerified=1;s3Installed=0;githubInstalled=1;"
+                +"s3Failed=1;githubFailed=0;feedFallback=0;apkFallback=1",
+                calls.get(0).getRequestProperty("X-Kassatka-Update-Stats"));
+        assertEquals(8,calls.get(0).json().getJSONObject("totals").length());
+        next.disable();
+        next.sourceEvent("feedFallback");
+        next.enable();
+        assertNull(next.sourceHeader());
+    }
+
     @Test public void updateOutcomesNotCountedTwice() throws Exception {
         stats.startFirstReportDelay(NOW-60000);
         stats.beginUpdate(134);

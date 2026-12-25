@@ -40,6 +40,7 @@ final class DiagnosticReport {
             +"|Document picker unavailable; using local browser|Wallpaper playback error=-?\\d+/-?\\d+"
             +"|Scene (?:download|catalog|playback) (?:"+NAME+"|error=-?\\d+/-?\\d+)"
             +"|Update check (?:started (?:manual|auto) v[0-9.]+|no update|available \\d+|failed "+NAME+")"
+            +"|Update (?:feed|attempt|verified|failed|fallback) (?:s3|github)"
             +"|CRASH [0-9.]+ SDK=\\d+ "+NAME+"|Caused by "+NAME
             +"|  at [\\w.$<>-]+\\((?:[\\w.$-]+(?::-?\\d+)?|Unknown Source|Native Method)\\)");
     final String header, log;

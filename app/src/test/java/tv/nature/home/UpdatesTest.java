@@ -36,6 +36,56 @@ public class UpdatesTest {
     }
     InputStream data(String text) {return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));}
     @Rule public org.junit.rules.TemporaryFolder tmp=new org.junit.rules.TemporaryFolder();
+    @Test @Config(sdk={26,34}) public void offlinePrimaryUsesPinnedMirrorAndRestartsDownload() throws Exception {
+        java.util.List<String> requests=new java.util.ArrayList<>();
+        Updates client=new Updates(context,u->{
+            requests.add(u);
+            if (UpdateFeed.INDEX.equals(u)) throw new java.net.UnknownHostException();
+            if (UpdateFeed.MIRROR.equals(u)) return data(valid);
+            if (url.equals(u)) return new InputStream(){
+                int n;
+                @Override public int read() throws IOException {
+                    if (n++==0) return 'z';
+                    throw new java.net.SocketTimeoutException();
+                }
+            };
+            assertEquals(UpdateFeed.GITHUB+"download/v"+nextName+"/Kassatka-TV-"+nextName+".apk",u);
+            return data("abc");
+        });
+        File file=tmp.newFile();
+        assertTrue(client.download(UpdateFeed.parse(client.readIndex()),file,false));
+        assertEquals(4,requests.size());
+        assertArrayEquals("abc".getBytes(StandardCharsets.UTF_8),java.nio.file.Files.readAllBytes(file.toPath()));
+    }
+
+    @Test public void mirrorCannotOverrideWithdrawalTamperingOrCancel() throws Exception {
+        for (String raw:new String[]{empty,"broken",withCode(""+currentCode)}) {
+            Updates service=new Updates(context,u->{assertEquals(UpdateFeed.INDEX,u);return data(raw);});
+            assertEquals(raw,service.readIndex());
+        }
+        File file=tmp.newFile();
+        Updates service=new Updates(context,u->{assertEquals(url,u);return data("xyz");});
+        assertThrows(UpdateInstall.Failure.class,()->service.download(UpdateFeed.parse(valid),file,false));
+        setField(service,"cancelled",true);
+        assertThrows(InterruptedIOException.class,()->service.download(UpdateFeed.parse(valid),file,false));
+        assertFalse(UpdateFeed.unavailable(new javax.net.ssl.SSLHandshakeException("TLS")));
+    }
+
+    @Test public void mirrorRedirectsStayInRepository() throws Exception {
+        String pinned=UpdateFeed.GITHUB+"download/v3.128/latest.json";
+        String asset="https://release-assets.githubusercontent.com/github-production-release-asset/1511654933/"
+                +"12345678-1234-1234-1234-123456789abc?x=1";
+        assertTrue(UpdateFeed.redirectAllowed(UpdateFeed.MIRROR,pinned));
+        assertTrue(UpdateFeed.redirectAllowed(pinned,asset));
+        assertTrue(UpdateFeed.redirectAllowed(UpdateFeed.mirrorApk(UpdateFeed.parse(valid)),asset));
+        assertFalse(UpdateFeed.redirectAllowed(UpdateFeed.INDEX,pinned));
+        assertFalse(UpdateFeed.redirectAllowed(UpdateFeed.MIRROR,pinned.replace("dimidron013","other")));
+        assertFalse(UpdateFeed.redirectAllowed(pinned,asset.replace("1511654933","1")));
+        assertFalse(UpdateFeed.redirectAllowed(pinned,asset.replace("https:","http:")));
+        assertFalse(UpdateFeed.redirectAllowed(pinned,asset.replace(".com/",".com.evil.test/")));
+        assertFalse(UpdateFeed.redirectAllowed(asset,asset));
+    }
+
     @Test public void metadata() throws Exception {
         assertNull(UpdateFeed.parse(empty));
         assertNotNull(Updates.newer(UpdateFeed.parse(valid)));
