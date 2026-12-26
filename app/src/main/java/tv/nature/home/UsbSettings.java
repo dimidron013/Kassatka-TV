@@ -61,7 +61,7 @@ final class UsbSettings {
                         && !name.equals(MediaStore.VOLUME_EXTERNAL))
                     downloads=MediaStore.Downloads.getContentUri(name);
             } else if (uuid!=null && uuid.matches("[A-Za-z0-9-]+")) {
-                root=new File("/storage",uuid);
+                root=new File("/storage",uuid).getAbsoluteFile();
                 if (Build.VERSION.SDK_INT==29) {
                     for (String name : MediaStore.getExternalVolumeNames(c))
                         if (name.equalsIgnoreCase(uuid)) downloads=MediaStore.Downloads.getContentUri(name);

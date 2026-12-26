@@ -684,4 +684,8 @@
         <item>Odczyty są przechowywane przez 90 dni . Stan instalacji wygasa po 90 dniach nieaktywności . Dzienne anonimowe agregaty są przechowywane przez 365 dni . Backups postępuje zgodnie z 7 @-@ dniową polityką .\n\nTylko właściciel serwisu i deweloper mają dostęp do deski rozdzielczej .</item>
         <item>Otwórz ustawienia → System → Statystyki dotyczące stosowania → Wyłącz i usuń ID .\n\nAutomatyczne raportowanie stop. Lokalne ID i liczniki są usuwane . Twój wybór przetrwa restartuje i aktualizacj. ponownie włączając tworzy nowy ID . Akceptowane raporty wygasają w ramach polityki retencji .\n\nRęczna wymiana dzienników wymaga osobnego potwierdzenia .</item>
     </string-array>
+    <string name="watch_enable">Włącz</string>
+    <string name="watch_disable">Wyłącz</string>
+    <string name="home_opening">Otwieranie wyboru ekranu głównego…</string>
+    <string name="home_not_confirmed">Android nie potwierdził wyboru Kassatki. Możesz skonfigurować przycisk Home.</string>
 </resources>

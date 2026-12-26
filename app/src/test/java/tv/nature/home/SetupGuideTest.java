@@ -167,7 +167,7 @@ public class SetupGuideTest {
         assertEquals(0,fake.ip);
         hit("Настроить кнопку Home");
         preview(a,"setup-remote");
-        hit("Кнопки пульта");
+        hit("Настройки пульта ТВ");
         assertEquals(RemoteButtonsActivity.class.getName(),shadowOf(a).getNextStartedActivity().getComponent().getClassName());
         c.pause().resume();
         a.onBackPressed();
@@ -279,7 +279,8 @@ public class SetupGuideTest {
         var request=shadowOf(a).getNextStartedActivityForResult();
         assertEquals(android.provider.Settings.ACTION_HOME_SETTINGS,request.intent.getAction());
         a.panel.onActivityResult(request.requestCode,Activity.RESULT_CANCELED,null);
-        assertNotNull(find("Кнопки пульта"));
+        assertNotNull(find("Android не подтвердил"));
+        assertNotNull(find("Настройки пульта ТВ"));
         assertTrue(RemoteButtonConfig.prefs(a).getAll().isEmpty());
         c.pause().stop().destroy();
     }

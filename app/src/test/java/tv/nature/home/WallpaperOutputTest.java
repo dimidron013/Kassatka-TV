@@ -1,0 +1,60 @@
+package tv.nature.home;
+import android.app.Application;
+import android.os.Looper;
+import java.util.concurrent.TimeUnit;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowBuild;
+import static org.junit.Assert.*;
+import static org.robolectric.util.ReflectionHelpers.getField;
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=34,application=Application.class,qualifiers="ru-w960dp-h540dp-land-xhdpi")
+public class WallpaperOutputTest {
+    private boolean armed(MainActivity a) { return getField(a,"checkVideoOutput"); }
+    private void run(String model, int wallpaper, boolean enabled) {
+        ShadowBuild.setModel(model);
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+            .putBoolean("ocean_introduced",true).putString("weather_city","").putInt("wallpaper_index",wallpaper)
+            .putLong("wallpaper_changed_at", System.currentTimeMillis()).commit();
+        var c=Robolectric.buildActivity(MainActivity.class).setup();
+        var a=c.get();
+        assertEquals(wallpaper,(int)getField(a,"wallpaperIndex"));
+        assertEquals(enabled,armed(a));
+        assertNull(getField(a, "videoCadence"));
+        c.pause().resume();
+        assertEquals(enabled,armed(a));
+        c.pause().stop().restart().start().resume();
+        assertEquals(enabled,armed(a));
+        c.pause().stop();
+        assertFalse(armed(a));
+        assertNull(getField(a, "videoCadence"));
+        c.destroy();
+    }
+    @Test public void haierVideo(){ run("Haier MatrixTV AEL",6,true); }
+    @Test public void haierPhoto(){ run("Haier MatrixTV AEL",0,true); }
+    @Test public void otherVideo(){ run("Other",6,false); }
+
+    @Test public void onlySustainedSlownessRecovers() {
+        assertFalse(WallpaperCadence.applies("Haier MatrixTV AEL", 28));
+        for (int slow : new int[]{0, 1, 8, 9, 12}) {
+            int[] recovered = {0};
+            WallpaperCadence probe = new WallpaperCadence(() -> recovered[0]++);
+            long t = 1;
+            for (int i=0; i<=12; i++) {
+                probe.doFrame(t);
+                probe.cancel();
+                t += i < slow ? 40_000_000L : 16_666_666L;
+            }
+            assertEquals(slow>=9 ? 1 : 0, recovered[0]);
+        }
+    }
+
+    @Test public void cancelBeforeFirstFrame() {
+        WallpaperCadence probe = new WallpaperCadence(() -> fail("late restart"));
+        probe.start();
+        probe.cancel();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(2,TimeUnit.SECONDS);
+    }
+}

@@ -113,7 +113,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         left.addView(space);
         heading=label(UiLanguage.text(R.string.ui_screensavers,"Заставки"),25,true);
         right.addView(heading);
-        scroll=new ScrollView(this);
+        scroll=new MenuScrollView(this);
         scroll.setFocusable(false);
         scroll.setVerticalScrollBarEnabled(false);
         rows=new LinearLayout(this);

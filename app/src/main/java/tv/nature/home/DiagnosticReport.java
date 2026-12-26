@@ -38,6 +38,7 @@ final class DiagnosticReport {
             +"|(?:App icon|HDMI tune|Weather request|Screensaver|Home|Wallpaper playback|Wallpaper import) failed: "+NAME
             +"|(?:Accessibility|TV) settings unavailable: "+NAME
             +"|Document picker unavailable; using local browser|Wallpaper playback error=-?\\d+/-?\\d+"
+            +"|Wallpaper browser (?:usb=\\d+|permission denied|folder unavailable|picker empty)"
             +"|Scene (?:download|catalog|playback) (?:"+NAME+"|error=-?\\d+/-?\\d+)"
             +"|Update check (?:started (?:manual|auto) v[0-9.]+|no update|available \\d+|failed "+NAME+")"
             +"|Update (?:feed|feed-failed|selected|attempt|verified|failed|fallback) (?:s3|github)"

@@ -14,7 +14,6 @@ import android.widget.Toast;
 public final class TimerMenuActivity extends LocalizedActivity {
     private static final int[] VOLUMES = {0, 30, 40, 60, 80};
     private TextView volumeValue;
-    private TextView previewValue;
     private ControlCenter controls;
 
     @Override public void onCreate(Bundle state) {
@@ -25,8 +24,7 @@ public final class TimerMenuActivity extends LocalizedActivity {
         controls = new ControlCenter(findViewById(R.id.timerGlassCard), false, this::finish);
         MainActivity.setTimerOverlayPending(true);
         volumeValue = findViewById(R.id.valueRivendell);
-        previewValue = findViewById(R.id.valueWatchRivendell);
-        ((TextView) findViewById(R.id.labelStockTimers)).setText(UiLanguage.text(R.string.ui_tv_timer_settings,"Настройки таймеров ТВ"));
+        ((TextView) findViewById(R.id.labelStockTimers)).setText(UiLanguage.text(R.string.ui_tv_timer_settings,"Настройки таймера ТВ"));
         ((TextView) findViewById(R.id.valueTurnOnTv)).setText(UiLanguage.text(R.string.ui_tv_settings,"Настройки ТВ"));
         ((TextView) findViewById(R.id.valueTurnOffTv)).setText(UiLanguage.text(R.string.ui_tv_settings,"Настройки ТВ"));
         ((TextView) findViewById(R.id.valueSleepTimer)).setText(UiLanguage.text(R.string.ui_tv_settings,"Настройки ТВ"));
@@ -81,7 +79,6 @@ public final class TimerMenuActivity extends LocalizedActivity {
     private void renderVolume() {
         int value = volume();
         volumeValue.setText(value == 0 ? UiLanguage.text(R.string.ui_off_64,"Выкл") : value + "%");
-        previewValue.setText(value == 0 ? "" : value + "%");
         SceneStore.timerLabels(this,getWindow().getDecorView());
     }
 

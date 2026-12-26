@@ -26,7 +26,9 @@ final class TvMotion {
     }
 
     static String label(int mode) {
-        return (UiLanguage.text(R.string.ui_launch_bounce,"Прыжок при запуске:") + " ")+(mode==ALWAYS?UiLanguage.text(R.string.ui_always,"всегда"):mode==OFF?UiLanguage.text(R.string.ui_off_277,"выкл"):UiLanguage.text(R.string.ui_follow_android,"как в Android"));
+        return mode==ALWAYS ? UiLanguage.text(R.string.ui_always,"Всегда")
+                : mode==OFF ? UiLanguage.text(R.string.ui_off_64,"Выкл")
+                : UiLanguage.text(R.string.ui_follow_android,"Авто");
     }
     private static final PathInterpolator RISE = new PathInterpolator(.24f,.68f,.48f,1f);
     private static final PathInterpolator FALL = new PathInterpolator(.42f,0f,.78f,.48f);

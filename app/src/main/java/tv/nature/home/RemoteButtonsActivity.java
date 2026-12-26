@@ -66,7 +66,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         root.addView(card, cp);
         setContentView(root);
 
-        TextView title = text(UiLanguage.text(R.string.ui_remote_buttons,"Кнопки пульта"), 25, Color.WHITE);
+        TextView title = text(UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"), 25, Color.WHITE);
         title.setTypeface(null, Typeface.BOLD);
         card.addView(title);
         TextView hint = text(UiLanguage.text(R.string.ui_assignments_apply_only_to_this,"Назначения действуют только на этом ТВ"), 14, 0xFFD4E3F3);
@@ -81,7 +81,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         row(card, UiLanguage.text(R.string.ui_learn_a_button,"Запомнить кнопку пульта"), this::startLearning, 34, 15, 4);
         row(card, UiLanguage.text(R.string.ui_remote_service_setup,"Настроить службу кнопок"), this::openAccessibilitySettings, 34, 15, 4);
         row(card, UiLanguage.text(R.string.ui_open_tv_settings,"Открыть настройки ТВ"), this::openTvSettings, 34, 15, 4);
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new MenuScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         card.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         rows = new LinearLayout(this);
@@ -295,7 +295,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         TextView title = text(UiLanguage.text(R.string.ui_choose_app_153,"Выбрать приложение"), 23, Color.WHITE);
         title.setTypeface(null, Typeface.BOLD);
         card.addView(title);
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new MenuScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         card.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout options = new LinearLayout(this);

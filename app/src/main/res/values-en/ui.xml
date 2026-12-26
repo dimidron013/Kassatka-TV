@@ -684,4 +684,8 @@
         <item>Readings are kept for 90 days. Installation state expires after 90 days of inactivity. Daily anonymous aggregates are kept for 365 days. Backups follow a 7-day policy. Cleanup is scheduled.\n\nOnly the service owner and developer have dashboard access.</item>
         <item>Open Settings → System → Usage statistics → Disable and remove ID.\n\nAutomatic reporting stops. Local ID and counters are erased. Your choice survives restarts and updates. Re-enabling creates a new ID. Accepted reports expire under the retention policy.\n\nManual log sharing requires separate confirmation.</item>
     </string-array>
+    <string name="watch_enable">Enable</string>
+    <string name="watch_disable">Disable</string>
+    <string name="home_opening">Opening Home settings…</string>
+    <string name="home_not_confirmed">Android did not confirm Kassatka as Home. You can set up the Home button.</string>
 </resources>

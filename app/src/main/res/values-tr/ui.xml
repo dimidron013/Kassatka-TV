@@ -684,4 +684,8 @@
         <item>Okumalar 90 gün boyunca tutulur. Uygulama durumu 90 gün sonra sona erer. Günlük anonim agresyonlar 365 gün boyunca tutulur. Backups 7 günlük bir politikayı takip eder. Cleanup planlanıyor.\n\nSadece hizmet sahibi ve geliştiricinin pano erişimi vardır.</item>
         <item>Açık Ayarlar → Sistem Sistemi → Kullanım istatistikleri → Engelli ve kimlik kaldır.\n\nOtomatik raporlama durakları. Yerel kimlik ve karşıtlar silinir. Seçiminiz yeniden başlar ve güncelleştirmeler. Yeni bir kimlik oluşturmanıza izin verir. Kabul edilen raporlar saklama politikası altında sona erer.\n\nManual log paylaşımı ayrı bir onay gerektirir.</item>
     </string-array>
+    <string name="watch_enable">Etkinleştir</string>
+    <string name="watch_disable">Devre dışı bırak</string>
+    <string name="home_opening">Ana ekran seçimi açılıyor…</string>
+    <string name="home_not_confirmed">Android, Kassatka’yı ana ekran olarak onaylamadı. Ana ekran tuşunu ayarlayabilirsiniz.</string>
 </resources>

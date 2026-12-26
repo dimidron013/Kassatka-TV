@@ -49,7 +49,7 @@ final class ControlCenter {
     }
 
     private void renderTabs(boolean quick) {
-        timerTab.setText(quick ? UiLanguage.text(R.string.ui_timers,"←  Таймеры") : UiLanguage.text(R.string.ui_timers_3,"Таймеры"));
+        timerTab.setText(quick ? UiLanguage.text(R.string.ui_timers,"←  Таймер") : UiLanguage.text(R.string.ui_timers_3,"Таймер"));
         deviceTab.setText(quick ? UiLanguage.text(R.string.ui_quick_settings,"Быстрые настройки") : UiLanguage.text(R.string.ui_quick_settings_5,"Быстрые настройки  →"));
         GradientDrawable pill = new GradientDrawable();
         pill.setCornerRadius(10 * context.getResources().getDisplayMetrics().density);

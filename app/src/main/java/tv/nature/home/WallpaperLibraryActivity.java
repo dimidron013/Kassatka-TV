@@ -28,10 +28,10 @@ import android.widget.TextView;
 
 import java.io.File;
 import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class WallpaperLibraryActivity extends LocalizedActivity {
     private static WeakReference<WallpaperLibraryActivity> current = new WeakReference<>(null);
@@ -45,6 +45,9 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
     private LinearLayout rows;
     private TextView subtitle;
     private File currentDirectory;
+    private File sourceRoot;
+    private View storageRow;
+    private final ExecutorService browser = Executors.newSingleThreadExecutor();
     private boolean busy;
     private int screen;
 
@@ -86,6 +89,7 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
     }
 
     @Override protected void onDestroy() {
+        browser.shutdownNow();
         if (current.get() == this) {
             windowVisible = false;
             current.clear();
@@ -125,7 +129,7 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         sub.topMargin = dp(3);
         sub.bottomMargin = dp(14);
         panel.addView(subtitle, sub);
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new MenuScrollView(this);
         scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(false);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -157,7 +161,7 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         });
         addOption(UiLanguage.text(R.string.ui_dimming,"Затемнение"), WallpaperOptions.DIM);
         addOption(UiLanguage.text(R.string.ui_wallpaper_rotation,"Смена обоев"), WallpaperOptions.MINUTES);
-        addRow(UiLanguage.text(R.string.ui_add_from_storage_or_usb,"Добавить из памяти / USB"), "+", this::showSources);
+        storageRow = addRow(getString(R.string.ui_add_from_storage_or_usb), "+", this::showSources);
         addRow(UiLanguage.text(R.string.ui_add_via_https,"Добавить по ссылке HTTPS"), "+", this::showUrl);
         addHeading(UiLanguage.text(R.string.ui_built_in,"ВСТРОЕННЫЕ"));
         for (int i = 0; i < WallpaperLibrary.BUILTIN_COUNT; i++) {
@@ -276,92 +280,143 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
     }
 
     private void showSources() {
+        screen = 1;
+        frame(getString(R.string.ui_choose_file), getString(R.string.ui_finding_drives));
+        LinearLayout target = rows;
+        browser.execute(() -> {
+            Map<File, String> sources = WallpaperFiles.removable(this);
+            boolean noUsb = sources.isEmpty();
+            WallpaperFiles.addTvFolders(this, sources);
+            handler.post(() -> {
+                if (rows != target || isFinishing() || isDestroyed()) return;
+                subtitle.setText(R.string.ui_images_and_videos_up_to);
+                if (noUsb) {
+                    subtitle.append("\n");
+                    subtitle.append(getString(R.string.ui_connect_a_usb_drive_and));
+                }
+                View focus = null;
+                for (Map.Entry<File, String> entry : sources.entrySet()) {
+                    File folder = entry.getKey();
+                    View row = addRow(entry.getValue(), "→", () -> openSource(folder));
+                    if (folder.equals(sourceRoot)) focus = row;
+                }
+                addRow(getString(R.string.ui_refresh_list) + " · USB", "↻", () -> openSource(null));
+                if (picker(Intent.ACTION_OPEN_DOCUMENT) != null || picker(Intent.ACTION_GET_CONTENT) != null)
+                    addRow(getString(R.string.ui_choose_file) + " · Android", "→", this::openPicker);
+                addBackRow(this::onBackPressed);
+                (focus != null ? focus : rows.getChildAt(0)).requestFocus();
+            });
+        });
+    }
+
+    private Intent picker(String action) {
+        Intent intent = new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"})
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent.resolveActivity(getPackageManager()) == null ? null : intent;
+    }
+
+    private void openPicker() {
         for (String action : new String[]{Intent.ACTION_OPEN_DOCUMENT, Intent.ACTION_GET_CONTENT}) {
             try {
-                startActivityForResult(new Intent(action)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"})
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), 11);
+                Intent intent = picker(action);
+                if (intent == null) continue;
+                startActivityForResult(intent, 11);
                 return;
-            } catch (android.content.ActivityNotFoundException unavailable) {
-                // Some TV firmwares omit DocumentsUI and any external file picker.
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                // Some TV firmwares have a disabled or non-exported picker.
             }
         }
         DiagnosticLog.add(this, "Document picker unavailable; using local browser");
-        showLegacySources();
+        subtitle.setText(R.string.ui_no_file_picker_installed);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 11 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            Uri uri = data.getData();
+        if (requestCode != 11) return;
+        Uri uri = data == null ? null : data.getData();
+        if (resultCode == RESULT_OK && uri != null) {
             runImport(() -> library.importUri(uri));
+        } else {
+            // Some TVs return RESULT_CANCELED immediately even though the intent resolved.
+            DiagnosticLog.add(this, "Wallpaper browser picker empty");
+            if (screen != 1) showSources();
         }
     }
 
-    private void showLegacySources() {
-        screen = 1;
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES,
-                    Manifest.permission.READ_MEDIA_VIDEO}, 10);
-            return;
+    private void openSource(File folder) {
+        sourceRoot = folder;
+        String[] permissions = Build.VERSION.SDK_INT >= 33
+                ? new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}
+                : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+        for (String permission : permissions) {
+            if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                browseSource();
+                return;
+            }
         }
-        if (Build.VERSION.SDK_INT <= 32 && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 10);
-            return;
-        }
-        frame(UiLanguage.text(R.string.ui_choose_file,"Выбрать файл"), UiLanguage.text(R.string.ui_images_and_videos_up_to,"Изображения и видео до 256 МБ"));
-        addRow(UiLanguage.text(R.string.ui_tv_downloads,"Загрузки ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Download")));
-        addRow(UiLanguage.text(R.string.ui_tv_movies,"Фильмы ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Movies")));
-        addRow(UiLanguage.text(R.string.ui_tv_pictures,"Изображения ТВ"), "→", () -> showFiles(new File("/storage/emulated/0/Pictures")));
-        File storage = new File("/storage");
-        File[] mounts = storage.listFiles();
-        if (mounts != null) for (File mount : mounts) {
-            if (!mount.getName().equals("emulated") && !mount.getName().equals("self")
-                    && mount.isDirectory() && mount.canRead())
-                addRow("USB · " + mount.getName(), "→", () -> showFiles(mount));
-        }
-        addBackRow(this::showLibrary);
-        rows.getChildAt(0).requestFocus();
+        requestPermissions(permissions, 10);
+    }
+
+    private void browseSource() {
+        if (sourceRoot == null) showSources();
+        else showFiles(sourceRoot, null);
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == 10) {
-            boolean granted = false;
-            for (int result : results) granted |= result == PackageManager.PERMISSION_GRANTED;
-            if (granted) showLegacySources();
-            else {
-                showLibrary();
-                subtitle.setText(UiLanguage.text(R.string.ui_allow_tv_file_access_to,"Разрешите доступ к файлам ТВ для импорта с USB"));
+        if (requestCode != 10 || isFinishing() || isDestroyed()) return;
+        for (int result : results) {
+            if (result == PackageManager.PERMISSION_GRANTED) {
+                browseSource();
+                return;
             }
         }
+        DiagnosticLog.add(this, "Wallpaper browser permission denied");
+        subtitle.setText(R.string.ui_allow_tv_file_access_to);
     }
 
-    private void showFiles(File directory) {
+    private void showFiles(File directory, File returningFrom) {
         screen = 2;
         currentDirectory = directory;
-        frame(UiLanguage.text(R.string.ui_files,"Файлы"), directory.getAbsolutePath());
-        addBackRow(this::showSources);
-        File[] files = directory.listFiles(file -> file.isDirectory() && !file.getName().startsWith(".")
-                || file.isFile() && WallpaperLibrary.recognized(file.getName()));
-        if (files == null) {
-            subtitle.setText((UiLanguage.text(R.string.ui_cannot_open_folder,"Папка недоступна:") + " ") + directory.getAbsolutePath());
-        } else {
-            Arrays.sort(files, Comparator.comparing((File file) -> !file.isDirectory())
-                    .thenComparing(file -> file.getName().toLowerCase()));
-            int shown = 0;
-            for (File file : files) {
-                if (shown++ >= 100) break;
-                addRow(file.getName(), file.isDirectory() ? "→" : "+",
-                        () -> { if (file.isDirectory()) showFiles(file); else importFile(file); });
-            }
-            if (shown == 0) addHeading(UiLanguage.text(R.string.ui_no_supported_files_here,"Здесь нет подходящих файлов"));
-        }
+        frame(getString(R.string.ui_files), directory.getAbsolutePath());
+        addBackRow(this::onBackPressed);
         rows.getChildAt(0).requestFocus();
+        LinearLayout target = rows;
+        browser.execute(() -> {
+            List<WallpaperFiles.Item> files = WallpaperFiles.list(directory);
+            handler.post(() -> {
+                if (rows != target || isFinishing() || isDestroyed()) return;
+                if (files == null) {
+                    DiagnosticLog.add(this, "Wallpaper browser folder unavailable");
+                    subtitle.setText(R.string.ui_cannot_open_folder);
+                    subtitle.append(" ");
+                    subtitle.append(directory.getAbsolutePath());
+                    addRow(getString(R.string.ui_refresh_list), "↻", this::showSources);
+                    return;
+                }
+                if (files.isEmpty()) addHeading(getString(R.string.ui_no_supported_files_here));
+                else appendFiles(files, 0, returningFrom);
+            });
+        });
+    }
+
+    private void appendFiles(List<WallpaperFiles.Item> files, int start, File returningFrom) {
+        int end = Math.min(start + 50, files.size());
+        for (int i = start; i < end; i++) {
+            WallpaperFiles.Item item = files.get(i);
+            View row = addRow(item.file.getName(), item.folder ? "→" : "+", () -> {
+                if (item.folder) showFiles(item.file, null);
+                else importFile(item.file);
+            });
+            if (item.file.equals(returningFrom) || (start > 0 && i == start)) row.requestFocus();
+        }
+        if (end < files.size()) {
+            addRow("…", end + " / " + files.size(), () -> {
+                rows.removeViewAt(rows.getChildCount() - 1);
+                appendFiles(files, end, null);
+            });
+        }
     }
 
     private void importFile(File file) {
@@ -500,8 +555,12 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         if (busy) return;
         if (screen == 2) {
             File parent = currentDirectory == null ? null : currentDirectory.getParentFile();
-            if (parent != null && !parent.getAbsolutePath().equals("/storage")) showFiles(parent);
+            if (parent != null && !currentDirectory.equals(sourceRoot)) showFiles(parent, currentDirectory);
             else showSources();
+        } else if (screen == 1) {
+            sourceRoot = null;
+            showLibrary();
+            storageRow.requestFocus();
         } else if (screen == 0) finish();
         else showLibrary();
     }

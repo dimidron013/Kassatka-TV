@@ -5,13 +5,12 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
 
 /** Focus is immediate. Only its background travels, even on a held D-pad key. */
 final class SettingsList extends LinearLayout {
     private final Drawable idle, selected;
-    private final ValueAnimator slide=ValueAnimator.ofFloat(0f,1f);
+    private final ValueAnimator slide=MenuScrollView.motion();
     private View target;
     private float fromTop,fromBottom;
 
@@ -21,10 +20,13 @@ final class SettingsList extends LinearLayout {
         setWillNotDraw(false);
         idle=context.getDrawable(R.drawable.timer_overlay_idle);
         selected=context.getDrawable(R.drawable.timer_overlay_focus);
-        slide.setDuration(170);
-        slide.setInterpolator(new DecelerateInterpolator(1.25f));
-        slide.addUpdateListener(a->invalidate());
+        slide.addUpdateListener(a->{
+            if (getParent() instanceof MenuScrollView scroll) scroll.follow(a.getAnimatedFraction());
+            invalidate();
+        });
     }
+
+    boolean sliding() { return slide.isStarted(); }
 
     private boolean action(View row) {
         return row!=null && row.isFocusable() && row.getBackground()==null;

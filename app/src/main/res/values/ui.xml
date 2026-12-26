@@ -3,8 +3,8 @@
     <string name="home_settings_hint">Выберите значок у часов стрелкой ↑ и нажмите OK. Внизу меню откройте «%1$s».</string>
     <string name="ui_on_home">На главной</string>
     <string name="ui_recommendations">Рекомендации</string>
-    <string name="ui_timers">←  Таймеры</string>
-    <string name="ui_timers_3">Таймеры</string>
+    <string name="ui_timers">←  Таймер</string>
+    <string name="ui_timers_3">Таймер</string>
     <string name="ui_quick_settings">Быстрые настройки</string>
     <string name="ui_quick_settings_5">Быстрые настройки  →</string>
     <string name="ui_offline">Нет подключения</string>
@@ -131,7 +131,7 @@
     <string name="ui_connected_127">Сеть подключена</string>
     <string name="ui_android_received_no_key_tv">Кнопка не пришла в Android. Прошивка ТВ может перехватывать её раньше службы.</string>
     <string name="ui_enable_remote_service_in_tv">Служба кнопок не работает. Включите её в специальных возможностях ТВ.</string>
-    <string name="ui_remote_buttons">Кнопки пульта</string>
+    <string name="ui_remote_buttons">Настройки пульта ТВ</string>
     <string name="ui_assignments_apply_only_to_this">Назначения действуют только на этом ТВ</string>
     <string name="ui_learn_a_button">Запомнить кнопку пульта</string>
     <string name="ui_remote_service_setup">Настроить службу кнопок</string>
@@ -281,7 +281,7 @@
     <string name="ui_off_277">выкл</string>
     <string name="ui_tile_reflection">Отражение выбранной плитки:</string>
     <string name="ui_allow_tv_listings_access_in_279">Нет доступа. Разрешите чтение телепрограммы в настройках Android.</string>
-    <string name="ui_enable_the_shelf_to_see">Включите полку, чтобы видеть недосмотренные фильмы</string>
+    <string name="ui_enable_the_shelf_to_see">Включите «Продолжить просмотр», чтобы видеть недосмотренные фильмы</string>
     <string name="ui_watch_next_needs_tv_listings">Для Watch Next нужен доступ к телепрограмме</string>
     <string name="ui_focus_on_an_app_for">Остановитесь на приложении на 1,5 с. Стрелка ↑ открывает полку</string>
     <string name="ui_select_an_app_on_home">На главной нажмите ↑ над приложением</string>
@@ -346,7 +346,7 @@
     <string name="ui_select_an_input_to_rename">Выберите вход, чтобы изменить имя</string>
     <string name="ui_highlight_last_input">Выделять последний использованный:</string>
     <string name="ui_tv_did_not_provide_inputs">ТВ не предоставил список входов</string>
-    <string name="ui_open_hdmi_inputs">Открыть входы HDMI</string>
+    <string name="ui_open_hdmi_inputs">Открыть HDMI</string>
     <string name="ui_system_name">Системное имя ·</string>
     <string name="ui_save_name">Сохранить имя</string>
     <string name="ui_enter_input_name">Введите имя входа</string>
@@ -413,7 +413,7 @@
     <string name="ui_home_selection_depends_on_tv">Выбор главного экрана зависит от прошивки ТВ</string>
     <string name="ui_example_london">Например, Ростов</string>
     <string name="ui_kassatka_tv_is_already_home">Кассатка-ТВ уже главный экран</string>
-    <string name="ui_home_selection_unavailable_open_remote">Выбор главного экрана недоступен. Откройте «Пульт → Кнопки пульта»</string>
+    <string name="ui_home_selection_unavailable_open_remote">Выбор главного экрана недоступен. Откройте «Пульт → Настройки пульта ТВ»</string>
     <string name="ui_screensaver_catalog_new">Каталог заставок · новых</string>
     <string name="ui_switch_on_start">Смена при запуске:</string>
     <string name="ui_download_a_screensaver">Скачайте заставку в каталоге</string>
@@ -424,7 +424,7 @@
     <string name="ui_screensaver_sound">Звук заставки:</string>
     <string name="ui_step_1_of_3_welcome">Шаг 1 из 3   ·   Добро пожаловать в Кассатка-ТВ</string>
     <string name="ui_kassatka_tv_is_already_your">Кассатка-ТВ уже выбрана главным экраном.</string>
-    <string name="ui_select_kassatka_tv_in_the">В окне Android выберите «Кассатка-ТВ».</string>
+    <string name="ui_select_kassatka_tv_in_the">Выберите «Кассатка-ТВ» в окне Android. Если выбора нет, настройте кнопку Home.</string>
     <string name="ui_set_up_home_button">Настроить кнопку Home</string>
     <string name="ui_sypex_geo_estimates_your_city">Sypex Geo предложит город по IP. Для прогноза Open-Meteo получит координаты города.</string>
     <string name="ui_next_detect_city_by_ip">Далее  ·  Определить город по IP</string>
@@ -432,7 +432,7 @@
     <string name="ui_skip_setup">Пропустить настройку</string>
     <string name="ui_home_button">Кнопка Home</string>
     <string name="ui_step_1_of_3_if">Шаг 1 из 3   ·   Если телевизор не даёт сменить главный экран</string>
-    <string name="ui_1_open_remote_buttons_and">1. Откройте «Кнопки пульта» и выберите «Настроить службу кнопок».</string>
+    <string name="ui_1_open_remote_buttons_and">1. Откройте «Настройки пульта ТВ» и выберите «Настроить службу кнопок».</string>
     <string name="ui_2_open_system_or_device">2. На ТВ откройте «Система» или «Настройки устройства» → «Специальные возможности».</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Включите «Кассатка-ТВ: кнопки пульта» и вернитесь сюда.</string>
     <string name="ui_assign_kassatka_to_home">Назначить Кассатку на Home</string>
@@ -472,7 +472,7 @@
     <string name="ui_move">Переместить</string>
     <string name="ui_show_in_catalog">Показать в каталоге</string>
     <string name="ui_hide_from_catalog">Скрыть из каталога</string>
-    <string name="ui_tv_timer_settings">Настройки таймеров ТВ</string>
+    <string name="ui_tv_timer_settings">Настройки таймера ТВ</string>
     <string name="ui_tv_settings_unavailable">Настройки ТВ недоступны</string>
     <string name="ui_daily">Каждый день</string>
     <string name="ui_once">Один раз</string>
@@ -502,9 +502,9 @@
     <string name="ui_online">· есть интернет</string>
     <string name="ui_internet_unverified">· интернет не подтверждён</string>
     <string name="ui_1f_mib_pss" formatted="false">%.1f МиБ (PSS)</string>
-    <string name="ui_launch_bounce">Прыжок при запуске:</string>
-    <string name="ui_always">всегда</string>
-    <string name="ui_follow_android">как в Android</string>
+    <string name="ui_launch_bounce">Анимация при запуске приложения</string>
+    <string name="ui_always">Всегда</string>
+    <string name="ui_follow_android">Авто</string>
     <string name="ui_not_enough_space_to_download">Не хватает места для загрузки и установки</string>
     <string name="ui_wrong_apk_size">Неверный размер APK</string>
     <string name="ui_download_interrupted_try_again">Загрузка прервана. Попробуйте ещё раз.</string>
@@ -636,7 +636,7 @@
     <string name="ui_all_android_settings">Все настройки Android</string>
     <string name="ui_preview_screensaver">Посмотреть заставку</string>
     <string name="ui_xiaomi_timers">Штатные таймеры Xiaomi</string>
-    <string name="ui_hdmi_inputs">Входы HDMI</string>
+    <string name="ui_hdmi_inputs">Вход HDMI</string>
     <string name="ui_history">История</string>
     <string name="ui_bookmarks">Закладки</string>
     <string name="ui_language">Язык</string>
@@ -647,4 +647,8 @@
     <string name="scene_sky">Бирюзовое небо</string>
     <string name="scene_clouds">Выше облаков</string>
     <string name="scene_rock">Скала у воды</string>
+    <string name="watch_enable">Включить</string>
+    <string name="watch_disable">Выключить</string>
+    <string name="home_opening">Открываем выбор главного экрана…</string>
+    <string name="home_not_confirmed">Android не подтвердил выбор Кассатки. Можно настроить кнопку Home.</string>
 </resources>

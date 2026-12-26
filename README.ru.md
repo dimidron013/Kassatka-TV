@@ -8,7 +8,7 @@
 
 Домашний экран для Android TV и Google TV с управлением пультом. На главной помещаются шесть избранных приложений, каталог, часы, погода и центр управления. Обои можно выбрать самому или менять по погоде.
 
-[**Скачать APK 3.133**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.133/Kassatka-TV-3.133.apk) · [Видео · 28 с](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [Все выпуски](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Скачать APK 3.137**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.137/Kassatka-TV-3.137.apk) · [Видео · 28 с](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [Все выпуски](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Универсальный APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 

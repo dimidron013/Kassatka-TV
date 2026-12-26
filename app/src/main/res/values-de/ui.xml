@@ -684,4 +684,8 @@
         <item>Der Installationsstatus läuft nach 90 Tagen Inaktivität ab. Tägliche anonyme Aggregate werden 365 Tage lang aufbewahrt. Backups folgen einer 7-Tage-Richtlinie. Die Bereinigung ist geplant.\n\nNur der Eigentümer und Entwickler des Dienstes haben Zugriff auf das Dashboard.</item>
         <item>Offene Einstellungen → System → Nutzungsstatistiken → ID deaktivieren und entfernen.\n\nAutomatische Meldungen werden gestoppt. Lokale ID und Zähler werden gelöscht. Ihre Auswahl überlebt Neustarts und Updates. Wiederaktivieren einer neuen ID. Akzeptierte Berichte laufen unter den Aufbewahrungsrichtlinien ab.\n\nManuelles Log-Sharing erfordert eine separate Bestätigung.</item>
     </string-array>
+    <string name="watch_enable">Aktivieren</string>
+    <string name="watch_disable">Deaktivieren</string>
+    <string name="home_opening">Startbildschirm auswählen…</string>
+    <string name="home_not_confirmed">Android hat Kassatka nicht als Startbildschirm bestätigt. Sie können die Home-Taste einrichten.</string>
 </resources>

@@ -406,10 +406,11 @@ public class OptionsTest {
             var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();
             LinearLayout rows=getField(ctrl.get().panel,"options");
             rows.getChildAt(0).performClick();
-            TextView toggle=rows.findViewWithTag("jumpMode");
+            LinearLayout toggle=rows.findViewWithTag("jumpMode");
+            assertEquals(context.getString(R.string.ui_launch_bounce),((TextView)toggle.getChildAt(0)).getText().toString());
             toggle.performClick();
             assertEquals(mode,TvMotion.mode(p));
-            assertEquals(TvMotion.label(mode),toggle.getText().toString());
+            assertEquals(TvMotion.label(mode),((TextView)toggle.getChildAt(1)).getText().toString());
             ctrl.pause().stop().destroy();
             JSONObject data=new JSONObject(SettingsCopy.encode(context));
             p.edit().remove(TvMotion.MODE).apply();

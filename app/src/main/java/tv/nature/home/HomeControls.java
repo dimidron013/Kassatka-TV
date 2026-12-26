@@ -263,10 +263,8 @@ final class HomeControls extends FrameLayout {
             if (parked && index==SETTINGS) return;
             icon.setColorFilter(active?ICE:tint);
             TvMotion.focus(icon,active?1.38f:1f);
-            if(title!=null){
-                title.setTextColor(active?ICE:Color.WHITE);
-                title.setTypeface(Typeface.create("sans-serif-medium",active?Typeface.BOLD:Typeface.NORMAL));
-            }
+            // Keep the text metrics stable while the icon moves.
+            if(title!=null) title.setTextColor(active?ICE:Color.WHITE);
             if(sub!=null) sub.setTextColor(active?ICE:MUTED);
         });
     }

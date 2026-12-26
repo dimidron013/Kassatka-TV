@@ -684,4 +684,8 @@
         <item>Las lecturas se mantienen durante 90 días. El estado de instalación expira después de 90 días de inactividad. Los agregados anónimos diarios se guardan durante 365 días. Las copias de seguridad siguen una política de 7 días.\n\nSólo el propietario y desarrollador del servicio tienen acceso de panel de control.</item>
         <item>Configuración abierta → Sistema → Estadísticas de uso → Desactivar y eliminar la identificación.\n\nSe borran el ID local y los contadores. Su elección sobrevive a reiniciar y actualizar. El reinventar crea un nuevo ID. Los informes aceptados expiran bajo la política de retención.\n\nEl intercambio manual de registros requiere confirmación separada.</item>
     </string-array>
+    <string name="watch_enable">Activar</string>
+    <string name="watch_disable">Desactivar</string>
+    <string name="home_opening">Abriendo la selección de inicio…</string>
+    <string name="home_not_confirmed">Android no confirmó Kassatka como inicio. Puedes configurar el botón Home.</string>
 </resources>

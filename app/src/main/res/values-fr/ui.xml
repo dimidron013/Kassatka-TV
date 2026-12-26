@@ -684,4 +684,8 @@
         <item>Les relevés sont conservés pendant 90 jours. L\'état d\'installation expire après 90 jours d\'inactivité. Les agrégats anonymes quotidiens sont conservés pendant 365 jours. Les sauvegardes suivent une politique de 7 jours.\n\n Seul le propriétaire et le développeur du service ont accès au tableau de bord.</item>
         <item>Ouvrir les paramètres → Système → Statistiques sur l\'utilisation → Désactiver et supprimer l\'ID.\n\nL\'identifiant local et les compteurs sont effacés. Votre choix survit aux redémarrages et aux mises à jour. Le renouvellement de l\'activation crée un nouvel ID. Les rapports acceptés expirent en vertu de la politique de conservation.\n\nLe partage manuel des journaux nécessite une confirmation séparée.</item>
     </string-array>
+    <string name="watch_enable">Activer</string>
+    <string name="watch_disable">Désactiver</string>
+    <string name="home_opening">Ouverture du choix de l’écran d’accueil…</string>
+    <string name="home_not_confirmed">Android n’a pas confirmé Kassatka comme écran d’accueil. Vous pouvez configurer la touche Home.</string>
 </resources>

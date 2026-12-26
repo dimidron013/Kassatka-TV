@@ -86,7 +86,8 @@ final class SceneStore {
         Scene s=new SceneStore(c).forRole(WAKE);
         android.widget.TextView sound=root.findViewById(R.id.labelRivendell);
         android.widget.TextView preview=root.findViewById(R.id.labelWatchRivendell);
-        sound.setText(UiLanguage.text(R.string.ui_alarm_sound,"Звук будильника"));
+        sound.setText(UiLanguage.text(R.string.ui_alarm_volume,"Громкость будильника"));
+        root.findViewById(R.id.valueWatchRivendell).setVisibility(android.view.View.GONE);
         preview.setSingleLine();
         preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         preview.setText(s==null?UiLanguage.text(R.string.ui_download_screensaver,"Скачать заставку"):(UiLanguage.text(R.string.ui_watch,"Посмотреть ·") + " ")+s.displayTitle());

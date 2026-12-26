@@ -106,6 +106,7 @@ final class SettingsPanel extends ContextWrapper {
         LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(54), dp(54));
         mark.setMarginEnd(dp(12));
         dolphins = new DolphinMark(this);
+        dolphins.setSwimming(true);
         header.addView(dolphins, mark);
         LinearLayout captions = new LinearLayout(this);
         captions.setOrientation(LinearLayout.VERTICAL);
@@ -122,7 +123,7 @@ final class SettingsPanel extends ContextWrapper {
         descriptionParams.bottomMargin = dp(8);
         captions.addView(description, descriptionParams);
 
-        scroll = new ScrollView(this);
+        scroll = new MenuScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipChildren(true);
         scroll.setClipToPadding(true);
@@ -222,7 +223,6 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void pageTitle(String name) {
-        refreshMark();
         if (options.isLaidOut() && !name.contentEquals(title.getText())) {
             scroll.animate().cancel();
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -242,11 +242,7 @@ final class SettingsPanel extends ContextWrapper {
         title.setText(name);
     }
 
-    private void refreshMark() {
-        dolphins.setSwimming(updates != null ? updates.busy() : setup != null || page < 0);
-    }
-
-    private void category(String name, String value, Runnable action) {
+    private LinearLayout category(String name, String value, Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);
@@ -264,6 +260,7 @@ final class SettingsPanel extends ContextWrapper {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,dp(50));
         params.bottomMargin=dp(8);
         options.addView(row,params);
+        return row;
     }
 
     void nested(Intent intent) {
@@ -324,12 +321,12 @@ final class SettingsPanel extends ContextWrapper {
                 shelf.setText(title + (enabled ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")));
             });
         }
-        TextView jump=option(options,TvMotion.label(TvMotion.mode(prefs())),()->{});
+        LinearLayout jump=category(getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())),()->{});
         jump.setTag("jumpMode");
         jump.setOnClickListener(v -> {
             int mode=(TvMotion.mode(prefs())+1)%3;
             prefs().edit().putInt(TvMotion.MODE,mode).apply();
-            jump.setText(TvMotion.label(mode));
+            ((TextView)jump.getChildAt(1)).setText(TvMotion.label(mode));
         });
         String reflection = (UiLanguage.text(R.string.ui_tile_reflection,"Отражение выбранной плитки:") + " ");
         TextView effect = option(options,reflection + (TileReflection.enabled(prefs())
@@ -370,16 +367,20 @@ final class SettingsPanel extends ContextWrapper {
         boolean system=prefs().getBoolean(WatchNext.SYSTEM,!direct) || !direct;
         boolean on=WatchNext.enabled(prefs());
         boolean permitted=WatchNext.granted(this);
-        description.setText(!on ? UiLanguage.text(R.string.ui_enable_the_shelf_to_see,"Включите полку, чтобы видеть недосмотренные фильмы")
+        description.setText(!on ? UiLanguage.text(R.string.ui_enable_the_shelf_to_see,"Включите «Продолжить просмотр», чтобы видеть недосмотренные фильмы")
                 : system && !permitted ? UiLanguage.text(R.string.ui_watch_next_needs_tv_listings,"Для Watch Next нужен доступ к телепрограмме")
                 : system && prefs().getBoolean(ContextShelf.ENABLED,true)
                 ? UiLanguage.text(R.string.ui_focus_on_an_app_for,"Остановитесь на приложении на 1,5 с. Стрелка ↑ открывает полку")
                 : UiLanguage.text(R.string.ui_select_an_app_on_home,"На главной нажмите ↑ над приложением"));
-        category(UiLanguage.text(R.string.ui_shelf,"Полка"),on ? UiLanguage.text(R.string.ui_on,"Вкл") : UiLanguage.text(R.string.ui_off_64,"Выкл"),()->{
-            if (!on && system) { chooseWatch(); return; }
+        option(options,getString(on ? R.string.watch_disable : R.string.watch_enable),()->{
             prefs().edit().putBoolean(WatchNext.ENABLED,!on).putBoolean(EmbyResume.DEMO,false).apply();
             watchOptions(0);
         });
+        if (!on) {
+            backButton(this::onBackPressed);
+            options.getChildAt(0).requestFocusFromTouch();
+            return;
+        }
         if (direct) {
             category(UiLanguage.text(R.string.ui_source,"Источник"),system ? "Watch Next" : UiLanguage.text(R.string.ui_emby_server,"Сервер Emby"),()->{
                 if (!system && on) { chooseWatch(); return; }
@@ -671,7 +672,7 @@ final class SettingsPanel extends ContextWrapper {
 
     private void remoteOptions() {
         description.setText(serviceStatus());
-        option(options,UiLanguage.text(R.string.ui_remote_buttons,"Кнопки пульта"), () -> nested(new Intent(this,RemoteButtonsActivity.class)));
+        option(options,UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"), () -> nested(new Intent(this,RemoteButtonsActivity.class)));
         homeButtonToggle = option(options,homeActionLabel(), () -> {
             boolean system = RemoteButtonConfig.SYSTEM.equals(
                     RemoteButtonConfig.action(this, "home"));
@@ -828,7 +829,7 @@ final class SettingsPanel extends ContextWrapper {
             row.setTag(port.id);
             row.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         }
-        option(options,UiLanguage.text(R.string.ui_open_hdmi_inputs,"Открыть входы HDMI"), () -> nested(new Intent(this,InputSourceActivity.class)));
+        option(options,UiLanguage.text(R.string.ui_open_hdmi_inputs,"Открыть HDMI"), () -> nested(new Intent(this,InputSourceActivity.class)));
     }
 
     private void editInput(HdmiInputs.Port port) {
@@ -1200,7 +1201,14 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void onActivityResult(int request, int result, Intent data) {
-        if (request==HOME_REQUEST && setup!=null) { setup.afterHomeRequest(); return; }
+        if (request==HOME_REQUEST) {
+            if (setup!=null) setup.afterHomeRequest();
+            else {
+                refreshHomeStatus();
+                message(getString(isHome() ? R.string.ui_kassatka_tv_is_already_your : R.string.home_not_confirmed));
+            }
+            return;
+        }
         if (request==CONFIRM_UPDATE && updates!=null) updates.confirmationClosed();
         if (request != EXPORT && request != IMPORT) return;
         if (result != Activity.RESULT_OK || data == null || data.getData() == null) return;
@@ -1401,7 +1409,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void resume() {
-        refreshMark();
+        dolphins.setSwimming(true);
         if (setup!=null) setup.refresh();
         if (contentRoot != null) contentRoot.setVisibility(View.VISIBLE);
         if (returnFocus != null) {
@@ -1425,19 +1433,12 @@ final class SettingsPanel extends ContextWrapper {
 
     private void refreshHomeStatus() {
         if (homeStatus == null) return;
-        if (Build.VERSION.SDK_INT >= 29) {
-            RoleManager manager = getSystemService(RoleManager.class);
-            if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                boolean active = RemoteKeyService.isEnabled(this);
-                homeStatus.setText((manager.isRoleHeld(RoleManager.ROLE_HOME)
-                        ? UiLanguage.text(R.string.ui_home_kassatka_tv_405,"Роль Home: Кассатка-ТВ")
-                        : UiLanguage.text(R.string.ui_home_select_kassatka_tv,"Роль Home: выберите Кассатка-ТВ"))
-                        + (" " + UiLanguage.text(R.string.ui_remote_service_407,"· служба кнопок") + " ") + (!active ? UiLanguage.text(R.string.ui_off,"выключена")
-                        : RemoteKeyService.isConnected() ? UiLanguage.text(R.string.ui_running,"работает") : UiLanguage.text(R.string.ui_stopped,"не запущена")));
-                return;
-            }
-        }
-        homeStatus.setText(UiLanguage.text(R.string.ui_home_selection_depends_on_tv,"Выбор главного экрана зависит от прошивки ТВ"));
+        String home=HomeStatus.home(this);
+        int state="launcher".equals(home) ? R.string.ui_home_kassatka_tv_405
+                : "other".equals(home) ? R.string.ui_home_select_kassatka_tv : R.string.ui_home_selection_depends_on_tv;
+        homeStatus.setText(getString(state)+" "+getString(R.string.ui_remote_service_407)+" "+
+                getString(!RemoteKeyService.isEnabled(this) ? R.string.ui_off :
+                        RemoteKeyService.isConnected() ? R.string.ui_running : R.string.ui_stopped));
     }
 
     boolean inSetup() { return setup!=null; }
@@ -1482,7 +1483,14 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void requestHomeRole() {
-        if (isHome()) { message(UiLanguage.text(R.string.ui_kassatka_tv_is_already_home,"Кассатка-ТВ уже главный экран")); return; }
+        if (isHome()) {
+            if (setup!=null) setup.refresh();
+            else refreshHomeStatus();
+            message(getString(R.string.ui_kassatka_tv_is_already_home));
+            return;
+        }
+        if (setup!=null) setup.openingHome();
+        else if (homeStatus!=null) homeStatus.setText(R.string.home_opening);
         if (Build.VERSION.SDK_INT>=29) {
             try {
                 RoleManager manager=getSystemService(RoleManager.class);
@@ -1495,8 +1503,11 @@ final class SettingsPanel extends ContextWrapper {
         try {
             startActivityForResult(new Intent(Settings.ACTION_HOME_SETTINGS),HOME_REQUEST);
         } catch (RuntimeException unavailable) {
-            if (setup!=null) setup.remote();
-            else message(UiLanguage.text(R.string.ui_home_selection_unavailable_open_remote,"Выбор главного экрана недоступен. Откройте «Пульт → Кнопки пульта»"));
+            if (setup!=null) setup.afterHomeRequest();
+            else {
+                refreshHomeStatus();
+                message(getString(R.string.ui_home_selection_unavailable_open_remote));
+            }
         }
     }
 

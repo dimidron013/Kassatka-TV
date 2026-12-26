@@ -85,7 +85,7 @@ final class TimerOverlay {
         values[4] = root.findViewById(R.id.valueSleepTimer);
         if (!hasCompanion) {
             ((TextView) root.findViewById(R.id.labelStockTimers))
-                    .setText(UiLanguage.text(R.string.ui_tv_timer_settings,"Настройки таймеров ТВ"));
+                    .setText(UiLanguage.text(R.string.ui_tv_timer_settings,"Настройки таймера ТВ"));
         }
         selectedMain = sleep ? 4 : 0;
         updateMainFocus();
@@ -285,7 +285,6 @@ final class TimerOverlay {
         int volume = state.getInt("video_volume", 40);
         values[1].setText(video ? volume + "%" : UiLanguage.text(R.string.ui_off_64,"Выкл"));
         SceneStore.timerLabels(service,root);
-        values[2].setText(video ? volume + "%" : "");
         values[3].setText(state.getString("off_label", "…"));
         values[4].setText(state.getString("sleep_label", "…"));
     }

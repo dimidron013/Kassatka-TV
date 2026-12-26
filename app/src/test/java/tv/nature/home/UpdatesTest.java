@@ -390,12 +390,14 @@ public class UpdatesTest {
         // The JVM test window reports GONE even when its activity has focus.
         mark.onVisibilityAggregated(true);
         android.animation.ObjectAnimator swim=getField(mark,"swim");
-        assertFalse(swim.isStarted());
+        assertTrue(swim.isStarted());
         rows.findViewWithTag("check").performClick();
         assertTrue(mark.isShown());
         assertTrue(swim.isStarted());
         waitDone(service);
-        assertFalse(swim.isStarted());
+        // Draining the JVM looper also dispatches the test window's GONE state.
+        mark.onVisibilityAggregated(true);
+        assertTrue(swim.isStarted());
         assertSame(rows.findViewWithTag("check"),rows.findFocus());
         assertNotNull(rows.findViewWithTag("install"));
         rows.findViewWithTag("auto").performClick();
@@ -459,12 +461,14 @@ public class UpdatesTest {
         waitDone(service);
         assertEquals(1,started.getCount());
         rows.findViewWithTag("install").performClick();
+        mark.onVisibilityAggregated(true);
         assertTrue(swim.isStarted());
         assertTrue(started.await(2,TimeUnit.SECONDS));
         rows.findViewWithTag("stop").performClick();
         proceed.countDown();
         waitDone(service);
-        assertFalse(swim.isStarted());
+        mark.onVisibilityAggregated(true);
+        assertTrue(swim.isStarted());
         assertTrue(service.status().contains("отменена"));
         assertEquals(1,context.getSharedPreferences("usage_stats_v1",0).getLong("updateCancelled",0));
         assertTrue(context.getPackageManager().getPackageInstaller().getMySessions().isEmpty());

@@ -285,8 +285,6 @@ final class HaierTimerOverlay {
         int volume = savedVolume();
         ((TextView) root.findViewById(R.id.valueRivendell))
                 .setText(volume == 0 ? UiLanguage.text(R.string.ui_off_64,"Выкл") : volume + "%");
-        ((TextView) root.findViewById(R.id.valueWatchRivendell))
-                .setText(volume == 0 ? UiLanguage.text(R.string.ui_muted,"Без звука") : volume + "%");
     }
 
     private void previewRivendell() {

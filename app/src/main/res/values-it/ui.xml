@@ -684,4 +684,8 @@
         <item>Le letture sono conservate per 90 giorni. Lo stato di installazione scade dopo 90 giorni di inattività. Gli aggregati anonimi giornalieri sono tenuti per 365 giorni. I backup seguono una politica di 7 giorni.\n\nSolo il proprietario del servizio e lo sviluppatore hanno accesso cruscotto.</item>
         <item>Impostazioni aperte → Sistema → Statistiche d\'uso → Disattivare e rimuovere ID.\n\nL\'ID locale e i contatori sono cancellati. La vostra scelta sopravvive riavvia e aggiornamenti. L\'attivazione crea un nuovo ID. I rapporti accettati scadono sotto la politica di conservazione.\n\nLa condivisione manuale del registro richiede una conferma separata.</item>
     </string-array>
+    <string name="watch_enable">Attiva</string>
+    <string name="watch_disable">Disattiva</string>
+    <string name="home_opening">Apertura della scelta della schermata Home…</string>
+    <string name="home_not_confirmed">Android non ha confermato Kassatka come schermata iniziale. Puoi configurare il tasto Home.</string>
 </resources>

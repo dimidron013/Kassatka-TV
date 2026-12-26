@@ -127,6 +127,7 @@ public class MainActivity extends LocalizedActivity {
     private ImageView wallpaper;
     private SurfaceView videoWallpaper;
     private MediaPlayer videoPlayer;
+    private boolean videoFrameReady, pausedForMenu;
     private boolean foreground;
     private final Runnable startIdleScreensaver = () -> {
         if (!foreground || RemoteKeyService.isConnected() || ScreenSaverPrefs.minutes(this)==0) return;
@@ -330,9 +331,13 @@ public class MainActivity extends LocalizedActivity {
         }
     }
 
+    private boolean checkVideoOutput;
+    private WallpaperCadence videoCadence;
+
     @Override protected void onStart() {
         super.onStart();
         homeVisible = true;
+        checkVideoOutput = WallpaperCadence.applies(Build.MODEL, Build.VERSION.SDK_INT);
     }
 
     @Override protected void onResume() {
@@ -380,6 +385,7 @@ public class MainActivity extends LocalizedActivity {
         if (weatherParticles != null) weatherParticles.setActive(true);
         if (weatherSceneActive && weatherVideo==null) startWeatherSceneMotion();
         if (usesVideo()) startVideoWallpaper();
+        syncMenuBackdrop();
         if (settingsPanel==null) scheduleWallpaperRotation();
         handler.removeCallbacks(refreshStatus);
         if (settingsPanel!=null) settingsPanel.resume();
@@ -459,6 +465,7 @@ public class MainActivity extends LocalizedActivity {
         // Keep the wallpaper moving until an opaque activity fully covers home.
         if (settingsPanel!=null) settingsPanel.stop();
         homeVisible = false;
+        checkVideoOutput = false;
         stopVideoWallpaper();
         stopWallpaperMotion();
         if (campfireMotion != null) campfireMotion.setActive(false);
@@ -589,6 +596,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void updatePanelVisibility(boolean visible) {
         handler.removeCallbacks(hideIdleDock);
+        syncMenuBackdrop();
         if (visible) {
             if (homeContent != null) homeContent.setVisibility(View.INVISIBLE);
         } else if (canShowHomeChrome()) {
@@ -1412,6 +1420,7 @@ public class MainActivity extends LocalizedActivity {
         int[] header=new int[2];
         homeStatus.getLocationInWindow(header);
         controls=new HomeControls(this,root.getWidth(),root.getHeight(),header[1]+homeStatus.getHeight(),currentBackground());
+        syncMenuBackdrop();
         centerButton.setSelected(true);
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
@@ -1436,6 +1445,7 @@ public class MainActivity extends LocalizedActivity {
         discardSettingsOrigin();
         HomeControls current=controls;
         controls=null;
+        syncMenuBackdrop();
         current.dispose();
         current.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
@@ -2325,8 +2335,10 @@ public class MainActivity extends LocalizedActivity {
             int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
             weatherPeriod=SceneStore.period(hour);
             weatherVideo=new SceneStore(this).landscape(hour,weatherCode);
-            if (weatherVideo!=null) startVideoWallpaper();
-            else showBuiltInWeather();
+            if (weatherVideo!=null) {
+                if (SceneStore.DEFAULT.equals(weatherVideo.id)) showVideoPoster(weatherVideo);
+                startVideoWallpaper();
+            } else showBuiltInWeather();
             return;
         }
         WallpaperLibrary.Entry custom = wallpaperLibrary.get(index);
@@ -2439,8 +2451,20 @@ public class MainActivity extends LocalizedActivity {
             } else throw new java.io.FileNotFoundException(UiLanguage.text(R.string.ui_video_wallpaper_missing,"Видеообои не найдены"));
             player.setDisplay(videoWallpaper.getHolder());
             player.setOnInfoListener((source, what, extra) -> {
-                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && source == videoPlayer)
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && source == videoPlayer) {
                     wallpaper.setVisibility(View.INVISIBLE);
+                    videoFrameReady=true;
+                    syncMenuBackdrop();
+                    if (checkVideoOutput && homeVisible) {
+                        checkVideoOutput = false;
+                        videoCadence = new WallpaperCadence(() -> {
+                            if (!homeVisible || videoPlayer != source || !usesVideo()) return;
+                            stopVideoWallpaper();
+                            startVideoWallpaper();
+                        });
+                        videoCadence.start();
+                    }
+                }
                 return false;
             });
             player.setVolume(0f, 0f);
@@ -2478,7 +2502,46 @@ public class MainActivity extends LocalizedActivity {
                 || custom != null && custom.video;
     }
 
+    private boolean holdBackdrop() {
+        return (controls != null || settingsPanel != null)
+                && !wallpaperLibraryVisible && !sceneLibraryVisible;
+    }
+
+    // Keep the last decoded frame on its Surface. Never seek, recreate the decoder
+    // or freeze a newly selected wallpaper before it has presented its first frame.
+    private void syncMenuBackdrop() {
+        if (!homeVisible) return;
+        boolean hold = holdBackdrop();
+        if (wallpaperMotion != null) {
+            if (hold && !wallpaperMotion.isPaused()) wallpaperMotion.pause();
+            else if (!hold && wallpaperMotion.isPaused() && !launchedTile) wallpaperMotion.resume();
+        }
+        if (weatherParticles != null) {
+            if (hold) weatherParticles.holdFrame();
+            else if (!launchedTile) weatherParticles.setActive(true);
+        }
+        if (!hold) {
+            if (campfireMotion != null && campfireMotion.isShown()) campfireMotion.invalidate();
+            if (oceanMotion != null && oceanMotion.isShown()) oceanMotion.invalidate();
+        }
+        if (!videoFrameReady || videoPlayer == null || pausedForMenu == hold) return;
+        try {
+            if (hold) videoPlayer.pause();
+            else videoPlayer.start();
+            pausedForMenu = hold;
+            android.util.Log.d("KassatkaMotion", hold ? "Wallpaper held" : "Wallpaper resumed");
+        } catch (IllegalStateException unavailable) {
+            // A player error may have already queued the normal fallback.
+            android.util.Log.w("KassatkaMotion", "Wallpaper playback state unavailable");
+        }
+    }
+
     private void releaseVideoPlayer() {
+        if (videoCadence != null) {
+            videoCadence.cancel();
+            videoCadence = null;
+        }
+        pausedForMenu = videoFrameReady = false;
         if (videoPlayer == null) return;
         MediaPlayer old = videoPlayer;
         videoPlayer = null;
@@ -2696,7 +2759,7 @@ public class MainActivity extends LocalizedActivity {
                 canvas.drawCircle(x, 578f - rise * 28f, 1.5f, sparkPaint);
             }
             canvas.restore();
-            if (foreground || !launchedTile) postInvalidateOnAnimation(
+            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateOnAnimation(
                     (int) (left + 575f * imageScale), (int) (top + 490f * imageScale),
                     (int) (left + 800f * imageScale), (int) (top + 715f * imageScale));
         }
@@ -2764,7 +2827,7 @@ public class MainActivity extends LocalizedActivity {
                 destination.set(drift, y0, width + drift, y1 + 1f);
                 canvas.drawBitmap(image, source, destination, paint);
             }
-            if (foreground || !launchedTile) postInvalidateOnAnimation();
+            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateOnAnimation();
         }
     }
 

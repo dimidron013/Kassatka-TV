@@ -19,6 +19,34 @@ import static org.junit.Assert.*;
 @Config(sdk = {28, 34})
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class BrandResourcesTest {
+    @Test public void settingsKeepRotationAcrossSectionsAndStopInBackground() {
+        var host = org.robolectric.Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var panel = host.get().panel;
+        var mark = panel.motionMark();
+        mark.onVisibilityAggregated(true);
+        android.animation.ObjectAnimator swim =
+                org.robolectric.util.ReflectionHelpers.getField(mark, "swim");
+        android.widget.LinearLayout rows =
+                org.robolectric.util.ReflectionHelpers.getField(panel, "options");
+        assertTrue(swim.isStarted());
+        swim.setCurrentPlayTime(1500);
+        for (int i=0; i<5; i++) {
+            rows.getChildAt(i).performClick();
+            assertFalse(panel.atRoot());
+            assertTrue(swim.isStarted());
+            assertEquals(-90f, mark.getRotation(), 0.1f);
+            panel.onBackPressed();
+            assertTrue(panel.atRoot());
+            assertEquals(-90f, mark.getRotation(), 0.1f);
+        }
+        host.pause();
+        assertFalse(swim.isStarted());
+        host.resume();
+        assertTrue(swim.isStarted());
+        host.pause().stop().destroy();
+        assertFalse(swim.isStarted());
+    }
+
     @Test public void onlyVisibleMarkRotatesAndStopsWhenHidden() {
         DolphinMark mark = new DolphinMark(RuntimeEnvironment.getApplication());
         android.animation.ObjectAnimator swim =

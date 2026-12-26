@@ -684,4 +684,8 @@
         <item>As leituras são mantidas por 90 dias. O estado de instalação expira após 90 dias de inatividade. Os agregados anônimos diários são mantidos por 365 dias. Os backups seguem uma política de 7 dias. A limpeza está agendada.\n\n Apenas o proprietário e desenvolvedor de serviços têm acesso ao painel.</item>
         <item>Abrir Configurações → Sistema → Estatísticas de utilização → Desactivar e remover o ID.\n\nParagens automáticas de relatórios. O ID e os contadores locais são apagados. A sua escolha sobrevive às reinicializaçãos e actualizações. A nova ativação cria um novo ID. Os relatórios aceites expiram sob a política de retenção.\n\nO compartilhamento manual de log requer confirmação separada.</item>
     </string-array>
+    <string name="watch_enable">Ativar</string>
+    <string name="watch_disable">Desativar</string>
+    <string name="home_opening">A abrir a seleção do ecrã inicial…</string>
+    <string name="home_not_confirmed">O Android não confirmou a Kassatka como ecrã inicial. Pode configurar o botão Home.</string>
 </resources>

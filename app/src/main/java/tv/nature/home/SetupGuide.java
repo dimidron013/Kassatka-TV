@@ -87,7 +87,7 @@ final class SetupGuide {
         status=ui.setupText("");
         boolean active=ui.isHome();
         status.setText(active?UiLanguage.text(R.string.ui_kassatka_tv_is_already_your,"Кассатка-ТВ уже выбрана главным экраном."):
-                UiLanguage.text(R.string.ui_select_kassatka_tv_in_the,"В окне Android выберите «Кассатка-ТВ»."));
+                UiLanguage.text(R.string.ui_select_kassatka_tv_in_the,"Выберите «Кассатка-ТВ» в окне Android. Если выбора нет, настройте кнопку Home."));
         TextView first=active?null:ui.setupButton(UiLanguage.text(R.string.ui_set_as_home,"Сделать главным экраном"),ui::requestHomeRole);
         ui.setupButton(UiLanguage.text(R.string.ui_set_up_home_button,"Настроить кнопку Home"),this::remote);
         ui.setupText(UiLanguage.text(R.string.ui_sypex_geo_estimates_your_city,"Sypex Geo предложит город по IP. Для прогноза Open-Meteo получит координаты города."));
@@ -97,19 +97,28 @@ final class SetupGuide {
         (active?next:first).requestFocusFromTouch();
     }
 
+    void openingHome() {
+        if (page==Page.HOME) status.setText(R.string.home_opening);
+    }
+
     void afterHomeRequest() {
         if (page!=Page.HOME) return;
-        if (ui.isHome()) home(); else remote();
+        if (ui.isHome()) home(); else remote(true);
     }
 
     void remote() {
+        remote(false);
+    }
+
+    private void remote(boolean unconfirmed) {
         show(Page.REMOTE,UiLanguage.text(R.string.ui_home_button,"Кнопка Home"),UiLanguage.text(R.string.ui_step_1_of_3_if,"Шаг 1 из 3   ·   Если телевизор не даёт сменить главный экран"));
+        if (unconfirmed) ui.setupText(ui.getString(R.string.home_not_confirmed));
         status=ui.setupText("");
         refresh();
-        ui.setupText((UiLanguage.text(R.string.ui_1_open_remote_buttons_and,"1. Откройте «Кнопки пульта» и выберите «Настроить службу кнопок».") + "\n")
+        ui.setupText((UiLanguage.text(R.string.ui_1_open_remote_buttons_and,"1. Откройте «Настройки пульта ТВ» и выберите «Настроить службу кнопок».") + "\n")
                 +(UiLanguage.text(R.string.ui_2_open_system_or_device,"2. На ТВ откройте «Система» или «Настройки устройства» → «Специальные возможности».") + "\n")
                 +UiLanguage.text(R.string.ui_3_enable_kassatka_tv_remote,"3. Включите «Кассатка-ТВ: кнопки пульта» и вернитесь сюда."));
-        ui.setupButton(UiLanguage.text(R.string.ui_remote_buttons,"Кнопки пульта"),()->ui.nested(new Intent(ui,RemoteButtonsActivity.class))).requestFocusFromTouch();
+        ui.setupButton(UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"),()->ui.nested(new Intent(ui,RemoteButtonsActivity.class))).requestFocusFromTouch();
         if (!RemoteButtonConfig.DEFAULT.equals(RemoteButtonConfig.action(ui,"home"))
                 && !RemoteButtonConfig.HOME.equals(RemoteButtonConfig.action(ui,"home")))
             ui.setupButton(UiLanguage.text(R.string.ui_assign_kassatka_to_home,"Назначить Кассатку на Home"),()->{

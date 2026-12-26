@@ -146,7 +146,7 @@ public class WatchNextTest {
             if(options.getChildAt(i) instanceof TextView row && row.getText().toString().equals("Продолжить просмотр"))entry=row;
         assertNotNull(entry);
         entry.performClick();
-        assertEquals("Вкл",((TextView)((LinearLayout)options.getChildAt(0)).getChildAt(1)).getText().toString());
+        assertEquals("Выключить",((TextView)options.getChildAt(0)).getText().toString());
         assertEquals("Разрешить доступ к телепрограмме",((TextView)options.getChildAt(1)).getText().toString());
         options.getChildAt(1).performClick();
         a.onRequestPermissionsResult(67,new String[]{WatchNext.PERMISSION},new int[]{-1});
@@ -166,6 +166,13 @@ public class WatchNextTest {
         assertEquals(90,prefs.getInt(WatchNext.DAYS,0));
         options.getChildAt(0).performClick();
         assertFalse(prefs.getBoolean(WatchNext.ENABLED,true));
+        assertEquals(2,options.getChildCount());
+        assertEquals("Включить",((TextView)options.getChildAt(0)).getText().toString());
+        assertSame(options.getChildAt(0),options.findFocus());
+        options.getChildAt(0).performClick();
+        assertTrue(options.getChildCount()>2);
+        assertEquals(90,prefs.getInt(WatchNext.DAYS,0));
+        assertFalse(prefs.getBoolean(ContextShelf.ENABLED,true));
         a.onBackPressed();
         assertEquals("Продолжить просмотр",((TextView)options.findFocus()).getText().toString());
         settings.pause().stop().destroy();

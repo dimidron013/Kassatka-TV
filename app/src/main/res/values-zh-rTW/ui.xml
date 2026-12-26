@@ -684,4 +684,8 @@
         <item>閱讀時間爲90天。 安裝狀態在90天無活動後過期。 每日匿名彙總時間爲365天。 備份遵循7天政策。 計劃進行清理 。\n\n 只有服務擁有者和開發者有儀表板訪問權.</item>
         <item>打開設定 → 系統 → 使用統計 → 禁用並刪除ID 。\n\n自動報告停止。 本地的ID 和 計數器被刪除。 您的選擇在重新啓動和更新後仍然有效。 重新授權將創建新的ID。 接受的報告在保留政策下過期 。\n\n人工日誌共享需要單獨確認.</item>
     </string-array>
+    <string name="watch_enable">開啟</string>
+    <string name="watch_disable">關閉</string>
+    <string name="home_opening">正在開啟主畫面選擇…</string>
+    <string name="home_not_confirmed">Android 未確認將 Kassatka 設為主畫面。可設定首頁鍵。</string>
 </resources>
