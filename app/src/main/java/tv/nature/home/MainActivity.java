@@ -150,6 +150,8 @@ public class MainActivity extends LocalizedActivity {
     private HomeSettingsHint settingsHint;
     private final Runnable expireSettingsHint=this::dismissSettingsHint;
     private HomeControls controls;
+    private HomeControls settingsOrigin;
+    private SettingsMorph settingsMorph;
     private ImageView centerButton;
     private View quickOrigin;
     private String favoritesAtSettingsOpen;
@@ -418,6 +420,7 @@ public class MainActivity extends LocalizedActivity {
 
     @Override protected void onPause() {
         dismissSettingsHint();
+        if(settingsMorph!=null) settingsMorph.finish();
         closeControls();
         if (settingsPanel!=null) settingsPanel.pause();
         motion.pause();
@@ -465,6 +468,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onDestroy() {
+        discardSettingsOrigin();
         if (settingsPanel!=null) settingsPanel.dispose();
         if (resumeShelf != null) resumeShelf.destroy();
         iconLoader.close();
@@ -732,9 +736,17 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (settingsMorph!=null) settingsMorph.reveal();
         if (settingsHint!=null && event.getAction()==KeyEvent.ACTION_DOWN
                 && event.getKeyCode()!=KeyEvent.KEYCODE_DPAD_UP) dismissSettingsHint();
-        if (settingsPanel!=null) return super.dispatchKeyEvent(event);
+        if (settingsPanel!=null) {
+            if (settingsOrigin!=null && settingsMorph!=null && settingsPanel.atRoot()
+                    && event.getKeyCode()==KeyEvent.KEYCODE_BACK
+                    && event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0) {
+                settingsMorph.warmClose();
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (controls!=null) {
             if (event.getKeyCode()==KeyEvent.KEYCODE_MENU) {
                 if(event.getAction()==KeyEvent.ACTION_UP) closeControls();
@@ -963,7 +975,7 @@ public class MainActivity extends LocalizedActivity {
                         && shown.equals(shelfPackages) && movingTile==null && pendingLaunch==null)
                     refreshApplications();
             });
-        },TvMotion.FOCUS_MS+80L);
+        },(settingsOrigin!=null?SettingsMorph.FOLD_MS:TvMotion.FOCUS_MS)+80L);
     }
 
     private void refreshApplications() {
@@ -1030,7 +1042,7 @@ public class MainActivity extends LocalizedActivity {
 
     private boolean ordinaryTile(View view) {
         return view instanceof HomeTile || (view instanceof CatalogTile && catalogVisibility!=null
-                && !catalogVisibility.managing && !catalogVisibility.editing[0]);
+                && view!=catalogVisibility.settings && !catalogVisibility.managing && !catalogVisibility.editing[0]);
     }
 
     private void cancelHold() {
@@ -1253,9 +1265,26 @@ public class MainActivity extends LocalizedActivity {
         android.util.Log.d("KassatkaMotion","Settings panel opened");
     }
 
+    private void discardSettingsOrigin() {
+        if(settingsMorph!=null) {
+            settingsMorph.cancel();
+            settingsMorph=null;
+        }
+        if(settingsOrigin==null) return;
+        root.removeView(settingsOrigin);
+        settingsOrigin=null;
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        centerButton.setSelected(false);
+        dimDockForControls();
+    }
+
     private void closeSettings(int action) {
         if (settingsPanel==null) return;
         android.util.Log.d("KassatkaMotion","Settings panel closing");
+        boolean returnToCenter=settingsOrigin!=null && action==SettingsPanel.CLOSE
+                && foreground && !timerPanelOpen && !timerOverlayPending && !isFinishing();
+        if(!returnToCenter) discardSettingsOrigin();
+        else settingsMorph.prepareClose();
         settingsPanel.dispose();
         settingsPanel=null;
         SharedPreferences prefs=getPreferences(MODE_PRIVATE);
@@ -1266,9 +1295,24 @@ public class MainActivity extends LocalizedActivity {
         }
         refreshSettingsShelf(prefs);
         deferStatus=true;
-        restoringSettings=true;
-        updatePanelVisibility(false);
-        restoringSettings=false;
+        if(returnToCenter) {
+            // The dock is already parked behind the controls. Restoring Home focus
+            // first would traverse the shelf just to take focus away again.
+            controls=settingsOrigin;
+            settingsOrigin=null;
+            handler.removeCallbacks(hideIdleDock);
+            HomeControls returning=controls;
+            settingsMorph.close(homeDock,homeStatus,()->{
+                if (controls!=returning) return;
+                homeContent.setVisibility(View.VISIBLE);
+                dimDockForControls();
+                returning.resumeSettings(currentBackground());
+            });
+        } else {
+            restoringSettings=true;
+            updatePanelVisibility(false);
+            restoringSettings=false;
+        }
         if (action==SettingsPanel.OPEN_VISIBILITY) {
             visibilityFromSettings=true;
             showApps();
@@ -1296,7 +1340,7 @@ public class MainActivity extends LocalizedActivity {
             scheduleWallpaperRotation();
             scheduleHomeScreensaver();
             refreshStatus.run();
-        },400);
+        },returnToCenter?SettingsMorph.FOLD_MS+80L:400L);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -1304,6 +1348,7 @@ public class MainActivity extends LocalizedActivity {
         setIntent(intent);
         dismissSettingsHint();
         settingsFromCatalog=false;
+        discardSettingsOrigin();
         closeControls();
         if (settingsPanel!=null && !settingsPanel.inSetup()) closeSettings(SettingsPanel.CLOSE);
     }
@@ -1388,6 +1433,7 @@ public class MainActivity extends LocalizedActivity {
 
     void closeControls() {
         if(controls==null) return;
+        discardSettingsOrigin();
         HomeControls current=controls;
         controls=null;
         current.dispose();
@@ -1403,8 +1449,20 @@ public class MainActivity extends LocalizedActivity {
     }
 
     void quickSettings() {
-        closeControls();
+        if(controls==null || settingsPanel!=null) return;
+        discardSettingsOrigin();
+        settingsOrigin=controls;
+        controls=null;
+        settingsOrigin.park();
         openSettings(false);
+        lastDockFocus=centerButton;
+        if(settingsPanel==null) {
+            discardSettingsOrigin();
+            return;
+        }
+        settingsMorph=new SettingsMorph(root,settingsOrigin.settingsButton(),
+                settingsPanel.motionCard(),settingsPanel.motionMark());
+        settingsMorph.open();
     }
 
     void quickTimers() {
@@ -1850,11 +1908,11 @@ public class MainActivity extends LocalizedActivity {
                 () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, false));
         catalogVisibility = visibility;
         visibility.editing=editMode;
-        visibility.settings.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
+        if (!initialEdit) scroll.addTile(visibility.settings);
         visibility.manageButton.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
         toggleButton.setOnClickListener(v -> {
             editMode[0] = !editMode[0];
-            visibility.settings.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
+            visibility.populate(false);
             visibility.manageButton.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
             moving[0] = false;
             moveStart.clear();
@@ -1922,7 +1980,8 @@ public class MainActivity extends LocalizedActivity {
     private final class CatalogVisibility {
         private final CatalogPreferences preferences = new CatalogPreferences(getPreferences(MODE_PRIVATE));
         private final List<CatalogTile> cards = new ArrayList<>();
-        private final TextView heading, editor, status, settings, manageButton, shown, hidden, done;
+        private final TextView heading, editor, status, manageButton, shown, hidden, done;
+        private final CatalogTile settings;
         private final CatalogScrollView scroll;
         private final Runnable restoreLinks;
         private boolean managing, hiddenTab;
@@ -1952,13 +2011,7 @@ public class MainActivity extends LocalizedActivity {
             this.status = status;
             this.scroll = scroll;
             this.restoreLinks = restoreLinks;
-            settings = button(top, getString(R.string.catalog_settings));
-            settings.setContentDescription(getString(R.string.catalog_settings));
-            settings.setCompoundDrawablesWithIntrinsicBounds(R.drawable.catalog_settings,0,0,0);
-            if (getResources().getConfiguration().screenWidthDp<800) {
-                settings.setText("");
-                settings.setPadding(dp(12),0,dp(12),0);
-            } else settings.setCompoundDrawablePadding(dp(7));
+            settings = CatalogTile.settings(MainActivity.this);
             settings.setOnClickListener(v -> {
                 clearUndo();
                 MainActivity.this.onBackPressed();
@@ -1970,8 +2023,6 @@ public class MainActivity extends LocalizedActivity {
             hidden = button(top, UiLanguage.text(R.string.ui_hidden,"Скрытые"));
             done = button(top, UiLanguage.text(R.string.ui_done,"Готово"));
             manageButton.setVisibility(View.VISIBLE);
-            settings.setNextFocusRightId(manageButton.getId());
-            manageButton.setNextFocusLeftId(settings.getId());
             manageButton.setNextFocusRightId(editor.getId());
             editor.setNextFocusLeftId(manageButton.getId());
             manageButton.setOnClickListener(v -> {
@@ -1979,7 +2030,6 @@ public class MainActivity extends LocalizedActivity {
                 returnTile = null;
                 heading.setText(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
                 editor.setVisibility(View.GONE);
-                settings.setVisibility(View.GONE);
                 manageButton.setVisibility(View.GONE);
                 shown.setVisibility(View.VISIBLE);
                 hidden.setVisibility(View.VISIBLE);
@@ -2024,6 +2074,8 @@ public class MainActivity extends LocalizedActivity {
 
         private void populate(boolean showHidden) {
             scroll.grid.removeAllViews();
+            // The local shortcut is not an installed package or an editable favorite.
+            if (!managing && !editing[0]) scroll.addTile(settings);
             for (CatalogTile card : cards) {
                 if (preferences.hidden((String) card.getTag()) == showHidden) scroll.addTile(card);
             }
@@ -2064,7 +2116,6 @@ public class MainActivity extends LocalizedActivity {
             }
             heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
             editor.setVisibility(View.VISIBLE);
-            settings.setVisibility(View.VISIBLE);
             manageButton.setVisibility(View.VISIBLE);
             manageButton.requestFocus();
             shown.setVisibility(View.GONE);
@@ -2089,7 +2140,6 @@ public class MainActivity extends LocalizedActivity {
         View firstGrid = grid.getChildCount() > 0 ? grid.getChildAt(0) : null;
         if (!editing && catalogVisibility!=null) {
             int down=firstGrid==null ? View.NO_ID : firstGrid.getId();
-            catalogVisibility.settings.setNextFocusDownId(down);
             catalogVisibility.manageButton.setNextFocusDownId(down);
         }
         if (firstFavorite != null) toggleButton.setNextFocusDownId(firstFavorite.getId());

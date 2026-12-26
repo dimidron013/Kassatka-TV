@@ -12,7 +12,7 @@ import android.widget.ImageView;
 /** Rotate only the transparent mark. The adjacent title stays still. */
 final class DolphinMark extends ImageView {
     private static Bitmap thumbnail;
-    private boolean visible, requested;
+    private boolean visible, requested, transforming;
     private final ObjectAnimator swim = ObjectAnimator.ofFloat(this, ROTATION, 0f, -360f);
 
     DolphinMark(Context context) { this(context, null); }
@@ -43,8 +43,19 @@ final class DolphinMark extends ImageView {
         updateMotion();
     }
 
+    // Rotating a child would redraw the entire cached settings card every frame.
+    void setTransforming(boolean value) {
+        transforming=value;
+        updateMotion();
+    }
+
     private void updateMotion() {
         if (visible && requested && ValueAnimator.areAnimatorsEnabled()) {
+            if (transforming) {
+                if (swim.isStarted()) swim.pause();
+                return;
+            }
+            if (swim.isPaused()) swim.resume();
             if (!swim.isStarted()) swim.start();
         } else {
             stopSwimming();
@@ -53,7 +64,7 @@ final class DolphinMark extends ImageView {
 
     private void stopSwimming() {
         swim.cancel();
-        setRotation(0f);
+        if (!transforming) setRotation(0f);
     }
 
     @Override protected void onDetachedFromWindow() {

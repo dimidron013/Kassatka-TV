@@ -8,11 +8,11 @@
 
 A remote-first home screen for Android TV and Google TV. Keep six favorites next to the app catalog, set a wallpaper or a weather scene, and reach the control center from the clock area.
 
-[**Download APK 3.128**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.128/Kassatka-TV-3.128.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Download APK 3.132**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.132/Kassatka-TV-3.132.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Universal APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 
-One APK covers all four architectures. In 3.128, open All apps → Kassatka settings. Stars mark apps pinned to your home screen.
+One APK covers all four architectures. In 3.132, open settings from the first tile in All apps or the first row of the control center. Stars mark apps pinned to your home screen.
 
 [![Home screen](media/home.png)](media/home.png)
 
@@ -55,7 +55,7 @@ Version 3.127 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-
 | Pin, move or hide | Hold OK on an app |
 | Open all apps | Press ↓ from a favorite, then OK on the four-square tile |
 | Open the control center | Press ↑ from the four-square tile, then OK on the switches |
-| Open settings | Select the gear in the header of All apps |
+| Open settings | Select the gear in the app grid or the first row of the control center |
 | Return | Back |
 
 After initial setup, a ten-second hint points to the control center next to the clock. The hint and the catalog shortcut follow your interface language.

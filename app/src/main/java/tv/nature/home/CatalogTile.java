@@ -28,6 +28,24 @@ final class CatalogTile extends FrameLayout {
     private Drawable star;
 
     CatalogTile(Context context, String pkg, String name, boolean compact, AppIconLoader loader) {
+        this(context,name,compact);
+        loader.loadCatalogTile(this,pkg);
+    }
+
+    static CatalogTile settings(Context context) {
+        CatalogTile tile=new CatalogTile(context,context.getString(R.string.catalog_settings),false);
+        tile.showRow(null,R.drawable.catalog_settings);
+        GradientDrawable bg=(GradientDrawable)tile.surface.getBackground();
+        bg.setOrientation(GradientDrawable.Orientation.TL_BR);
+        bg.setColors(new int[]{0xFF315F8A,0xFF15314D});
+        tile.setOnFocusChangeListener((v,focused)->{
+            tile.refreshFocus();
+            TvMotion.focus(v,focused?1.022f:1f);
+        });
+        return tile;
+    }
+
+    private CatalogTile(Context context,String name,boolean compact) {
         super(context);
         this.compact = compact;
         setId(View.generateViewId());
@@ -52,7 +70,6 @@ final class CatalogTile extends FrameLayout {
         LayoutParams art = new LayoutParams(-1, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         art.topMargin = dp(4);
         addView(surface, art);
-        loader.loadCatalogTile(this, pkg);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
@@ -69,21 +86,27 @@ final class CatalogTile extends FrameLayout {
     }
 
     void show(Bitmap artwork, Bitmap fallback, int color) {
-        ImageView image = new ImageView(getContext());
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         if (artwork != null) {
+            ImageView image = new ImageView(getContext());
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
             image.setImageBitmap(artwork);
             surface.addView(image, new LayoutParams(-1, -1));
             refreshFocus();
             return;
         }
         ((GradientDrawable) surface.getBackground()).setColor(color);
+        showRow(fallback,R.drawable.catalog_placeholder);
+    }
+
+    private void showRow(Bitmap fallback,int drawable) {
+        ImageView image = new ImageView(getContext());
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         int pad = dp(compact ? 6 : 8);
         row.setPadding(pad, 0, pad, 0);
         surface.addView(row, new LayoutParams(-1, -1));
-        if (fallback == null) image.setImageResource(R.drawable.catalog_placeholder);
+        if (fallback == null) image.setImageResource(drawable);
         else image.setImageBitmap(fallback);
         int size = dp(compact ? 23 : 30);
         row.addView(image, new LinearLayout.LayoutParams(size, size));

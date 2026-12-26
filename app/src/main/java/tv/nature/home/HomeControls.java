@@ -37,10 +37,12 @@ final class HomeControls extends FrameLayout {
     private final TextView[] values=new TextView[12];
     private final float scale;
     final int leftEdge;
-    private SeekBar volume;
+    private SeekBar volume, dim;
     private int column;
     private boolean adjusting;
-    private final FutureTask<Void> details;
+    private boolean parked;
+    private FutureTask<Void> details;
+    private int detailsGeneration;
     private final Runnable poll=new Runnable() {
         public void run() {
             if (!isShown()) return;
@@ -114,6 +116,17 @@ final class HomeControls extends FrameLayout {
         button(close,CLOSE,UiLanguage.text(R.string.ui_close,"Закрыть"),close,null,null,MUTED);
         card.addView(head,-1,px(72));
         divider();
+        LinearLayout settings=line(false);
+        settings.setPadding(px(11),0,px(6),0);
+        ImageView gear=icon(R.drawable.dock_settings,36,Color.WHITE);
+        settings.addView(gear);
+        TextView text=label(UiLanguage.text(R.string.ui_all_kassatka_tv_settings,"Все настройки Кассатка-ТВ"),25,Color.WHITE,true);
+        text.setPadding(px(18),0,0,0);
+        settings.addView(text,weighted());
+        settings.addView(icon(R.drawable.quick_more,28,MUTED));
+        button(settings,SETTINGS,text.getText().toString(),gear,text,null,Color.WHITE);
+        card.addView(settings,-1,px(74));
+        divider();
         pair(WIFI,"Wi-Fi",host.quickNetwork(),R.drawable.quick_wifi,0xFF69C5FF,
              "Bluetooth",UiLanguage.text(R.string.ui_devices,"Устройства"),R.drawable.quick_bt,0xFF81BEFF);
         pair(HDMI,"HDMI",UiLanguage.text(R.string.ui_inputs,"Входы"),R.drawable.quick_hdmi,0xFF87E9E3,
@@ -126,48 +139,82 @@ final class HomeControls extends FrameLayout {
         volume=slider(VOLUME,UiLanguage.text(R.string.ui_volume,"Громкость"),R.drawable.quick_volume);
         readVolume();
         divider();
-        SeekBar dim=slider(DIM,UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"),R.drawable.quick_dim);
+        dim=slider(DIM,UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"),R.drawable.quick_dim);
         dim.setMax(WallpaperOptions.LEVELS.length-1);
+        readDim();
+
+
+    }
+
+    private void readDim() {
         int percent=WallpaperOptions.read(prefs,WallpaperOptions.DIM);
         for(int i=0;i<WallpaperOptions.LEVELS.length;i++)
             if(WallpaperOptions.LEVELS[i]==percent) dim.setProgress(i);
         setValue(DIM,percent+"%");
-        divider();
-        LinearLayout settings=line(false);
-        settings.setPadding(px(6),px(12),px(6),0);
-        ImageView gear=icon(R.drawable.dock_settings,32,Color.WHITE);
-        settings.addView(gear);
-        TextView text=label(UiLanguage.text(R.string.ui_all_kassatka_tv_settings,"Все настройки Кассатка-ТВ"),25,Color.WHITE,true);
-        text.setPadding(px(15),0,0,0);
-        settings.addView(text,weighted());
-        settings.addView(icon(R.drawable.quick_more,28,MUTED));
-        button(settings,SETTINGS,text.getText().toString(),gear,text,null,Color.WHITE);
-        card.addView(settings,-1,px(74));
+    }
 
+    private void loadDetails() {
+        int generation=++detailsGeneration;
         details=new FutureTask<>(()->{
             int count=HdmiInputs.list(host).size();
             SceneStore store=new SceneStore(host);
             SceneCatalog.Scene scene=store.forRole(SceneStore.IDLE);
             String name=store.mode()!=0?SceneStore.modes()[store.mode()]:scene==null?UiLanguage.text(R.string.ui_catalog,"Каталог"):scene.displayTitle();
             host.runOnUiThread(()->{
-                if(!isAttachedToWindow()) return;
+                if(!isAttachedToWindow() || generation!=detailsGeneration) return;
                 if(count>0) values[HDMI].setText(host.getString(R.string.quick_hdmi_count,count));
                 values[SCENES].setText(name);
             });
             return null;
         });
-    }
-
-    void show() {
-        rows[WIFI].requestFocusFromTouch();
-        TvMotion.enter(card);
-        post(poll);
         new Thread(details,"quick-status").start();
     }
 
+    void show() {
+        rows[SETTINGS].requestFocusFromTouch();
+        TvMotion.enter(card);
+        post(poll);
+        loadDetails();
+    }
+
+    View settingsButton() { return rows[SETTINGS]; }
+
+    void park() {
+        dispose();
+        parked=rows[SETTINGS].isFocused();
+        TvMotion.reset(card);
+        setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if(android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            card.animate().alpha(0f).setDuration(125).withEndAction(()->setVisibility(INVISIBLE)).start();
+        } else setVisibility(INVISIBLE);
+    }
+
+    void resumeSettings(String wallpaper) {
+        TvMotion.reset(card);
+        if (!TextUtils.equals(values[WALL].getText(),wallpaper)) values[WALL].setText(wallpaper);
+        readDim();
+        setVisibility(VISIBLE);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        rows[SETTINGS].requestFocusFromTouch();
+        parked=false;
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            card.setAlpha(0f);
+            card.animate().alpha(1f).setStartDelay(0).setDuration(SettingsMorph.FOLD_MS)
+                    .setInterpolator(new android.view.animation.PathInterpolator(.45f,0f,.65f,1f)).start();
+        }
+        postDelayed(poll,SettingsMorph.FOLD_MS+40);
+        postDelayed(reloadDetails,SettingsMorph.FOLD_MS+40);
+    }
+
+    private final Runnable reloadDetails=this::loadDetails;
+
     void dispose() {
+        removeCallbacks(reloadDetails);
         removeCallbacks(poll);
-        details.cancel(true);
+        ++detailsGeneration;
+        if(details!=null) details.cancel(true);
         card.animate().cancel();
     }
 
@@ -176,6 +223,9 @@ final class HomeControls extends FrameLayout {
     private LinearLayout line(boolean vertical){
         LinearLayout line=new LinearLayout(host);
         line.setOrientation(vertical?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);
+        // The focused icon expands into the row's padding without resizing the cells.
+        line.setClipToPadding(false);
+        line.setClipChildren(false);
         line.setGravity(Gravity.CENTER_VERTICAL);
         return line;
     }
@@ -210,11 +260,11 @@ final class HomeControls extends FrameLayout {
         view.setDefaultFocusHighlightEnabled(false);
         view.setOnClickListener(v->activate(index));
         view.setOnFocusChangeListener((v,active)->{
+            if (parked && index==SETTINGS) return;
             icon.setColorFilter(active?ICE:tint);
-            TvMotion.focus(icon,active?1.12f:1f);
+            TvMotion.focus(icon,active?1.38f:1f);
             if(title!=null){
                 title.setTextColor(active?ICE:Color.WHITE);
-                title.setShadowLayer(active?px(12):0,0,0,0xA644C9FF);
                 title.setTypeface(Typeface.create("sans-serif-medium",active?Typeface.BOLD:Typeface.NORMAL));
             }
             if(sub!=null) sub.setTextColor(active?ICE:MUTED);
@@ -228,7 +278,7 @@ final class HomeControls extends FrameLayout {
     }
     private void cell(LinearLayout row,int id,String name,String value,int art,int tint) {
         LinearLayout cell=line(false);
-        cell.setPadding(px(8),0,px(5),0);
+        cell.setPadding(px(11),0,px(5),0);
         ImageView image=icon(art,40,tint);
         cell.addView(image);
         LinearLayout labels=line(true);
@@ -245,12 +295,13 @@ final class HomeControls extends FrameLayout {
     }
 
     private void setValue(int index,String value) {
+        if (TextUtils.equals(values[index].getText(),value)) return;
         values[index].setText(value);
         rows[index].setContentDescription((index==DIM?UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"):UiLanguage.text(R.string.ui_volume,"Громкость"))+", "+value);
     }
     private SeekBar slider(int index,String name,int art){
         LinearLayout row=line(true);
-        row.setPadding(px(8),0,px(8),0);
+        row.setPadding(px(11),0,px(8),0);
         LinearLayout header=line(false);
         ImageView image=icon(art,29,Color.WHITE);
         header.addView(image);
@@ -342,16 +393,20 @@ final class HomeControls extends FrameLayout {
         int i=0;
         while(i<rows.length && !rows[i].isFocused()) i++;
         int next=i;
-        if(i==rows.length) next=WIFI;
-        else if(i==CLOSE) { if(key==KEYCODE_DPAD_DOWN) next=BT; }
+        if(i==rows.length) next=SETTINGS;
+        else if(i==CLOSE) { if(key==KEYCODE_DPAD_DOWN) next=SETTINGS; }
+        else if(i==SETTINGS){
+            if(key==KEYCODE_DPAD_UP) next=CLOSE;
+            if(key==KEYCODE_DPAD_DOWN) next=WIFI+column;
+        }
         else if(i<=ANDROID){
             column=(i-1)%2;
-            if(key==KEYCODE_DPAD_UP) next=Math.max(CLOSE,i-2);
+            if(key==KEYCODE_DPAD_UP) next=i<=BT?SETTINGS:i-2;
             if(key==KEYCODE_DPAD_DOWN) next=Math.min(VOLUME,i+2);
             if(key==KEYCODE_DPAD_LEFT && column==1) next--;
             if(key==KEYCODE_DPAD_RIGHT && column==0) next++;
         }else if(key==KEYCODE_DPAD_UP) next=i==VOLUME?REMOTE+column:i-1;
-        else if(key==KEYCODE_DPAD_DOWN) next=Math.min(SETTINGS,i+1);
+        else if(key==KEYCODE_DPAD_DOWN) next=Math.min(DIM,i+1);
         else if(i==VOLUME || i==DIM) return super.dispatchKeyEvent(e);
         if(next!=i) rows[next].requestFocusFromTouch();
         return true;

@@ -29,7 +29,7 @@ final class SettingsPanel extends ContextWrapper {
     static final int CLOSE=0, OPEN_TIMERS=1, OPEN_VISIBILITY=2, FIRST_HOME=3;
     private final Activity host;
     private final IntConsumer exit;
-    private boolean closed, secureAdded;
+    private boolean closed, secureAdded, goingBack;
     private static final int HOME_REQUEST = 1;
     private static final int EXPORT = 31, IMPORT = 32;
     private final String[] sections = {UiLanguage.text(R.string.ui_home_screen,"Главный экран"),UiLanguage.text(R.string.ui_screensaver,"Заставка"),UiLanguage.text(R.string.ui_remote,"Пульт"),"HDMI",UiLanguage.text(R.string.ui_system,"Система")};
@@ -78,6 +78,10 @@ final class SettingsPanel extends ContextWrapper {
         this.host=host;
         this.exit=exit;
     }
+
+    LinearLayout motionCard() { return card; }
+    DolphinMark motionMark() { return dolphins; }
+    boolean atRoot() { return page<0 && setup==null && !busy; }
 
     void show(FrameLayout parent, boolean visibilityReturn) {
         FrameLayout root = new FrameLayout(this);
@@ -130,8 +134,7 @@ final class SettingsPanel extends ContextWrapper {
                 oldLeft, oldTop, oldRight, oldBottom) ->
                 view.setClipBounds(new Rect(0, 0, right - left, bottom - top)));
         card.addView(viewport, new LinearLayout.LayoutParams(-1, 0, 1));
-        options = new LinearLayout(this);
-        options.setOrientation(LinearLayout.VERTICAL);
+        options = new SettingsList(this);
         options.setPadding(0, dp(4), 0, dp(8));
         options.setClipChildren(true);
         options.setClipToPadding(true);
@@ -141,7 +144,19 @@ final class SettingsPanel extends ContextWrapper {
         else display(-1,0);
     }
 
+    // Prepare only unbound rows. Listeners, tags and values belong to the page
+    // that consumes each row and are never recycled across sections.
+    private final java.util.ArrayDeque<TextView> spareRows=new java.util.ArrayDeque<>();
+    private final Runnable prepareRows=new Runnable() {
+        @Override public void run() {
+            if (closed || page>=0 || !options.isShown() || spareRows.size()>=9) return;
+            spareRows.add(newOption());
+            if (spareRows.size()<9) options.postOnAnimation(this);
+        }
+    };
+
     private void display(int section, int focus) {
+        options.removeCallbacks(prepareRows);
         diagnosticsPage=false;
         statsPage=false;
         statsPolicy=false;
@@ -203,11 +218,27 @@ final class SettingsPanel extends ContextWrapper {
                 if (options.getChildAt(i).isFocusable()) { target=options.getChildAt(i); break; }
         }
         if (target != null) target.requestFocus();
+        if (section<0) options.postOnAnimationDelayed(prepareRows,80);
     }
 
     private void pageTitle(String name) {
         refreshMark();
-        if (options.isLaidOut() && !name.contentEquals(title.getText())) TvMotion.page(scroll);
+        if (options.isLaidOut() && !name.contentEquals(title.getText())) {
+            scroll.animate().cancel();
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                int direction=goingBack?-1:1;
+                if (scroll.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) direction=-direction;
+                scroll.setTranslationX(direction*dp(18));
+                scroll.setAlpha(.32f);
+                scroll.animate().translationX(0f).alpha(1f).setDuration(245)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f))
+                        .withStartAction(()->android.util.Log.d("KassatkaMotion","Settings page start"))
+                        .withEndAction(()->android.util.Log.d("KassatkaMotion","Settings page end")).start();
+            } else {
+                scroll.setTranslationX(0f);
+                scroll.setAlpha(1f);
+            }
+        }
         title.setText(name);
     }
 
@@ -220,7 +251,7 @@ final class SettingsPanel extends ContextWrapper {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);
         row.setFocusable(true);
-        row.setBackgroundResource(R.drawable.selector_timer_item);
+        row.setDefaultFocusHighlightEnabled(false);
         row.setOnClickListener(v -> { if (!busy) action.run(); });
         row.addView(label(name,16,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
         TextView state = label(value,14,0xFFD0E4F9);
@@ -1238,6 +1269,11 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void onBackPressed() {
+        goingBack=true;
+        try { back(); } finally { goingBack=false; }
+    }
+
+    private void back() {
         if (setup!=null) { setup.back(); return; }
         if (diagnosticsPage) {
             display(4,diagnosticsRow);
@@ -1339,6 +1375,9 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void dispose() {
+        options.removeCallbacks(prepareRows);
+        spareRows.clear();
+        scroll.animate().cancel();
         if (setup!=null) setup.dispose();
         closed=true;
         sourceRequest++;
@@ -1467,8 +1506,9 @@ final class SettingsPanel extends ContextWrapper {
         return back;
     }
 
-    private TextView option(LinearLayout parent, String title, Runnable action) {
-        TextView row = label(title, 15, Color.WHITE);
+    private TextView newOption() {
+        TextView row = new TextView(this);
+        row.setTextColor(Color.WHITE);
         row.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.glass_menu_row_text));
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1477,7 +1517,13 @@ final class SettingsPanel extends ContextWrapper {
         row.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.setFocusable(true);
         row.setClickable(true);
-        row.setBackgroundResource(R.drawable.selector_timer_item);
+        row.setDefaultFocusHighlightEnabled(false);
+        return row;
+    }
+
+    private TextView option(LinearLayout parent, String title, Runnable action) {
+        TextView row=spareRows.isEmpty()?newOption():spareRows.removeFirst();
+        row.setText(title);
         row.setOnClickListener(v -> { if (!busy) action.run(); });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
                 getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
