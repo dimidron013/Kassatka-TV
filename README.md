@@ -4,7 +4,7 @@
 
 # Kassatka TV
 
-[Русский](README.ru.md) · [Wake up with Rivendell](#wake-up-with-rivendell) · [Build guide](BUILD.md) · [Privacy and permissions](PRIVACY.md)
+[Русский](README.ru.md) · [Wake up with Rivendell](#wake-up-with-rivendell) · [Send a log](#send-a-diagnostic-log) · [Build guide](BUILD.md) · [Privacy and permissions](PRIVACY.md)
 
 A home screen for Android TV and Google TV, optimized for remote-control navigation. Place six of your favorite apps on the home screen, set a background image or an animated weather scene, and access the control center via the area where the clock is displayed.
 
@@ -82,6 +82,17 @@ On compatible Haier TVs, the TV’s built-in timer wakes the screen from standby
 **Test the schedule.** Set a wake time a few minutes ahead and put the TV in standby. Kassatka TV checks the schedule when the screen wakes and allows up to two minutes for startup. On Haier, setting the alarm volume to Off disables the scene but leaves the TV’s wake schedule in place.
 
 **Compatibility.** Automatic playback requires firmware that exposes the power-on schedule. Other TVs, including Xiaomi without a separate timer companion, may only support previews and system timers. A preview checks picture and sound. Test wake-up separately. The idle screensaver delay is independent of the alarm.
+
+## Send a diagnostic log
+
+1. On the Kassatka TV home screen, press **↓** and open **Settings → System → Diagnostic log**.
+2. Review the entries and select **Send log**. On the confirmation screen, **Cancel** is selected by default. Press **→** to select **Send**, then press **OK**.
+3. Wait for “Mail server accepted log № …” and save the report ID.
+
+- **Empty log?** Repeat the action that caused the error and reopen the log.
+- **Upload failed?** Check your internet connection. If **Retry** is available, select it and confirm again. If your TV has an email app, you can also use **Share…**.
+
+Email support at <log_tv@kassatka.online>. Describe what happened and when, and include the report ID if available. Do not post the log in a public GitHub issue.
 
 ## Updates and data
 
