@@ -6,7 +6,7 @@
 
 [Русский](README.ru.md) · [Build guide](BUILD.md) · [Privacy and permissions](PRIVACY.md)
 
-A remote-first home screen for Android TV and Google TV. Keep six favorites next to the app catalog, set a wallpaper or a weather scene, and reach the control center from the clock area.
+A home screen for Android TV and Google TV, optimized for remote-control navigation. Place six of your favorite apps on the home screen, set a background image or an animated weather scene, and access the control center via the area where the clock is displayed.
 
 [**Download APK 3.137**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.137/Kassatka-TV-3.137.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
