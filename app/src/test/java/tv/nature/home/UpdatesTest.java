@@ -36,39 +36,103 @@ public class UpdatesTest {
     }
     InputStream data(String text) {return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));}
     @Rule public org.junit.rules.TemporaryFolder tmp=new org.junit.rules.TemporaryFolder();
-    @Test @Config(sdk={26,34}) public void offlinePrimaryUsesPinnedMirrorAndRestartsDownload() throws Exception {
+    @Test @Config(sdk={26,34}) public void offlinePrimaryUsesPinnedMirrorDirectly() throws Exception {
         java.util.List<String> requests=new java.util.ArrayList<>();
         Updates client=new Updates(context,u->{
             requests.add(u);
             if (UpdateFeed.INDEX.equals(u)) throw new java.net.UnknownHostException();
             if (UpdateFeed.MIRROR.equals(u)) return data(valid);
-            if (url.equals(u)) return new InputStream(){
-                int n;
-                @Override public int read() throws IOException {
-                    if (n++==0) return 'z';
-                    throw new java.net.SocketTimeoutException();
-                }
-            };
             assertEquals(UpdateFeed.GITHUB+"download/v"+nextName+"/Kassatka-TV-"+nextName+".apk",u);
             return data("abc");
         });
         File file=tmp.newFile();
-        assertTrue(client.download(UpdateFeed.parse(client.readIndex()),file,false));
-        assertEquals(4,requests.size());
+        assertTrue(client.download(client.readIndex().release,file));
+        assertEquals(3,requests.size());
         assertArrayEquals("abc".getBytes(StandardCharsets.UTF_8),java.nio.file.Files.readAllBytes(file.toPath()));
     }
 
     @Test public void mirrorCannotOverrideWithdrawalTamperingOrCancel() throws Exception {
-        for (String raw:new String[]{empty,"broken",withCode(""+currentCode)}) {
-            Updates service=new Updates(context,u->{assertEquals(UpdateFeed.INDEX,u);return data(raw);});
-            assertEquals(raw,service.readIndex());
-        }
+        assertNull(pair(empty,valid).readIndex().release);
+        assertThrows(UpdateFeed.Invalid.class,()->pair("broken",valid).readIndex());
         File file=tmp.newFile();
         Updates service=new Updates(context,u->{assertEquals(url,u);return data("xyz");});
-        assertThrows(UpdateInstall.Failure.class,()->service.download(UpdateFeed.parse(valid),file,false));
+        assertThrows(UpdateInstall.Failure.class,()->service.download(UpdateFeed.parse(valid),file));
         setField(service,"cancelled",true);
-        assertThrows(InterruptedIOException.class,()->service.download(UpdateFeed.parse(valid),file,false));
+        assertThrows(InterruptedIOException.class,()->service.download(UpdateFeed.parse(valid),file));
         assertFalse(UpdateFeed.unavailable(new javax.net.ssl.SSLHandshakeException("TLS")));
+    }
+
+    private Updates pair(String s3,String github) {
+        return new Updates(context,u->{
+            if (UpdateFeed.INDEX.equals(u)) return data(s3);
+            assertEquals(UpdateFeed.MIRROR,u);
+            return data(github);
+        });
+    }
+
+    @Test @Config(sdk={26,28,34}) public void higherCodeWinsWithoutApkDuringCheck() throws Exception {
+        String old=withCode(""+currentCode).replace(nextName,current);
+        Updates client=pair(old,valid);
+        client.check(true);
+        waitDone(client);
+        assertEquals(nextCode,client.offer().code);
+        assertTrue(client.offer().github);
+        assertTrue(pair(old,valid).offer().github);
+        assertFalse(pair(valid,old).readIndex().release.github);
+        assertFalse(pair(valid,valid).readIndex().release.github);
+        assertFalse(pair(valid,empty).readIndex().release.github);
+        assertFalse(pair(valid,"broken").readIndex().release.github);
+        assertNull(Updates.newer(pair(old,old).readIndex().release));
+        assertTrue(pair(valid,withCode(""+(nextCode+1))).readIndex().release.github);
+        assertFalse(pair(withCode(""+(nextCode+1)),valid).readIndex().release.github);
+        Updates offline=new Updates(context,u->{
+            if (UpdateFeed.INDEX.equals(u)) return data(valid);
+            throw new java.net.SocketTimeoutException();
+        });
+        assertFalse(offline.readIndex().release.github);
+    }
+
+    @Test public void conflictingManifestsDisableOffer() throws Exception {
+        for (String mismatch:new String[]{valid.replace(hash,"0"+hash.substring(1)),
+                valid.replace(nextName,"42.987"),valid.replace("Bytes\":3","Bytes\":4")}) {
+            Updates service=pair(valid,mismatch);
+            service.check(true);
+            waitDone(service);
+            assertNull(service.offer());
+            assertFalse(context.getSharedPreferences("launcher_updates",0).contains("index"));
+            assertTrue(service.status().contains("Некорректное"));
+        }
+    }
+
+    @Test public void retryOnlySameArtifactOnceAndRestartDigest() throws Exception {
+        for (boolean github:new boolean[]{false,true}) {
+            UpdateFeed.Release r=UpdateFeed.parse(valid);
+            r.github=github;
+            String asset=UpdateFeed.mirrorApk(r);
+            AtomicInteger calls=new AtomicInteger();
+            Updates client=new Updates(context,u->{
+                if (calls.incrementAndGet()==1) {
+                    assertEquals(github?asset:url,u);
+                    return new InputStream(){
+                        int n;
+                        @Override public int read() throws IOException {
+                            if (n++==0) return 'z';
+                            throw new java.net.SocketTimeoutException();
+                        }
+                    };
+                }
+                assertEquals(github?url:asset,u);
+                return data("abc");
+            });
+            File file=tmp.newFile();
+            assertEquals(!github,client.download(r,file));
+            assertEquals(2,calls.get());
+            assertArrayEquals("abc".getBytes(StandardCharsets.UTF_8),java.nio.file.Files.readAllBytes(file.toPath()));
+            calls.set(0);
+            Updates failing=new Updates(context,u->{calls.incrementAndGet();throw new java.net.UnknownHostException();});
+            assertThrows(java.net.UnknownHostException.class,()->failing.download(r,file));
+            assertEquals(2,calls.get());
+        }
     }
 
     @Test public void mirrorRedirectsStayInRepository() throws Exception {
@@ -200,7 +264,8 @@ public class UpdatesTest {
     @Test @Config(sdk={26,27,34}) public void manualDailyAndOffline() throws Exception {
         AtomicInteger hits=new AtomicInteger();
         Updates u=new Updates(context,uri->{
-            assertEquals("https://download.kassatka.online/Kassatka-TV/release/latest.json",uri);
+            if (UpdateFeed.MIRROR.equals(uri)) throw new java.net.UnknownHostException();
+            assertEquals(UpdateFeed.INDEX,uri);
             int i=hits.incrementAndGet();
             if(i==3)throw new IOException();
             return data(i==1?valid:empty);
@@ -231,7 +296,7 @@ public class UpdatesTest {
         for (long minutes:new long[]{15,60,360,1440}) {
             Updates service=new Updates(context,offline);
             service.check(false);waitDone(service);
-            assertEquals(++i,hits.get());
+            assertEquals(2*++i,hits.get());
             Updates restart=new Updates(context,offline);
             p.edit().putLong("attempt",System.currentTimeMillis()-minutes*60000+30000).commit();
             restart.check(false);
@@ -344,6 +409,7 @@ public class UpdatesTest {
         UsageStats.get(context).enable();
         AtomicInteger hits=new AtomicInteger();
         Updates service=new Updates(context,u->{
+            if (UpdateFeed.MIRROR.equals(u)) return data(valid);
             assertEquals(UpdateFeed.INDEX,u);
             return data(hits.getAndIncrement()==0?valid:empty);
         });
@@ -371,7 +437,7 @@ public class UpdatesTest {
         CountDownLatch started=new CountDownLatch(1);
         CountDownLatch proceed=new CountDownLatch(1);
         Updates service=new Updates(context,u->{
-            if ("https://download.kassatka.online/Kassatka-TV/release/latest.json".equals(u))return data(valid);
+            if (UpdateFeed.INDEX.equals(u) || UpdateFeed.MIRROR.equals(u))return data(valid);
             assertEquals(url,u);
             started.countDown();
             try {proceed.await(3,TimeUnit.SECONDS);} catch (InterruptedException e){throw new IOException(e);}

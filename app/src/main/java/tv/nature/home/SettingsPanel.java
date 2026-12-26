@@ -1029,6 +1029,7 @@ final class SettingsPanel extends ContextWrapper {
         UpdateFeed.Release release=updates.offer();
         if (release!=null) {
             String details=(UiLanguage.text(R.string.ui_version,"Версия") + " ")+release.name+"  ·  "+android.text.format.Formatter.formatFileSize(this,release.bytes);
+            details+=release.github ? "  ·  GitHub" : "  ·  S3";
             if (!release.notes.isEmpty()) details+="\n"+release.notes;
             TextView notes=label(details,14,0xFFD4E3F3);
             notes.setPadding(dp(6),0,dp(6),dp(12));

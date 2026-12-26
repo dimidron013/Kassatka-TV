@@ -43,7 +43,10 @@ final class Updates {
         } else if (lastTime()==0) {
             status=UiLanguage.text(R.string.ui_no_result_select_check_now,"Нет результата. Выберите «Проверить сейчас».");
         } else if (recent(System.currentTimeMillis())) {
-            try { available=newer(UpdateFeed.parse(prefs.getString("index",""))); }
+            try {
+                available=newer(UpdateFeed.parse(prefs.getString("index","")));
+                if (available!=null) available.github=prefs.getBoolean("github",false);
+            }
             catch (UpdateFeed.Invalid ignored) {}
         } else if (lastTime()!=0) status=UiLanguage.text(R.string.ui_data_expired_check_for_updates,"Данные устарели. Проверьте обновления.");
     }
@@ -108,12 +111,11 @@ final class Updates {
             DiagnosticLog.add(app,"Update check started " + (manual ? "manual" : "auto")
                     + " v" + BuildConfig.VERSION_NAME);
             try {
-                String raw=readIndex();
-                UpdateFeed.Release parsed=UpdateFeed.parse(raw);
+                Index chosen=readIndex();
                 ui.post(() -> {
-                    available=newer(parsed);
+                    available=newer(chosen.release);
                     String text=available==null ? UiLanguage.text(R.string.ui_up_to_date,"Новых версий нет") : UiLanguage.text(R.string.ui_update_available,"Доступно обновление");
-                    completeCheck(text,raw,available==null ? "no update" : "available " + available.code,false);
+                    completeCheck(text,chosen.raw,available==null ? "no update" : "available " + available.code,false);
                 });
             } catch (Exception error) {
                 String text=error instanceof UpdateFeed.Invalid ? UiLanguage.text(R.string.ui_invalid_update_metadata,"Некорректное описание обновления")
@@ -126,6 +128,7 @@ final class Updates {
 
     private void completeCheck(String text,String index,String event,boolean retry) {
         SharedPreferences.Editor result=prefs.edit().putLong("completed",System.currentTimeMillis())
+                .putBoolean("github",available!=null && available.github)
                 .putString("index",index).putString("status",text).putString("statusLocale",UiLanguage.code());
         if (!retry) result.remove("failures");
         result.apply();
@@ -158,22 +161,73 @@ final class Updates {
         DiagnosticLog.add(app,"Update "+action+" "+(mirror?"github":"s3"));
     }
 
-    String readIndex() throws IOException {
-        try {
-            String raw=UpdateFeed.read(transport);
-            event("feed",false);
-            return raw;
-        } catch (IOException e) {
-            if (!UpdateFeed.unavailable(e)) throw e;
-            event("fallback",true);
-            UsageStats.get(app).sourceEvent("feedFallback");
-            String raw=UpdateFeed.read(ignored -> transport.open(UpdateFeed.MIRROR));
-            event("feed",true);
-            return raw;
+    static final class Index {
+        final String raw;
+        final UpdateFeed.Release release;
+
+        Index(String raw,boolean github) throws UpdateFeed.Invalid {
+            this.raw=raw;
+            release=UpdateFeed.parse(raw);
+            if (release!=null) release.github=github;
         }
     }
 
-    boolean download(UpdateFeed.Release live,File file,boolean mirror) throws Exception {
+    private Index fetch(boolean github) throws IOException {
+        try {
+            Index index=new Index(UpdateFeed.read(github ? ignored -> transport.open(UpdateFeed.MIRROR) : transport),github);
+            event("feed",github);
+            return index;
+        } catch (IOException e) {
+            event("feed-failed",github);
+            throw e;
+        }
+    }
+
+    Index readIndex() throws IOException {
+        Index s3=null, github=null;
+        IOException primaryError=null;
+        try { s3=fetch(false); }
+        catch (IOException e) { primaryError=e; }
+        if (cancelled && downloading) throw new InterruptedIOException();
+        try { github=fetch(true); }
+        catch (IOException e) {
+            if (s3==null) throw primaryError;
+        }
+        Index chosen;
+        if (s3==null) {
+            // A malformed primary response or a TLS failure is not an outage.
+            if (!UpdateFeed.unavailable(primaryError)) throw primaryError;
+            event("fallback",true);
+            UsageStats.get(app).sourceEvent("feedFallback");
+            chosen=github;
+        } else if (s3.release==null || github==null || github.release==null) {
+            // An explicit withdrawal on the primary channel also stops a stale mirror.
+            chosen=s3;
+        } else {
+            UpdateFeed.Release a=s3.release, b=github.release;
+            if (a.code==b.code && !a.sameAs(b)) {
+                DiagnosticLog.add(app,"Update conflict "+a.code);
+                throw new UpdateFeed.Invalid();
+            }
+            chosen=b.code>a.code ? github : s3;
+        }
+        if (chosen.release!=null) event("selected",chosen.release.github);
+        return chosen;
+    }
+
+    boolean download(UpdateFeed.Release live,File file) throws Exception {
+        try {
+            return downloadFrom(live,file,live.github);
+        } catch (IOException e) {
+            if (cancelled || !UpdateFeed.unavailable(e)) throw e;
+            event("fallback",!live.github);
+            UsageStats.get(app).sourceEvent("apkFallback");
+            // Retry the same artifact once, with a fresh file and the original size and digest.
+            return downloadFrom(live,file,!live.github);
+        }
+    }
+
+    private boolean downloadFrom(UpdateFeed.Release live,File file,boolean mirror) throws Exception {
         UpdateInstall.active(() -> cancelled);
         event("attempt",mirror);
         try {
@@ -183,11 +237,7 @@ final class Updates {
         } catch (IOException e) {
             if (cancelled) throw e;
             failedSource(mirror);
-            if (mirror || !UpdateFeed.unavailable(e)) throw e;
-            event("fallback",true);
-            UsageStats.get(app).sourceEvent("apkFallback");
-            // download reopens the file with truncation and computes a fresh digest.
-            return download(live,file,true);
+            throw e;
         }
     }
 
@@ -200,7 +250,7 @@ final class Updates {
         File file=null;
         try {
             // Revalidate the offer in case the channel was withdrawn after the check.
-            UpdateFeed.Release live=newer(UpdateFeed.parse(readIndex()));
+            UpdateFeed.Release live=newer(readIndex().release);
             if (!selected.sameAs(live)) {
                 ui.post(() -> {
                     available=null;
@@ -212,7 +262,7 @@ final class Updates {
                 return;
             }
             file=File.createTempFile("update-", ".apk",app.getCacheDir());
-            boolean mirror=download(live,file,false);
+            boolean mirror=download(live,file);
             UpdateInstall.active(() -> cancelled);
             try { UpdateInstall.verifyArchive(app,file,live); }
             catch (Exception invalid) {

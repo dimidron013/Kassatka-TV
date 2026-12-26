@@ -9,7 +9,7 @@ import java.util.HashSet;
 import java.util.Set;
 import javax.net.ssl.HttpsURLConnection;
 
-/** The same stable manifest is published at both origins. Never trust a mirror URL from JSON. */
+/** Both origins use the same schema. The GitHub asset URL is derived only from a checked version. */
 final class UpdateFeed {
     static final String BASE="https://download.kassatka.online/Kassatka-TV/";
     // The release APK retains the original signer on Android 8. The root feed is for old clients only.
@@ -27,6 +27,8 @@ final class UpdateFeed {
         int code;
         long bytes;
         String name, url, sha, notes="";
+        // Local routing information, never read from the network payload.
+        boolean github;
         boolean sameAs(Release other) {
             return other!=null && code==other.code && bytes==other.bytes && name.equals(other.name)
                     && url.equals(other.url) && sha.equals(other.sha);
