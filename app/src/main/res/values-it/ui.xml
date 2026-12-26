@@ -406,14 +406,9 @@
     <string name="ui_settings_restored">Impostazioni ripristinate.</string>
     <string name="ui_cannot_restore_settings">Non è possibile ripristinare le impostazioni</string>
     <string name="ui_wait_for_the_file_operation">Attendere che l\'operazione del file finisca</string>
-    <string name="ui_home_kassatka_tv_405">Home: Kassatka TV</string>
-    <string name="ui_home_select_kassatka_tv">Home: Seleziona Kassatka TV</string>
-    <string name="ui_remote_service_407">· servizio remoto</string>
     <string name="ui_stopped">fermato</string>
-    <string name="ui_home_selection_depends_on_tv">La selezione domestica dipende dal firmware TV</string>
     <string name="ui_example_london">Esempio: Londra</string>
     <string name="ui_kassatka_tv_is_already_home">Kassatka La TV è già casa</string>
-    <string name="ui_home_selection_unavailable_open_remote">Selezione della casa non disponibile. Apri Remote → Pulsanti a distanza</string>
     <string name="ui_screensaver_catalog_new">Catalogo Screensaver · Nuovo</string>
     <string name="ui_switch_on_start">Accendere l\'avvio:</string>
     <string name="ui_download_a_screensaver">Scarica uno screensaver</string>
@@ -431,7 +426,6 @@
     <string name="ui_enter_city_manually">Inserisci città</string>
     <string name="ui_skip_setup">Salta configurazione</string>
     <string name="ui_home_button">Pulsante Home</string>
-    <string name="ui_step_1_of_3_if">Fase 1 di 3 · Se la tua TV impedisce di cambiare casa</string>
     <string name="ui_1_open_remote_buttons_and">1. Aprire pulsanti Remote e selezionare Impostazione servizio remoto.</string>
     <string name="ui_2_open_system_or_device">2. Aprire le preferenze del sistema o del dispositivo → Accessibilità.</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Abilitare Kassatka Pulsanti a distanza TV e ritorno qui.</string>
@@ -688,4 +682,5 @@
     <string name="watch_disable">Disattiva</string>
     <string name="home_opening">Apertura della scelta della schermata Home…</string>
     <string name="home_not_confirmed">Android non ha confermato Kassatka come schermata iniziale. Puoi configurare il tasto Home.</string>
+    <string name="home_button_scope">Configurare il tasto Home non cambia la schermata iniziale di Android.</string>
 </resources>

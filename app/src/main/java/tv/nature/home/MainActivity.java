@@ -1072,7 +1072,7 @@ public class MainActivity extends LocalizedActivity {
         tileSource=source;
         String pkg=(String)source.getTag();
         CatalogPreferences visibility=new CatalogPreferences(getPreferences(MODE_PRIVATE));
-        boolean hidden=visibility.hidden(pkg);
+        boolean hidden=visibility.hidden(pkg,source.getContentDescription());
         List<String> visible=availableFavorites();
         tileMenu=new TileMenu(this,source.getContentDescription().toString(),
                 visible.indexOf(pkg),visible.size(),hidden,new TileMenu.Actions() {
@@ -1362,7 +1362,8 @@ public class MainActivity extends LocalizedActivity {
         settingsFromCatalog=false;
         discardSettingsOrigin();
         closeControls();
-        if (settingsPanel!=null && !settingsPanel.inSetup()) closeSettings(SettingsPanel.CLOSE);
+        if (settingsPanel!=null && !settingsPanel.inSetup() && !settingsPanel.homeRequestPending())
+            closeSettings(SettingsPanel.CLOSE);
     }
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
@@ -2113,7 +2114,7 @@ public class MainActivity extends LocalizedActivity {
         void register(CatalogTile card) {
             card.setPinned(favorites.contains(card.getTag()));
             cards.add(card);
-            if (!preferences.hidden((String) card.getTag())) scroll.addTile(card);
+            if (!preferences.hidden((String)card.getTag(),card.getContentDescription())) scroll.addTile(card);
         }
 
         void describe(CatalogTile card) {
@@ -2135,7 +2136,7 @@ public class MainActivity extends LocalizedActivity {
             // The local shortcut is not an installed package or an editable favorite.
             if (!managing && !editing[0]) scroll.addTile(settings);
             for (CatalogTile card : cards) {
-                if (preferences.hidden((String) card.getTag()) == showHidden) scroll.addTile(card);
+                if (preferences.hidden((String)card.getTag(),card.getContentDescription()) == showHidden) scroll.addTile(card);
             }
         }
 

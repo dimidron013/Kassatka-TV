@@ -406,14 +406,9 @@
     <string name="ui_settings_restored">Settings restored.</string>
     <string name="ui_cannot_restore_settings">Cannot restore settings</string>
     <string name="ui_wait_for_the_file_operation">Wait for the file operation to finish</string>
-    <string name="ui_home_kassatka_tv_405">Home: Kassatka TV</string>
-    <string name="ui_home_select_kassatka_tv">Home: Select Kassatka TV</string>
-    <string name="ui_remote_service_407">· remote service</string>
     <string name="ui_stopped">stopped</string>
-    <string name="ui_home_selection_depends_on_tv">Home selection depends on TV firmware</string>
     <string name="ui_example_london">Example: London</string>
     <string name="ui_kassatka_tv_is_already_home">Kassatka TV is already Home</string>
-    <string name="ui_home_selection_unavailable_open_remote">Home selection unavailable. Open Remote → Remote buttons</string>
     <string name="ui_screensaver_catalog_new">Screensaver catalog · New</string>
     <string name="ui_switch_on_start">Switch on start:</string>
     <string name="ui_download_a_screensaver">Download a screensaver</string>
@@ -431,7 +426,6 @@
     <string name="ui_enter_city_manually">Enter city manually</string>
     <string name="ui_skip_setup">Skip setup</string>
     <string name="ui_home_button">Home button</string>
-    <string name="ui_step_1_of_3_if">Step 1 of 3 · If your TV prevents changing Home</string>
     <string name="ui_1_open_remote_buttons_and">1. Open Remote buttons and select Remote service setup.</string>
     <string name="ui_2_open_system_or_device">2. Open System or Device preferences → Accessibility.</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Enable Kassatka TV remote buttons and return here.</string>
@@ -688,4 +682,5 @@
     <string name="watch_disable">Disable</string>
     <string name="home_opening">Opening Home settings…</string>
     <string name="home_not_confirmed">Android did not confirm Kassatka as Home. You can set up the Home button.</string>
+    <string name="home_button_scope">Changing the Home button keeps your default Android launcher.</string>
 </resources>

@@ -47,8 +47,21 @@ final class HomeStatus extends BroadcastReceiver {
     }
 
     static String buttons(Context context) {
-        return !RemoteKeyService.isEnabled(context)?"disabled":
-                RemoteKeyService.isConnected()?"connected":"disconnected";
+        try {
+            return !RemoteKeyService.isEnabled(context)?"disabled":
+                    RemoteKeyService.isConnected()?"connected":"disconnected";
+        } catch (SecurityException unavailable) {
+            return "unknown";
+        }
+    }
+
+    static String buttonsLabel(Context context) {
+        switch (buttons(context)) {
+            case "connected": return context.getString(R.string.ui_running);
+            case "disconnected": return context.getString(R.string.ui_stopped);
+            case "disabled": return context.getString(R.string.ui_off_64);
+            default: return context.getString(R.string.ui_no_data);
+        }
     }
 
     static String key(Context context) {

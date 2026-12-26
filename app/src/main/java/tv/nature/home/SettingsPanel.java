@@ -70,6 +70,11 @@ final class SettingsPanel extends ContextWrapper {
     private TextView weatherToggle;
     private TextView weatherSceneToggle;
     private TextView homeStatus;
+    private TextView homeValue, buttonsValue;
+    private int homeRow;
+    private String homePath;
+    private long homeStarted;
+    private boolean homePaused;
     private TextView homeButtonToggle;
     private View contentRoot;
 
@@ -749,8 +754,12 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     String serviceStatus() {
-        return !RemoteKeyService.isEnabled(this) ? UiLanguage.text(R.string.ui_service_off,"Служба выключена")
-                : RemoteKeyService.isConnected() ? UiLanguage.text(R.string.ui_service_running,"Служба работает") : UiLanguage.text(R.string.ui_service_stopped,"Служба не запущена");
+        switch (HomeStatus.buttons(this)) {
+            case "connected": return getString(R.string.ui_service_running);
+            case "disconnected": return getString(R.string.ui_service_stopped);
+            case "disabled": return getString(R.string.ui_service_off);
+            default: return getString(R.string.ui_no_data);
+        }
     }
 
     String homeActionLabel() {
@@ -774,7 +783,9 @@ final class SettingsPanel extends ContextWrapper {
 
     private void remoteOptions() {
         description.setText(serviceStatus());
-        option(options,UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"), () -> nested(new Intent(this,RemoteButtonsActivity.class)));
+        LinearLayout remote=category(getString(R.string.ui_remote_buttons),HomeStatus.buttonsLabel(this),
+                () -> nested(new Intent(this,RemoteButtonsActivity.class)));
+        buttonsValue=(TextView)remote.getChildAt(1);
         homeButtonToggle = option(options,homeActionLabel(), () -> {
             boolean system = RemoteButtonConfig.SYSTEM.equals(
                     RemoteButtonConfig.action(this, "home"));
@@ -973,7 +984,9 @@ final class SettingsPanel extends ContextWrapper {
         statusParams.topMargin = dp(8);
         statusParams.bottomMargin = dp(4);
         options.addView(homeStatus, statusParams);
-        option(options, UiLanguage.text(R.string.ui_set_as_home,"Сделать главным экраном"), this::requestHomeRole);
+        homeRow=options.getChildCount();
+        LinearLayout row=category(getString(R.string.ui_set_as_home),"",this::requestHomeRole);
+        homeValue=(TextView)row.getChildAt(1);
         option(options,UiLanguage.text(R.string.ui_system_settings,"Системные настройки"), () -> nested(new Intent(Settings.ACTION_SETTINGS)));
         option(options,UiLanguage.text(R.string.ui_diagnostic_log,"Журнал диагностики"), () -> nested(new Intent(this,DiagnosticsActivity.class)));
         if (!documentStub(Intent.ACTION_CREATE_DOCUMENT,"application/json")
@@ -1304,11 +1317,7 @@ final class SettingsPanel extends ContextWrapper {
 
     void onActivityResult(int request, int result, Intent data) {
         if (request==HOME_REQUEST) {
-            if (setup!=null) setup.afterHomeRequest();
-            else {
-                refreshHomeStatus();
-                message(getString(isHome() ? R.string.ui_kassatka_tv_is_already_your : R.string.home_not_confirmed));
-            }
+            finishHomeRequest(result==Activity.RESULT_OK?"ok":result==Activity.RESULT_CANCELED?"cancel":"other");
             return;
         }
         if (request==CONFIRM_UPDATE && updates!=null) updates.confirmationClosed();
@@ -1477,6 +1486,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void pause() {
+        if (homeRequestPending()) homePaused=true;
         dolphins.setSwimming(false);
         if (updates!=null) updates.detach(this);
     }
@@ -1486,6 +1496,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void dispose() {
+        if (homeRequestPending()) recordHomeResult("interrupted","closed");
         options.removeCallbacks(prepareRows);
         options.removeCallbacks(prepareHome);
         spareRows.clear();
@@ -1514,6 +1525,8 @@ final class SettingsPanel extends ContextWrapper {
 
     void resume() {
         dolphins.setSwimming(true);
+        // Some TV settings activities return without delivering a result.
+        if (homeRequestPending() && homePaused) finishHomeRequest("resume");
         if (setup!=null) setup.refresh();
         if (contentRoot != null) contentRoot.setVisibility(View.VISIBLE);
         if (returnFocus != null) {
@@ -1530,22 +1543,32 @@ final class SettingsPanel extends ContextWrapper {
         if (page == 1) updateSaverLabels();
         if (page == 2) {
             description.setText(serviceStatus());
+            buttonsValue.setText(HomeStatus.buttonsLabel(this));
             homeButtonToggle.setText(homeActionLabel());
         }
         refreshHomeStatus();
     }
 
+    String homeState(String home) {
+        return getString("launcher".equals(home) ? R.string.ui_on :
+                "other".equals(home) ? R.string.ui_off_64 : R.string.ui_no_data);
+    }
+
     private void refreshHomeStatus() {
         if (homeStatus == null) return;
         String home=HomeStatus.home(this);
-        int state="launcher".equals(home) ? R.string.ui_home_kassatka_tv_405
-                : "other".equals(home) ? R.string.ui_home_select_kassatka_tv : R.string.ui_home_selection_depends_on_tv;
-        homeStatus.setText(getString(state)+" "+getString(R.string.ui_remote_service_407)+" "+
-                getString(!RemoteKeyService.isEnabled(this) ? R.string.ui_off :
-                        RemoteKeyService.isConnected() ? R.string.ui_running : R.string.ui_stopped));
+        homeValue.setText(homeState(home));
+        homeStatus.setText(getString(R.string.setup_home_status,getString(R.string.ui_remote_buttons),serviceStatus()));
     }
 
     boolean inSetup() { return setup!=null; }
+
+    void leaveHomeHelp() {
+        setup.dispose();
+        setup=null;
+        display(4,homeRow);
+        options.getChildAt(homeRow).requestFocusFromTouch();
+    }
 
     void startSetup(boolean automatic) {
         options.removeCallbacks(prepareRows);
@@ -1589,8 +1612,45 @@ final class SettingsPanel extends ContextWrapper {
         return "launcher".equals(HomeStatus.home(this));
     }
 
+    boolean homeRequestPending() { return homePath!=null; }
+
+    private void recordHomeResult(String outcome,String callback) {
+        String path=homePath;
+        long elapsed=android.os.SystemClock.elapsedRealtime()-homeStarted;
+        homePath=null;
+        homePaused=false;
+        DiagnosticLog.add(this,"Home request path="+path+" result="+outcome+" callback="+callback
+                +" elapsedMs="+elapsed+" role="+HomeStatus.role(this)+" resolved="+HomeStatus.resolved(this)
+                +" buttons="+HomeStatus.buttons(this)+" key="+HomeStatus.key(this));
+    }
+
+    private void finishHomeRequest(String callback) {
+        if (!homeRequestPending()) return;
+        // ACTION_HOME_SETTINGS has no result contract. Always re-read Home.
+        boolean confirmed=isHome();
+        recordHomeResult(confirmed?"confirmed":"unconfirmed",callback);
+        if (setup!=null) setup.afterHomeRequest();
+        else if (confirmed) {
+            refreshHomeStatus();
+            message(getString(R.string.ui_kassatka_tv_is_already_your));
+        } else {
+            setup=new SetupGuide(this,places,false);
+            setup.homeHelp();
+        }
+    }
+
+    private static String homeFailure(RuntimeException failure) {
+        if (failure instanceof SecurityException) return "denied";
+        if (failure instanceof android.content.ActivityNotFoundException) return "missing";
+        return "error";
+    }
+
     void requestHomeRole() {
+        if (homeRequestPending() || closed) return;
+        homeStarted=android.os.SystemClock.elapsedRealtime();
+        homePath="check";
         if (isHome()) {
+            recordHomeResult("already","none");
             if (setup!=null) setup.refresh();
             else refreshHomeStatus();
             message(getString(R.string.ui_kassatka_tv_is_already_home));
@@ -1598,23 +1658,24 @@ final class SettingsPanel extends ContextWrapper {
         }
         if (setup!=null) setup.openingHome();
         else if (homeStatus!=null) homeStatus.setText(R.string.home_opening);
+        DiagnosticLog.add(this,"Home request started");
         if (Build.VERSION.SDK_INT>=29) {
             try {
                 RoleManager manager=getSystemService(RoleManager.class);
                 if (manager!=null && manager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    homePath="role";
                     startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_HOME),HOME_REQUEST);
                     return;
                 }
-            } catch (RuntimeException unavailable) { /* Try the system chooser below. */ }
+            } catch (RuntimeException unavailable) {
+                DiagnosticLog.add(this,"Home role fallback "+homeFailure(unavailable));
+            }
         }
+        homePath="settings";
         try {
             startActivityForResult(new Intent(Settings.ACTION_HOME_SETTINGS),HOME_REQUEST);
         } catch (RuntimeException unavailable) {
-            if (setup!=null) setup.afterHomeRequest();
-            else {
-                refreshHomeStatus();
-                message(getString(R.string.ui_home_selection_unavailable_open_remote));
-            }
+            finishHomeRequest(homeFailure(unavailable));
         }
     }
 

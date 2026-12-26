@@ -8,7 +8,7 @@
 
 A home screen for Android TV and Google TV, optimized for remote-control navigation. Place six of your favorite apps on the home screen, set a background image or an animated weather scene, and access the control center via the area where the clock is displayed.
 
-[**Download APK 3.142**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.142/Kassatka-TV-3.142.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Download APK 3.143**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/Kassatka-TV-3.143.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Universal APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 
@@ -38,7 +38,7 @@ Home on a Haier TV running 3.142. The top strip with the city is outside the fra
 - Firmware controls whether you can change the default launcher, override Home, remap remote keys or switch HDMI inputs. If the TV locks the default launcher, open Kassatka TV from the app list.
 - Wi-Fi hardware is optional. Wired Ethernet is supported.
 
-We tested 3.142 on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9). On both TVs we checked the focus outline, opening All apps and returning to the selected favorite.
+We checked the update to 3.143, the default Home and remote service indicators, and app visibility on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9).
 
 ## Install
 
@@ -46,6 +46,12 @@ We tested 3.142 on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (An
 2. Open it on a device with Android 8.0 or later and confirm installation. Android may ask you to allow installs from your file manager.
 3. Open Kassatka TV and choose a language. City detection is optional and approximate. You can enter a city manually.
 4. Follow the setup guide to choose a default Home app where supported. You can also keep the existing Home app and open Kassatka TV from the app list.
+
+## Default Home and app visibility
+
+Open **Settings → System → Set as Home**. On means Android has confirmed Kassatka TV as the default. No data means the firmware did not report a default. If Android does not confirm the change after you press OK, follow the Home button guide. Mapping the button leaves the system default unchanged. Check the button service in **Remote**.
+
+Some system utilities are hidden by default. To restore a tile, open **All apps → App visibility → Hidden**, select it and press **OK**. Hiding an app only affects the Kassatka TV catalog. Pinned apps stay in your favorites.
 
 ## Remote controls
 

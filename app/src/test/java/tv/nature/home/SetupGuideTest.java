@@ -287,6 +287,132 @@ public class SetupGuideTest {
         c.pause().stop().destroy();
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void systemTileChecksActualRoleAndBackRestoresFocus() throws Exception {
+        var roles=shadowOf(app.getSystemService(android.app.role.RoleManager.class));
+        roles.addAvailableRole(android.app.role.RoleManager.ROLE_HOME);
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        rows=getField(a.panel,"options");
+        rows.getChildAt(4).performClick();
+        TextView state=getField(a.panel,"homeValue");
+        assertEquals("Выкл",state.getText().toString());
+        preview(a,"home-system-off");
+        rows.getChildAt(1).performClick();
+        var request=shadowOf(a).getNextStartedActivityForResult();
+        a.onActivityResult(request.requestCode,Activity.RESULT_OK,null);
+        assertNotNull(find("Android не подтвердил"));
+        assertTrue(RemoteButtonConfig.prefs(a).getAll().isEmpty());
+        preview(a,"home-fallback");
+        hit("Настройки пульта ТВ");
+        assertEquals(RemoteButtonsActivity.class.getName(),shadowOf(a).getNextStartedActivityForResult().intent.getComponent().getClassName());
+        c.pause().resume();
+        a.onBackPressed();
+        assertSame(rows.getChildAt(1),rows.getFocusedChild());
+        assertFalse(a.panel.inSetup());
+        rows.getChildAt(1).performClick();
+        request=shadowOf(a).getNextStartedActivityForResult();
+        roles.addHeldRole(android.app.role.RoleManager.ROLE_HOME);
+        a.onActivityResult(request.requestCode,Activity.RESULT_CANCELED,null);
+        state=getField(a.panel,"homeValue");
+        assertEquals("Вкл",state.getText().toString());
+        rows.getChildAt(1).performClick();
+        assertNull(shadowOf(a).getNextStartedActivityForResult());
+        String report=new DiagnosticReport(DiagnosticLog.read(a),"launcher","disabled").log;
+        assertTrue(report,report.contains("path=role result=unconfirmed callback=ok"));
+        assertTrue(report,report.contains("path=role result=confirmed callback=cancel"));
+        assertTrue(report,report.contains("path=check result=already callback=none"));
+        preview(a,"home-system-on");
+        c.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk=28)
+    public void systemPickerReturnWithoutCallbackOnlyHandlesAttemptOnce() {
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        shadowOf(app.getPackageManager()).clearIntentFilterForActivity(
+                new android.content.ComponentName(app,MainActivity.class));
+        rows=getField(a.panel,"options");
+        rows.getChildAt(4).performClick();
+        rows.getChildAt(1).performClick();
+        var request=shadowOf(a).getNextStartedActivityForResult();
+        assertEquals(android.provider.Settings.ACTION_HOME_SETTINGS,request.intent.getAction());
+        c.pause().resume();
+        assertNotNull(find("Android не подтвердил"));
+        a.onActivityResult(request.requestCode,Activity.RESULT_CANCELED,null);
+        String report=new DiagnosticReport(DiagnosticLog.read(a),"other","disabled").log;
+        assertTrue(report,report.contains("path=settings result=unconfirmed callback=resume"));
+        assertEquals(1,report.split("Home request path=",-1).length-1);
+        hit("Назначить Кассатку на Home");
+        assertEquals(RemoteButtonConfig.HOME,RemoteButtonConfig.action(a,"home"));
+        assertFalse(a.panel.isHome());
+        hit("Назад");
+        assertSame(rows.getChildAt(1),rows.getFocusedChild());
+        c.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk=28)
+    public void missingAndDeniedSystemPickerBothOfferHelpWithoutChangingPreferences() {
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        shadowOf(app.getPackageManager()).clearIntentFilterForActivity(
+                new android.content.ComponentName(app,MainActivity.class));
+        rows=getField(a.panel,"options");
+        rows.getChildAt(4).performClick();
+        for (RuntimeException cause:new RuntimeException[]{
+                new android.content.ActivityNotFoundException("private-detail"),
+                new SecurityException("private-detail")}) {
+            a.homePickerFailure=cause;
+            rows.getChildAt(1).performClick();
+            assertNotNull(find("Android не подтвердил"));
+            assertFalse(a.panel.homeRequestPending());
+            assertTrue(RemoteButtonConfig.prefs(a).getAll().isEmpty());
+            a.onBackPressed();
+            assertFalse(a.panel.inSetup());
+        }
+        String raw=DiagnosticLog.read(a);
+        assertFalse(raw.contains("private-detail"));
+        String report=new DiagnosticReport(raw,"other","disabled").log;
+        assertTrue(report,report.contains("result=unconfirmed callback=missing"));
+        assertTrue(report,report.contains("result=unconfirmed callback=denied"));
+        assertEquals("",new DiagnosticReport(raw.replace("key=default","key=com.secret.app")
+                .lines().filter(s->s.contains("path=settings")).findFirst().get(),"other","disabled").log);
+        c.pause().stop().destroy();
+    }
+
+    @Test @Config(sdk=28)
+    public void homeIntentDuringPickerKeepsPanelAndButtonPermissionIsSeparate() {
+        prefs.edit().putBoolean("ocean_introduced",true).putBoolean("watch_permission_introduced",true).apply();
+        var c=Robolectric.buildActivity(MainActivity.class).setup();
+        var a=c.get();
+        c.windowFocusChanged(true);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"openSettings",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(boolean.class,false));
+        SettingsPanel ui=getField(a,"settingsPanel");
+        rows=getField(ui,"options");
+        shadowOf(app.getPackageManager()).clearIntentFilterForActivity(
+                new android.content.ComponentName(app,MainActivity.class));
+        rows.getChildAt(4).performClick();
+        rows.getChildAt(1).performClick();
+        var request=shadowOf(a).getNextStartedActivityForResult();
+        a.onNewIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+        assertSame(ui,getField(a,"settingsPanel"));
+        a.onActivityResult(request.requestCode,Activity.RESULT_CANCELED,null);
+        assertNotNull(find("Android не подтвердил"));
+        assertNotNull(find("Настройки пульта ТВ · Выкл"));
+        c.pause();
+        android.provider.Settings.Secure.putString(app.getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                new android.content.ComponentName(a,RemoteKeyService.class).flattenToString());
+        c.resume();
+        assertNotNull(find("Настройки пульта ТВ · не запущена"));
+        assertFalse(ui.isHome());
+        a.onBackPressed();
+        assertFalse(ui.inSetup());
+        assertSame(rows.getChildAt(1),rows.getFocusedChild());
+        c.pause().stop().destroy();
+    }
+
     @Test public void confirmedCityResetsCacheEvenWithSameNameAndHidingRetainsIt() throws Exception {
         prefs.edit().putString("weather_city","Москва").putLong("weather_updated_at",20L).apply();
         var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();

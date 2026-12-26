@@ -406,14 +406,9 @@
     <string name="ui_settings_restored">設定恢復 。</string>
     <string name="ui_cannot_restore_settings">無法恢復設定</string>
     <string name="ui_wait_for_the_file_operation">等待文件操作完成</string>
-    <string name="ui_home_kassatka_tv_405">ưμ㼯A Kassatka 電視</string>
-    <string name="ui_home_select_kassatka_tv">家: 選擇 Kassatka 電視</string>
-    <string name="ui_remote_service_407">遠程服務</string>
     <string name="ui_stopped">已停止</string>
-    <string name="ui_home_selection_depends_on_tv">家的選用取決於電視的固件</string>
     <string name="ui_example_london">實例:倫敦</string>
     <string name="ui_kassatka_tv_is_already_home">Kassatka 電視已經到家了</string>
-    <string name="ui_home_selection_unavailable_open_remote">無法選擇家。 打開遠程 → 遠程按鈕</string>
     <string name="ui_screensaver_catalog_new">螢幕保護目錄 · 新設</string>
     <string name="ui_switch_on_start">啓動時切換 :</string>
     <string name="ui_download_a_screensaver">下載螢幕保護程序</string>
@@ -431,7 +426,6 @@
     <string name="ui_enter_city_manually">手動輸入城市</string>
     <string name="ui_skip_setup">跳過設定</string>
     <string name="ui_home_button">主按鈕</string>
-    <string name="ui_step_1_of_3_if">步驟1(3) · 如果你的電視不能改變家</string>
     <string name="ui_1_open_remote_buttons_and">1. 打開遠程按鈕並選擇遠程服務設定.</string>
     <string name="ui_2_open_system_or_device">2. 開放系統或設備偏好 → 無障礙.</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. 啓用 Kassatka 電視遙控按鈕再回來</string>
@@ -688,4 +682,5 @@
     <string name="watch_disable">關閉</string>
     <string name="home_opening">正在開啟主畫面選擇…</string>
     <string name="home_not_confirmed">Android 未確認將 Kassatka 設為主畫面。可設定首頁鍵。</string>
+    <string name="home_button_scope">設定 Home 鍵不會變更 Android 的預設主畫面。</string>
 </resources>

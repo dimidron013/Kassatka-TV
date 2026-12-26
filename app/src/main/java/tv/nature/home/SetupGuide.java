@@ -34,6 +34,8 @@ final class SetupGuide {
     private int generation;
     private Page page;
     private TextView status;
+    private TextView remoteButton;
+    private boolean fromSystem;
     private String query="";
     private WeatherPlaces.Place detected;
 
@@ -85,10 +87,11 @@ final class SetupGuide {
         show(Page.HOME,UiLanguage.text(R.string.ui_home_screen,"Главный экран"),UiLanguage.text(R.string.ui_step_1_of_3_welcome,"Шаг 1 из 3   ·   Добро пожаловать в Кассатка-ТВ"));
         ui.setupButton(UiLanguage.text(R.string.ui_language,"Язык") + "  ·  " + UiLanguage.label(),ui::chooseLanguage);
         status=ui.setupText("");
-        boolean active=ui.isHome();
+        String selection=HomeStatus.home(ui);
+        boolean active="launcher".equals(selection);
         status.setText(active?UiLanguage.text(R.string.ui_kassatka_tv_is_already_your,"Кассатка-ТВ уже выбрана главным экраном."):
                 UiLanguage.text(R.string.ui_select_kassatka_tv_in_the,"Выберите «Кассатка-ТВ» в окне Android. Если выбора нет, настройте кнопку Home."));
-        TextView first=active?null:ui.setupButton(UiLanguage.text(R.string.ui_set_as_home,"Сделать главным экраном"),ui::requestHomeRole);
+        TextView first=active?null:ui.setupButton(ui.getString(R.string.ui_set_as_home)+"  ·  "+ui.homeState(selection),ui::requestHomeRole);
         ui.setupButton(UiLanguage.text(R.string.ui_set_up_home_button,"Настроить кнопку Home"),this::remote);
         ui.setupText(UiLanguage.text(R.string.ui_sypex_geo_estimates_your_city,"Sypex Geo предложит город по IP. Для прогноза Open-Meteo получит координаты города."));
         TextView next=ui.setupButton(UiLanguage.text(R.string.ui_next_detect_city_by_ip,"Далее  ·  Определить город по IP"),this::detect);
@@ -110,26 +113,39 @@ final class SetupGuide {
         remote(false);
     }
 
+    void homeHelp() {
+        fromSystem=true;
+        remote(true);
+    }
+
     private void remote(boolean unconfirmed) {
-        show(Page.REMOTE,UiLanguage.text(R.string.ui_home_button,"Кнопка Home"),UiLanguage.text(R.string.ui_step_1_of_3_if,"Шаг 1 из 3   ·   Если телевизор не даёт сменить главный экран"));
+        show(Page.REMOTE,ui.getString(R.string.ui_home_button),ui.getString(R.string.home_button_scope));
         if (unconfirmed) ui.setupText(ui.getString(R.string.home_not_confirmed));
         status=ui.setupText("");
-        refresh();
         ui.setupText((UiLanguage.text(R.string.ui_1_open_remote_buttons_and,"1. Откройте «Настройки пульта ТВ» и выберите «Настроить службу кнопок».") + "\n")
                 +(UiLanguage.text(R.string.ui_2_open_system_or_device,"2. На ТВ откройте «Система» или «Настройки устройства» → «Специальные возможности».") + "\n")
                 +UiLanguage.text(R.string.ui_3_enable_kassatka_tv_remote,"3. Включите «Кассатка-ТВ: кнопки пульта» и вернитесь сюда."));
-        ui.setupButton(UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"),()->ui.nested(new Intent(ui,RemoteButtonsActivity.class))).requestFocusFromTouch();
-        if (!RemoteButtonConfig.DEFAULT.equals(RemoteButtonConfig.action(ui,"home"))
-                && !RemoteButtonConfig.HOME.equals(RemoteButtonConfig.action(ui,"home")))
+        remoteButton=ui.setupButton("",()->ui.nested(new Intent(ui,RemoteButtonsActivity.class)));
+        refresh();
+        remoteButton.requestFocusFromTouch();
+        if (!RemoteButtonConfig.HOME.equals(RemoteButtonConfig.action(ui,"home")))
             ui.setupButton(UiLanguage.text(R.string.ui_assign_kassatka_to_home,"Назначить Кассатку на Home"),()->{
                 RemoteButtonConfig.setAction(ui,"home",RemoteButtonConfig.HOME);
-                remote();
+                DiagnosticLog.add(ui,"Home action changed: Kassatka");
+                remote(unconfirmed);
             });
-        ui.setupButton(UiLanguage.text(R.string.ui_return_to_setup,"Вернуться к настройке"),this::home);
+        if (fromSystem) ui.backButton(this::back);
+        else ui.setupButton(ui.getString(R.string.ui_return_to_setup),this::home);
     }
 
     void refresh() {
-        if (page==Page.REMOTE) status.setText(ui.getString(R.string.setup_home_status,ui.serviceStatus(),ui.homeActionLabel()));
+        if (page==Page.REMOTE) {
+            boolean connected=RemoteKeyService.isConnected();
+            status.setVisibility(connected?View.VISIBLE:View.GONE);
+            if (connected) status.setText(ui.homeActionLabel());
+            remoteButton.setText(ui.getString(R.string.setup_home_status,
+                    ui.getString(R.string.ui_remote_buttons),HomeStatus.buttonsLabel(ui)));
+        }
         if (page==Page.HOME && ui.isHome()) home();
     }
 
@@ -277,7 +293,7 @@ final class SetupGuide {
     void back() {
         switch (page) {
             case HOME: ui.endSetup(false,false); break;
-            case REMOTE: home(); break;
+            case REMOTE: if (fromSystem) ui.leaveHomeHelp(); else home(); break;
             case CITY: if(cityOnly) ui.endSetup(true,false); else home(); break;
             case FINISH: cityChoice(); break;
             case CONFIRM: case MANUAL: case DETECT:

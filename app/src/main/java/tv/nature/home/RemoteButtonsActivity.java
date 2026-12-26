@@ -36,6 +36,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
     private boolean learning;
     private String capturedKey;
     private TextView status;
+    private TextView serviceRow;
     private LinearLayout rows;
     private final Runnable timeout = () -> {
         learning = false;
@@ -79,7 +80,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         status.setPadding(0, 0, 0, dp(6));
         card.addView(status);
         row(card, UiLanguage.text(R.string.ui_learn_a_button,"Запомнить кнопку пульта"), this::startLearning, 34, 15, 4);
-        row(card, UiLanguage.text(R.string.ui_remote_service_setup,"Настроить службу кнопок"), this::openAccessibilitySettings, 34, 15, 4);
+        serviceRow=row(card, "", this::openAccessibilitySettings, 34, 15, 4);
         row(card, UiLanguage.text(R.string.ui_open_tv_settings,"Открыть настройки ТВ"), this::openTvSettings, 34, 15, 4);
         ScrollView scroll = new MenuScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
@@ -108,10 +109,14 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
     }
 
     private void updateStatus() {
-        if (!RemoteKeyService.isEnabled(this))
+        serviceRow.setText(getString(R.string.setup_home_status,getString(R.string.ui_remote_service_setup),
+                HomeStatus.buttonsLabel(this)));
+        String state=HomeStatus.buttons(this);
+        if ("unknown".equals(state)) status.setText(R.string.ui_no_data);
+        else if ("disabled".equals(state))
             status.setText(UiLanguage.text(R.string.ui_service_off_tv_settings_system,"Служба выключена. Настройки ТВ → Система / Настройки устройства")
                     + (" " + UiLanguage.text(R.string.ui_accessibility_kassatka_tv_remote_buttons,"→ Специальные возможности → Кассатка-ТВ: кнопки пульта.")));
-        else if (!RemoteKeyService.isConnected())
+        else if ("disconnected".equals(state))
             status.setText(UiLanguage.text(R.string.ui_service_allowed_but_stopped_check,"Служба разрешена, но не запущена. Проверьте её в специальных возможностях."));
         else status.setText(UiLanguage.text(R.string.ui_remote_service_running,"Служба кнопок работает"));
     }

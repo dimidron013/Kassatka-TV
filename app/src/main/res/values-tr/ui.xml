@@ -406,14 +406,9 @@
     <string name="ui_settings_restored">Ayarlar restore edilmiştir.</string>
     <string name="ui_cannot_restore_settings">Yeniden yükleme ayarları Cannot restore</string>
     <string name="ui_wait_for_the_file_operation">Dosya operasyonu bitirmek için bekleyin</string>
-    <string name="ui_home_kassatka_tv_405">Ev: Kassatka TV</string>
-    <string name="ui_home_select_kassatka_tv">Home: Select Kassatka TV</string>
-    <string name="ui_remote_service_407">· uzaktan servis</string>
     <string name="ui_stopped">durduruldu durdu</string>
-    <string name="ui_home_selection_depends_on_tv">Ev seçimi TV’ye bağlıdır</string>
     <string name="ui_example_london">Örnek: Londra</string>
     <string name="ui_kassatka_tv_is_already_home">Kassatka TV zaten Home</string>
-    <string name="ui_home_selection_unavailable_open_remote">Ev seçimi mevcut değildir. Açık Uzaktan → Uzak düğmeler</string>
     <string name="ui_screensaver_catalog_new">Ekranlaraver katalog · Yeni</string>
     <string name="ui_switch_on_start">Başlangıçta Anahtar:</string>
     <string name="ui_download_a_screensaver">Bir ekran koruyucusu indirin</string>
@@ -431,7 +426,6 @@
     <string name="ui_enter_city_manually">Şehir gir</string>
     <string name="ui_skip_setup">Kurulumu atla</string>
     <string name="ui_home_button">Home düğmesine</string>
-    <string name="ui_step_1_of_3_if">Adım 1 of 3 · TVniz Home\'ınız Home\'ı değiştirirse,</string>
     <string name="ui_1_open_remote_buttons_and">1. Açık Uzaktan düğmeler açın ve Uzaktan servis kurulumunu seçin.</string>
     <string name="ui_2_open_system_or_device">2. Open System veya Device tercihleri → Accessability.</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Enable Kassatka TV uzaktan düğmeler ve buraya geri dön.</string>
@@ -688,4 +682,5 @@
     <string name="watch_disable">Devre dışı bırak</string>
     <string name="home_opening">Ana ekran seçimi açılıyor…</string>
     <string name="home_not_confirmed">Android, Kassatka’yı ana ekran olarak onaylamadı. Ana ekran tuşunu ayarlayabilirsiniz.</string>
+    <string name="home_button_scope">Home tuşunu ayarlamak Android ana ekranını değiştirmez.</string>
 </resources>

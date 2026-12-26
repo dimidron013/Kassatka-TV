@@ -7,6 +7,12 @@ import android.widget.FrameLayout;
 /** Isolate settings forms from Home's media, weather and package discovery in unit tests. */
 public final class SettingsTestActivity extends LocalizedActivity {
     SettingsPanel panel;
+    RuntimeException homePickerFailure;
+    @Override public void startActivityForResult(Intent intent,int code) {
+        if (homePickerFailure!=null && android.provider.Settings.ACTION_HOME_SETTINGS.equals(intent.getAction()))
+            throw homePickerFailure;
+        super.startActivityForResult(intent,code);
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout root=new FrameLayout(this);

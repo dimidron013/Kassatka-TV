@@ -406,14 +406,9 @@
     <string name="ui_settings_restored">Ajustes restaurados.</string>
     <string name="ui_cannot_restore_settings">No se puede restaurar la configuración</string>
     <string name="ui_wait_for_the_file_operation">Espere a que la operación de archivo termine</string>
-    <string name="ui_home_kassatka_tv_405">Casa: Kassatka TV</string>
-    <string name="ui_home_select_kassatka_tv">Inicio: Seleccione Kassatka TV</string>
-    <string name="ui_remote_service_407">· servicio remoto</string>
     <string name="ui_stopped">detenido</string>
-    <string name="ui_home_selection_depends_on_tv">La selección de la casa depende del firmware de la TV</string>
     <string name="ui_example_london">Ejemplo: Londres</string>
     <string name="ui_kassatka_tv_is_already_home">Kassatka La televisión ya está en casa</string>
-    <string name="ui_home_selection_unavailable_open_remote">Selección de la casa no disponible. → Botones remotos</string>
     <string name="ui_screensaver_catalog_new">Catálogo de Screensaver · Nuevo</string>
     <string name="ui_switch_on_start">Inicie el inicio:</string>
     <string name="ui_download_a_screensaver">Descargar un salvapantallas</string>
@@ -431,7 +426,6 @@
     <string name="ui_enter_city_manually">Introducir ciudad</string>
     <string name="ui_skip_setup">Omitir configuración</string>
     <string name="ui_home_button">Inicio botón</string>
-    <string name="ui_step_1_of_3_if">Paso 1 de 3 · Si su TV evita cambiar el hogar</string>
     <string name="ui_1_open_remote_buttons_and">1. Abra botones remotos y seleccione Configuración de servicio remoto.</string>
     <string name="ui_2_open_system_or_device">2. Preferencias del sistema abierto o del dispositivo → Accesibilidad.</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Habilitación Kassatka Botones remotos de TV y volver aquí.</string>
@@ -688,4 +682,5 @@
     <string name="watch_disable">Desactivar</string>
     <string name="home_opening">Abriendo la selección de inicio…</string>
     <string name="home_not_confirmed">Android no confirmó Kassatka como inicio. Puedes configurar el botón Home.</string>
+    <string name="home_button_scope">Asignar el botón Home no cambia la pantalla de inicio de Android.</string>
 </resources>

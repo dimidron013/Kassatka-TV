@@ -801,6 +801,49 @@ public class CatalogTest {
         assertEquals(favorites,prefs.getString("favorite_packages",""));
         assertNull(shadowOf(home).getNextStartedActivity());
     }
+    @Test public void chromiumWebViewTesterUsesExactPackageAndHonorsExplicitVisibility() {
+        String tester="org.chromium.webview_shell";
+        CatalogPreferences visibility=new CatalogPreferences(prefs);
+        assertTrue(visibility.hidden(tester,"WebView Browser Tester"));
+        assertTrue(visibility.hidden(tester));
+        assertFalse(visibility.hidden(tester+".other","WebView Browser Tester"));
+        visibility.setHidden(tester,false);
+        assertFalse(new CatalogPreferences(prefs).hidden(tester,"WebView Browser Tester"));
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void serviceUtilitiesCanBeRestoredWithoutChangingFavorites() {
+        CatalogPreferences visibility=new CatalogPreferences(prefs);
+        assertTrue(visibility.hidden("com.google.android.webview","Custom"));
+        assertTrue(visibility.hidden("com.android.webview"));
+        assertFalse(visibility.hidden("com.android.vending","TVService"));
+        assertFalse(visibility.hidden("com.android.tv.settings","WebView"));
+        assertFalse(visibility.hidden("local.webview","My WebView Browser"));
+        assertFalse(visibility.hidden("app.player","TV Service Plus"));
+        for (String label:new String[]{"Web View","Android System WebView","Disclaimer Customization","TVService"}) {
+            assertTrue(visibility.hidden("vendor.service",label));
+        }
+        close();
+        names[20]="Web View";
+        names[21]="Disclaimer Customization";
+        names[22]="TVService";
+        shadowOf(context.getPackageManager()).setResolveInfosForIntent(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),java.util.Collections.emptyList());
+        addApps();
+        open();
+        assertEquals(25,grid.getChildCount());
+        manage();hidden();
+        assertEquals(6,grid.getChildCount());
+        assertEquals(pkg(20),grid.getChildAt(0).getTag());
+        press(23);press(4);
+        close();open();
+        assertNotNull(grid.findViewWithTag(pkg(20)));
+        assertNull(grid.findViewWithTag(pkg(21)));
+        assertNull(grid.findViewWithTag(pkg(22)));
+        assertFalse(new CatalogPreferences(prefs).hidden(pkg(20),"Web View"));
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
     @Test public void emptyHidden() {
         manage();hidden();
         press(22);press(22);press(23);at(1);
