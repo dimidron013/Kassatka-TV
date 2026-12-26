@@ -18,23 +18,37 @@ import android.widget.TextView;
 /** Keep the focus ring outside the artwork, including on near-white banners. */
 final class HomeTile extends FrameLayout {
     TileReflection reflection;
-    private FrameLayout surface;
+    private TileSurface surface;
     private int tileWidth;
 
     HomeTile(Context context) {
         super(context);
     }
 
-    void bind(String pkg, String name, int width, AppIconLoader loader) {
-        tileWidth = width;
+    static final class Geometry {
+        final int width, height, inset, verticalInset;
+
+        Geometry(int slot, int gap, int inset) {
+            this.inset=inset;
+            verticalInset=Math.round(inset * 9f / 16f);
+            // Round the artwork first. Independent rounding of the slot and the
+            // margins can leave a strip of background beside a FIT_CENTER banner.
+            int units=Math.max(1,Math.min((slot-2*inset)/16,Math.round((slot-gap)/16f)));
+            width=16*units+2*inset;
+            height=9*units+2*verticalInset;
+        }
+    }
+
+    void bind(String pkg, String name, Geometry geometry, AppIconLoader loader) {
+        tileWidth = geometry.width;
         setContentDescription(name);
-        surface = addSurface(this, width, dp(5), dp(2), false);
+        surface = addSurface(this, geometry, dp(2));
         loader.loadBanner(this, pkg);
     }
 
-    static FrameLayout addSurface(FrameLayout tile, int width, int inset, int ringWidth, boolean shortcut) {
-        int verticalInset = Math.round(inset * 9f / 16f);
-        int radius = Math.max(0, Math.round(width * 0.095f) - inset);
+    private static TileSurface addSurface(FrameLayout tile, Geometry geometry, int ringWidth) {
+        int inset=geometry.inset, verticalInset=geometry.verticalInset;
+        int radius = Math.max(0, Math.round(geometry.width * 0.095f) - inset);
         // The banner margins preserve 16:9. Grow the focus shape from the artwork
         // equally on every side, independent of the surrounding slot.
         int stroke = Math.min(ringWidth, verticalInset);
@@ -50,8 +64,8 @@ final class HomeTile extends FrameLayout {
         tile.setDefaultFocusHighlightEnabled(false);
 
         GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                shortcut ? new int[]{0xEA34495F, 0xF3162337} : new int[]{0xFF28394E, 0xFF101B2C});
-        FrameLayout surface = new TileSurface(tile.getContext(), radius, background);
+                new int[]{0xFF28394E, 0xFF101B2C});
+        TileSurface surface = new TileSurface(tile.getContext(), radius, background);
         LayoutParams artwork = new LayoutParams(-1, -1);
         artwork.setMargins(inset, verticalInset, inset, verticalInset);
         tile.addView(surface, artwork);
@@ -60,6 +74,10 @@ final class HomeTile extends FrameLayout {
 
     void showArtwork(String pkg, Bitmap artwork, AppIconLoader loader) {
         if (artwork != null) {
+            // Allow one source pixel of aspect rounding. Wider or narrower
+            // images still need a fill around their fitted bounds.
+            if (!artwork.hasAlpha() && Math.abs(artwork.getWidth()*9-artwork.getHeight()*16)<=9)
+                surface.removeUnderlay();
             ImageView banner = new ImageView(getContext());
             banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
             banner.setImageBitmap(artwork);

@@ -100,6 +100,70 @@ public class MenuScrollTest {
         assertSame(rows.getChildAt(4),rows.getFocusedChild());
     }
 
+    @Test @Config(sdk={28,34}) public void quickBackAndReentryKeepHomeFocus() {
+        screen.get().onBackPressed();
+        frames(24);
+        for (int wait : new int[]{3,24}) {
+            rows.getChildAt(0).performClick();
+            frames(wait);
+            assertSame(rows.getChildAt(0),rows.getFocusedChild());
+            assertEquals(9,rows.getChildCount());
+            screen.get().onBackPressed();
+            frames(wait);
+            assertSame(rows.getChildAt(0),rows.getFocusedChild());
+        }
+        assertEquals(1f,scroll.getAlpha(),0.001f);
+        assertEquals(0f,scroll.getTranslationX(),0.001f);
+        assertEquals(View.LAYER_TYPE_NONE,scroll.getLayerType());
+        assertEquals(0,scroll.getScrollY());
+    }
+
+    @Test public void preparedRowsBindOnlyAtEntry() {
+        screen.get().onBackPressed();
+        frames(65);
+        java.util.ArrayDeque<LinearLayout> pending=getField(screen.get().panel,"spareCategories");
+        assertEquals(2,pending.size());
+        LinearLayout city=pending.peek();
+        assertTrue(city.getMeasuredWidth()>0);
+        assertFalse(city.hasOnClickListeners());
+        assertFalse(city.isShown());
+        assertSame(rows.getChildAt(4),rows.getFocusedChild());
+        rows.getChildAt(0).requestFocusFromTouch();
+        screen.get().panel.prefs().edit().putString("weather_city","Москва").commit();
+        rows.getChildAt(0).performClick();
+        rows=getField(screen.get().panel,"options");
+        scroll=(ScrollView) rows.getParent();
+        frames(40);
+        assertSame(city,rows.getChildAt(2));
+        assertEquals(9,rows.getChildCount());
+        assertSame(rows.getChildAt(0),rows.getFocusedChild());
+        assertEquals(2,(int)getField(screen.get().panel,"cityRow"));
+        assertEquals(5,(int)getField(screen.get().panel,"watchRow"));
+        for(int i=0;i<rows.getChildCount();i++) assertTrue(rows.getChildAt(i).hasOnClickListeners());
+        assertEquals("Москва",((android.widget.TextView)city.getChildAt(1)).getText().toString());
+        assertEquals(5,pending.size());
+        screen.get().onBackPressed();
+        assertTrue(pending.isEmpty());
+        assertSame(rows.getChildAt(0),rows.getFocusedChild());
+    }
+
+    @Test public void premeasuredHomeRowsWorkInOtherSections() {
+        screen.get().onBackPressed();
+        frames(65);
+        java.util.ArrayDeque<android.widget.TextView> pending=getField(screen.get().panel,"spareRows");
+        android.widget.TextView first=pending.getFirst();
+        assertTrue(first.getMeasuredWidth()>0);
+        assertFalse(first.hasOnClickListeners());
+        String old=first.getText().toString();
+        rows.getChildAt(1).performClick();
+        frames(24);
+        assertSame(rows,first.getParent());
+        assertNotEquals(old,first.getText().toString());
+        assertTrue(first.hasOnClickListeners());
+        screen.get().onBackPressed();
+        assertSame(rows.getChildAt(1),rows.getFocusedChild());
+    }
+
     @Test public void disabledAnimationsKeepFocusVisible() {
         callStaticMethod(ValueAnimator.class,"setDurationScale",from(float.class,0f));
         for(int i=2;i<rows.getChildCount();i++) {

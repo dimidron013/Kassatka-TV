@@ -4,19 +4,19 @@
 
 # Kassatka TV
 
-[Русский](README.ru.md) · [Build guide](BUILD.md) · [Privacy and permissions](PRIVACY.md)
+[Русский](README.ru.md) · [Wake up with Rivendell](#wake-up-with-rivendell) · [Build guide](BUILD.md) · [Privacy and permissions](PRIVACY.md)
 
 A home screen for Android TV and Google TV, optimized for remote-control navigation. Place six of your favorite apps on the home screen, set a background image or an animated weather scene, and access the control center via the area where the clock is displayed.
 
-[**Download APK 3.137**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.137/Kassatka-TV-3.137.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
+[**Download APK 3.142**](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.142/Kassatka-TV-3.142.apk) · [Watch the 28-second demo](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.125/Kassatka-TV-demo.mp4) · [All releases](https://github.com/dimidron013/Kassatka-TV/releases)
 
 **Universal APK · Android 8.0+ · ARM32 / ARM64 / x86 / x86_64**
 
-One APK covers all four architectures. In 3.133, open settings from the first tile in All apps or the first row of the control center. Stars mark apps pinned to your home screen.
+**Press ↓ on any favorite** to open All apps immediately. The small four-square icon below the row points the way. The first tile opens settings, and stars mark your pinned apps.
 
 [![Home screen](media/home.png)](media/home.png)
 
-The All apps screenshot is from a Haier TV running 3.127. The other screenshots show 3.123 and 3.124. The video uses the HTML demo for the YouTube bounce and reflection. Moscow is the sample weather location.
+Home on a Haier TV running 3.142. The top strip with the city is outside the frame. The gallery and video show earlier releases. The YouTube bounce and reflection in the video come from the HTML demo.
 
 <details>
 <summary>Explore six more screenshots</summary>
@@ -34,11 +34,11 @@ The All apps screenshot is from a Haier TV running 3.127. The other screenshots 
 ## Compatibility and limitations
 
 - This APK is for Android TV and Google TV. It does not run on Android 7 or earlier, Samsung Tizen or LG webOS.
-- Starting with 3.126, use Settings → System → Updates on Android 8.0 and later. On Android 8.0 or 8.1 with Kassatka 3.125 or earlier, install the new APK over the existing app once.
+- Open Settings → System → Updates to check for updates. On Android 8.0 or 8.1 with Kassatka 3.125 or earlier, install the new APK over the existing app once.
 - Firmware controls whether you can change the default launcher, override Home, remap remote keys or switch HDMI inputs. If the TV locks the default launcher, open Kassatka TV from the app list.
 - Wi-Fi hardware is optional. Wired Ethernet is supported.
 
-Version 3.127 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9).
+We tested 3.142 on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-MSSP1 (Android 9). On both TVs we checked the focus outline, opening All apps and returning to the selected favorite.
 
 ## Install
 
@@ -53,8 +53,8 @@ Version 3.127 was tested on a Haier MatrixTV AEL (Android 14) and a Xiaomi MiTV-
 | --- | --- |
 | Launch | Press OK |
 | Pin, move or hide | Hold OK on an app |
-| Open all apps | Press ↓ from a favorite, then OK on the four-square tile |
-| Open the control center | Press ↑ from the four-square tile, then OK on the switches |
+| Open all apps | Press ↓ on a favorite. Back returns to the same tile |
+| Open the control center | Press ↑ until you reach the switches next to the clock, then press OK. You may pass through suggestions or Continue watching |
 | Open settings | Select the gear in the app grid or the first row of the control center |
 | Return | Back |
 
@@ -64,9 +64,22 @@ Use the app visibility menu in the catalog to restore hidden apps. Hiding an app
 
 Continue watching depends on what each provider makes available to Android TV. Download video screensavers separately in the catalog. Change the interface language in Settings → System → Language.
 
+## Wake up with Rivendell
+
+On compatible Haier TVs, the TV’s built-in timer wakes the screen from standby. Kassatka TV displays “Good morning” and starts Rivendell. The soundtrack fades in over ten seconds to the volume you selected.
+
+1. In Android Accessibility settings, enable **Kassatka TV remote buttons** so the launcher can detect when the screen wakes.
+2. Open **Settings → Screensaver → Screensaver catalog**. Download **Rivendell** with sound, then open its actions and select **Set as alarm**. Other scenes with audio work too.
+3. Open **Control center → Sleep timer** to reach the timers panel. Move up to **Turn on TV** and set a wake time in the TV’s own menu.
+4. Return to the panel, set **Alarm volume** above zero and select **Watch · Rivendell**. Check the TV’s system volume too. Press Back to close the video.
+
+**Test the schedule.** Set a wake time a few minutes ahead and put the TV in standby. Kassatka TV checks the schedule when the screen wakes and allows up to two minutes for startup. On Haier, setting the alarm volume to Off disables the scene but leaves the TV’s wake schedule in place.
+
+**Compatibility.** Automatic playback requires firmware that exposes the power-on schedule. Other TVs, including Xiaomi without a separate timer companion, may only support previews and system timers. A preview checks picture and sound. Test wake-up separately. The idle screensaver delay is independent of the alarm.
+
 ## Updates and data
 
-From 3.133 the launcher checks both S3 and GitHub Releases and selects the highest `versionCode`. S3 wins a tie for identical releases. Conflicting APK metadata for one code blocks installation. An explicit null release on S3 pauses updates. If a download fails due to a network outage, the launcher can retry the same APK at the other host. Download and installation require user action. Manage automatic checks in Settings → System → Updates.
+The launcher checks both S3 and GitHub Releases and selects the highest `versionCode`. S3 wins a tie for identical releases. Conflicting APK metadata for one code blocks installation. An explicit null release on S3 pauses updates. If a download fails due to a network outage, the launcher can retry the same APK at the other host. Download and installation require user action. Manage automatic checks in Settings → System → Updates.
 
 **Technical statistics are enabled by default.** Turn them off in Settings → System → Usage statistics. Sending a diagnostic report requires separate confirmation. [Read about data use](PRIVACY.md).
 

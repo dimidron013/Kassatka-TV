@@ -167,9 +167,9 @@ public class CatalogTest {
         assertNotNull(original);
         assertTrue(chrome.isShown());
         if(!dock.isShown()) press(19);
-        View allApps=((ViewGroup)dock.getChildAt(dock.getChildCount()-1)).getChildAt(0);
+        View allApps=dock.getChildAt(dock.getChildCount()-1);
         assertTrue("all apps "+root+" "+dock+" "+allApps,allApps.requestFocusFromTouch());
-        assertEquals("Приложения",allApps.getContentDescription());
+        assertEquals("Все приложения",allApps.getContentDescription());
         assertSame(allApps,home.getCurrentFocus());
         press(KEYCODE_DPAD_CENTER);
         shadowOf(Looper.getMainLooper()).idleFor(180,TimeUnit.MILLISECONDS);
@@ -260,7 +260,38 @@ public class CatalogTest {
             assertEquals(Color.WHITE, frame.getPixel(x, art.getTop()-i));
             assertEquals(Color.WHITE, frame.getPixel(x, art.getBottom()+i-1));
         }
+        if (tile instanceof HomeTile) {
+            assertEquals(art.getWidth()*9,art.getHeight()*16);
+            // The first pixels inside the ring must belong to the banner.
+            int banner=frame.getPixel(art.getLeft()+stroke+1,y);
+            assertNotEquals(Color.WHITE,banner);
+            assertEquals(banner,frame.getPixel(art.getLeft(),y));
+            assertEquals(banner,frame.getPixel(art.getRight()-1,y));
+            assertEquals(banner,frame.getPixel(x,art.getTop()));
+            assertEquals(banner,frame.getPixel(x,art.getBottom()-1));
+        }
         assertNotEquals(frame.getPixel(x,y), frame.getPixel(art.getLeft(),art.getTop()));
+    }
+
+    @Test public void bannerRatioSurvivesRoundingAtTvResolutions() {
+        for(int width:new int[]{960,1280,1366,1920,3840}) {
+            int slot=Math.round(width*.152945f);
+            HomeTile.Geometry box=new HomeTile.Geometry(slot,Math.round(width*.018866f),Math.round(width*5f/960f));
+            assertTrue(box.width<=slot);
+            assertEquals((box.width-2*box.inset)*9,(box.height-2*box.verticalInset)*16);
+            if(width==1920) assertEquals(256,box.width-2*box.inset);
+        }
+    }
+
+    @Test public void onlyOpaqueBannersCanDropTheDarkFill() {
+        Bitmap image=Bitmap.createBitmap(320,180,Bitmap.Config.ARGB_8888);
+        image.eraseColor(Color.WHITE);
+        image.setPixel(319,179,0xFEFFFFFF);
+        AppIconLoader.markOpaqueBanner(image);
+        assertTrue(image.hasAlpha());
+        image.setPixel(319,179,Color.WHITE);
+        AppIconLoader.markOpaqueBanner(image);
+        assertFalse(image.hasAlpha());
     }
 
     @Test public void dock() throws Exception {
@@ -270,35 +301,40 @@ public class CatalogTest {
         home.onBackPressed();
         ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
         ViewGroup shelf=(ViewGroup)dock.getChildAt(0);
-        ViewGroup actions=(ViewGroup)dock.getChildAt(2);
+        ViewGroup apps=(ViewGroup)dock.getChildAt(2);
         assertTrue(shelf.getChildAt(3).requestFocus());
         shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
         HomeTile selected=(HomeTile)shelf.getChildAt(3);
         checkFocusEdge(selected, selected.getChildAt(0), 2f);
+        assertNull(selected.getChildAt(0).getBackground());
         shadowOf(Looper.getMainLooper()).idleFor(8,TimeUnit.SECONDS);
         screenshot("after");
         assertEquals(6,shelf.getChildCount());
-        assertEquals(1,actions.getChildCount());
-        assertEquals(shelf.getTop(),actions.getTop());
-        assertTrue(actions.getLeft()>=shelf.getRight());
-        View apps=actions.getChildAt(0);
-        View icon=((ViewGroup)apps).getChildAt(0);
-        assertEquals(1,((ViewGroup)apps).getChildCount());
-        assertEquals("Приложения",apps.getContentDescription());
-        assertEquals(shelf.getHeight()/2f,icon.getTop()+icon.getHeight()/2f,0.6f);
-        assertEquals(shelf.getChildAt(0).getWidth(),apps.getWidth());
-        assertEquals(shelf.getHeight(),apps.getHeight());
-        assertNotNull(icon.getBackground());
+        assertTrue(apps.getTop()>=shelf.getBottom());
+        assertEquals(dock.getWidth()/2f,apps.getLeft()+apps.getWidth()/2f,1f);
+        View icon=apps.getChildAt(0);
+        assertEquals(1,apps.getChildCount());
+        assertEquals("Все приложения",apps.getContentDescription());
+        assertEquals(root.getWidth()*.0147f,icon.getWidth(),1f);
+        assertEquals(icon.getWidth(),icon.getHeight());
+        assertTrue(apps.getWidth()>icon.getWidth()*3);
+        assertNull(apps.getBackground());
+        assertNull(icon.getBackground());
+        assertEquals(1,((ViewGroup)dock.getChildAt(1)).getChildCount());
+        int[] xy=new int[2];
+        ((ViewGroup)shelf.getChildAt(0)).getChildAt(0).getLocationInWindow(xy);
+        assertEquals(root.getWidth()*.0506f,xy[0],3f);
+        assertEquals(root.getHeight()*.7182f,xy[1],3f);
         for(int i=0;i<6;i++) {
             View tile=shelf.getChildAt(i);
             assertTrue(tile.requestFocus());
             press(19);assertEquals("Центр управления",root.findFocus().getContentDescription());
             press(20);assertSame(tile,root.findFocus());
-            press(20);assertSame(apps,root.findFocus());
-            press(22);assertSame(apps,root.findFocus());
-            press(21);assertSame(shelf.getChildAt(5),root.findFocus());
+            press(20);assertTrue(root.findFocus() instanceof CatalogTile);
+            press(4);assertSame(tile,root.findFocus());
         }
-        press(22);assertSame(apps,root.findFocus());
+        press(22);assertSame(shelf.getChildAt(5),root.findFocus());
+        assertTrue(apps.requestFocusFromTouch());
         assertEquals(1,((ViewGroup)apps).getChildCount());
         assertTrue(apps.isFocused());
         tick();tick();screenshot("apps-focus");
@@ -348,7 +384,7 @@ public class CatalogTest {
         assertTrue(apps.requestFocusFromTouch());
         press(KEYCODE_DPAD_UP);
         assertEquals("Центр управления",root.findFocus().getContentDescription());
-        assertEquals("Приложения",apps.getContentDescription());
+        assertEquals("Все приложения",apps.getContentDescription());
         assertEquals(1,apps.getChildCount());
         press(KEYCODE_DPAD_DOWN);
         assertSame(apps,root.findFocus());
@@ -441,6 +477,11 @@ public class CatalogTest {
         assertSame(first,root.findFocus());
         assertFalse(slide.isStarted());
         press(23);frames(3);
+        // The prepared page can replace the root scroller on entry.
+        rows=org.robolectric.util.ReflectionHelpers.getField(panel,"options");
+        scroll=(ScrollView)rows.getParent();
+        assertTrue(scroll.isShown());
+        assertSame(rows.getChildAt(0),root.findFocus());
         assertTrue(scroll.getTranslationX()>0f);
         assertFalse(slide.isStarted());
         press(4);frames(3);
@@ -493,7 +534,7 @@ public class CatalogTest {
     @Test public void portraitControls() throws Exception {
         home.onBackPressed();tick();
         View apps=root.findFocus();
-        assertEquals("Приложения",apps.getContentDescription());
+        assertEquals("Все приложения",apps.getContentDescription());
         assertEquals(1,((ViewGroup)apps).getChildCount());
         screenshot("apps-portrait");
         press(19);
@@ -511,17 +552,67 @@ public class CatalogTest {
         press(20);assertSame(apps,root.findFocus());
     }
 
+    @Test public void sixVisiblePinsPreserveLongerLists() throws Exception {
+        home.onBackPressed();tick();
+        controller.pause();
+        String nine=favorites+","+pkg(0)+","+pkg(1)+","+pkg(8);
+        prefs.edit().putString("favorite_packages",nine).commit();
+        controller.resume();tick();
+        ViewGroup row=shelf74();
+        assertEquals(9,row.getChildCount());
+        assertTrue(row.getChildAt(0).requestFocusFromTouch());
+        press(KEYCODE_DPAD_LEFT);
+        assertSame(row.getChildAt(0),root.findFocus());
+        for(int i=1;i<9;i++){
+            press(KEYCODE_DPAD_RIGHT);
+            assertSame(row.getChildAt(i),root.findFocus());
+            int visible=0;
+            for(int j=0;j<9;j++) if(row.getChildAt(j).isShown()) visible++;
+            assertEquals(6,visible);
+        }
+        HomeTile last=(HomeTile)row.getChildAt(8);
+        assertEquals(row.getLeft()+last.getLeft(),last.reflection.getX(),1f);
+        press(KEYCODE_DPAD_RIGHT);
+        assertSame(last,root.findFocus());
+        press(KEYCODE_DPAD_DOWN);
+        assertTrue(root.findFocus() instanceof CatalogTile);
+        press(KEYCODE_BACK);
+        assertSame(last,root.findFocus());
+        for(int i=0;i<3;i++) press(KEYCODE_DPAD_LEFT);
+        hold();press(KEYCODE_DPAD_DOWN);press(KEYCODE_DPAD_CENTER);
+        for(int i=0;i<3;i++) press(KEYCODE_DPAD_LEFT);
+        assertSame(row.getChildAt(2),root.findFocus());
+        assertTrue(root.findFocus().isShown());
+        press(KEYCODE_BACK);
+        assertEquals(nine,prefs.getString("favorite_packages",""));
+        assertSame(shelf74().getChildAt(5),root.findFocus());
+    }
+
+    @Test public void heldDownOpensCatalogOnceAndKeepsSelection() {
+        home.onBackPressed();tick();
+        View tile=shelf74().getChildAt(3);
+        assertTrue(tile.requestFocusFromTouch());
+        home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_DOWN));
+        tick();
+        View first=root.findFocus();
+        assertTrue(first instanceof CatalogTile);
+        home.dispatchKeyEvent(new KeyEvent(1,2,ACTION_DOWN,KEYCODE_DPAD_DOWN,1));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_DOWN));
+        tick();
+        assertSame(first,root.findFocus());
+        press(KEYCODE_BACK);
+        assertSame(tile,root.findFocus());
+    }
+
     @Test public void editedShelfFocus() {
         home.onBackPressed();
         for(int i=0;i<6;i++) press(21);
         for(int i=1;i<6;i++) press(22);
         assertEquals(pkg(7),root.findFocus().getTag());
-        press(20);press(23);press(19);press(23);
+        press(20);press(19);press(23);
         press(23);press(22);press(4);
         home.onBackPressed();
         tick();
-        assertEquals("Приложения",root.findFocus().getContentDescription());
-        press(21);
         assertEquals(pkg(7),root.findFocus().getTag());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
     }
@@ -584,7 +675,7 @@ public class CatalogTest {
         checkBackground(false);
         home.onBackPressed();
         checkBackground(true);
-        assertEquals("Приложения",home.getCurrentFocus().getContentDescription());
+        assertEquals("Все приложения",home.getCurrentFocus().getContentDescription());
     }
     private View catalogArt(int index) {
         return ((CatalogTile)grid.getChildAt(index)).getChildAt(1);
@@ -602,7 +693,7 @@ public class CatalogTest {
         press(KEYCODE_DPAD_RIGHT);
         assertEquals(pkg(0),root.findFocus().getTag());
         press(KEYCODE_BACK);
-        assertEquals("Приложения",root.findFocus().getContentDescription());
+        assertEquals("Все приложения",root.findFocus().getContentDescription());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
     }
 
@@ -663,7 +754,7 @@ public class CatalogTest {
         home.onBackPressed();
         tick();
         checkBackground(true);
-        assertEquals("Приложения",home.getCurrentFocus().getContentDescription());
+        assertEquals("Все приложения",home.getCurrentFocus().getContentDescription());
         for(int i=0;i<6;i++) press(21);
         assertEquals(pkg(6),home.getCurrentFocus().getTag());
     }
@@ -906,7 +997,7 @@ public class CatalogTest {
         enableAnimations();
         for(int i=0;i<3;i++) {
             home.onBackPressed();
-            assertEquals("Приложения",root.findFocus().getContentDescription());
+            assertEquals("Все приложения",root.findFocus().getContentDescription());
             home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
             home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_CENTER));
             frames(5);
@@ -918,7 +1009,7 @@ public class CatalogTest {
         assertTrue(chrome.isShown());
         assertEquals(1f,chrome.getAlpha(),.001f);
         assertEquals(0f,chrome.getTranslationY(),.001f);
-        assertEquals("Приложения",root.findFocus().getContentDescription());
+        assertEquals("Все приложения",root.findFocus().getContentDescription());
         TvMotion motion=org.robolectric.util.ReflectionHelpers.getField(home,"panels");
         assertNull(org.robolectric.util.ReflectionHelpers.getField(motion,"leaving"));
         assertNull(shadowOf(home).getNextStartedActivity());

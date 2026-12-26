@@ -227,6 +227,7 @@ public class SetupGuideTest {
             }
         };
         rows.getChildAt(0).performClick();
+        rows=getField(a.panel,"options");
         rows.getChildAt(2).performClick();
         hit("Определить город");hit("Ввести город");
         gate.countDown();
@@ -245,6 +246,7 @@ public class SetupGuideTest {
         Fake fake=new Fake(); fake.offline=true;
         a.panel.places=fake;
         rows.getChildAt(0).performClick();
+        rows=getField(a.panel,"options");
         hit("Показать погоду");hit("Ввести город");
         ((EditText)rows.getChildAt(0)).setText("Сочи");
         waitFor("Сохранить без проверки");
@@ -291,7 +293,9 @@ public class SetupGuideTest {
         var a=c.get();
         rows=getField(a.panel,"options");
         a.panel.places=new Fake();
-        rows.getChildAt(0).performClick();rows.getChildAt(2).performClick();
+        rows.getChildAt(0).performClick();
+        rows=getField(a.panel,"options");
+        rows.getChildAt(2).performClick();
         hit("Определить город");waitFor("Всё верно");hit("Всё верно");
         assertFalse(prefs.contains("weather_updated_at"));
         hit("Скрыть погоду");

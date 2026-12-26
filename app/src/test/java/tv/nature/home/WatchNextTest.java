@@ -141,6 +141,7 @@ public class WatchNextTest {
         var a=settings.get();
         LinearLayout options=getField(a.panel,"options");
         options.getChildAt(0).performClick();
+        options=getField(a.panel,"options");
         View entry=null;
         for(int i=0;i<options.getChildCount();i++)
             if(options.getChildAt(i) instanceof TextView row && row.getText().toString().equals("Продолжить просмотр"))entry=row;

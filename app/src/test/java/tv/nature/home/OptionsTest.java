@@ -175,6 +175,7 @@ public class OptionsTest {
             View item=rows.getChildAt(i);
             assertTrue(item.requestFocusFromTouch());
             item.performClick();
+            rows=getField(activity.panel,"options");
             assertEquals(i,(int)getField(activity.panel,"page"));
             TextView back=(TextView)rows.getChildAt(rows.getChildCount()-1);
             assertEquals("Назад",back.getText().toString());

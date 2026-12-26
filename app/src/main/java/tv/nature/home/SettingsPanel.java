@@ -123,10 +123,7 @@ final class SettingsPanel extends ContextWrapper {
         descriptionParams.bottomMargin = dp(8);
         captions.addView(description, descriptionParams);
 
-        scroll = new MenuScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setClipChildren(true);
-        scroll.setClipToPadding(true);
+        scroll = newScroller();
         // Clip the fixed viewport. Clipping scrolled content itself can hide the
         // selected bottom row even while Android reports it as fully visible.
         FrameLayout viewport=new FrameLayout(this);
@@ -135,29 +132,98 @@ final class SettingsPanel extends ContextWrapper {
                 oldLeft, oldTop, oldRight, oldBottom) ->
                 view.setClipBounds(new Rect(0, 0, right - left, bottom - top)));
         card.addView(viewport, new LinearLayout.LayoutParams(-1, 0, 1));
-        options = new SettingsList(this);
-        options.setPadding(0, dp(4), 0, dp(8));
-        options.setClipChildren(true);
-        options.setClipToPadding(true);
-        scroll.addView(options);
+        options = (SettingsList)scroll.getChildAt(0);
 
         if (visibilityReturn) display(0,1);
         else display(-1,0);
     }
 
-    // Prepare only unbound rows. Listeners, tags and values belong to the page
-    // that consumes each row and are never recycled across sections.
+    private MenuScrollView newScroller() {
+        MenuScrollView view=new MenuScrollView(this);
+        view.setVerticalScrollBarEnabled(false);
+        SettingsList list=new SettingsList(this);
+        list.setPadding(0, dp(4), 0, dp(8));
+        view.addView(list);
+        return view;
+    }
+
+    // Spare rows have no actions or tags. Any premeasured text is checked
+    // against current preferences and localization when binding the page.
     private final java.util.ArrayDeque<TextView> spareRows=new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<LinearLayout> spareCategories=new java.util.ArrayDeque<>();
     private final Runnable prepareRows=new Runnable() {
         @Override public void run() {
-            if (closed || page>=0 || !options.isShown() || spareRows.size()>=9) return;
-            spareRows.add(newOption());
-            if (spareRows.size()<9) options.postOnAnimation(this);
+            if (closed || page>0 || !options.isShown()) return;
+            int categories = page<0 ? 2 : sections.length;
+            int labels = page<0 ? 9 : 1;
+            if (spareCategories.size()<categories) spareCategories.add(newCategory());
+            else if (spareRows.size()<labels) spareRows.add(newOption());
+            else {
+                if (page<0 && options.getWidth()>0 && !BuildConfig.DEBUG)
+                    options.postOnAnimationDelayed(prepareHome, 240);
+                return;
+            }
+            options.postOnAnimation(this);
         }
     };
 
+    private static void bindText(TextView view, String text) {
+        if (!android.text.TextUtils.equals(view.getText(),text)) view.setText(text);
+    }
+
+    private MenuScrollView staged;
+
+    private final Runnable prepareHome = () -> {
+        if (closed || setup!=null || page>=0 || staged!=null || !options.isShown()
+                || spareRows.size()<7 || spareCategories.size()<2) return;
+        staged=newScroller();
+        staged.setVisibility(View.INVISIBLE);
+        SettingsList list=(SettingsList)staged.getChildAt(0);
+        String city=prefs().getString("weather_city","");
+        String[] labels={getString(R.string.ui_wallpapers),getString(R.string.ui_app_visibility),
+                weatherLabel(city),sceneLabel(),getString(R.string.ui_continue_watching),
+                reflectionLabel(),getString(R.string.ui_back)};
+        java.util.Iterator<TextView> rows=spareRows.iterator();
+        for (String text : labels) {
+            TextView row=rows.next();
+            bindText(row,text);
+            list.addView(row,compactParams());
+        }
+        LinearLayout place=spareCategories.getFirst(), jump=spareCategories.getLast();
+        bindCategory(place,getString(R.string.ui_weather_city),city.isEmpty()?getString(R.string.ui_select_268):city);
+        bindCategory(jump,getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())));
+        list.addView(place,2,compactParams());
+        list.addView(jump,6,compactParams());
+        ((FrameLayout)scroll.getParent()).addView(staged,-1,-1);
+    };
+
+    private LinearLayout.LayoutParams compactParams() {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(39));
+        p.bottomMargin=dp(5);
+        return p;
+    }
+
+    private boolean takeStagedHome(boolean use) {
+        if (staged==null) return false;
+        FrameLayout viewport=(FrameLayout)scroll.getParent();
+        if (use && staged.isLaidOut()) {
+            cancelPageMotion();
+            viewport.removeView(scroll);
+            scroll=staged;
+            options=(SettingsList)scroll.getChildAt(0);
+            scroll.setVisibility(View.VISIBLE);
+            staged=null;
+            return true;
+        }
+        ((SettingsList)staged.getChildAt(0)).removeAllViews();
+        viewport.removeView(staged);
+        staged=null;
+        return false;
+    }
+
     private void display(int section, int focus) {
         options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareHome);
         diagnosticsPage=false;
         statsPage=false;
         statsPolicy=false;
@@ -168,15 +234,17 @@ final class SettingsPanel extends ContextWrapper {
         usbMode = false;
         usbDrive = null;
         usbFocus = null;
+        boolean homeTransition = (page == -1 && section == 0) || (page == 0 && section == -1);
         page = section;
         editingPort = null;
         importPlan = null;
         returnFocus = null;
         homeStatus = null;
-        options.removeAllViews();
+        boolean prepared=takeStagedHome(homeTransition && section==0);
+        if (!prepared) options.removeAllViews();
         scroll.scrollTo(0,0);
-        pageTitle(page < 0 ? UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ") : sections[page]);
-        description.setText(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"));
+        pageTitle(page < 0 ? UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ") : sections[page], homeTransition);
+        if (section!=0) description.setText(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"));
         switch (section) {
             case 0: homeOptions(); break;
             case 1: saverOptions(); break;
@@ -202,15 +270,12 @@ final class SettingsPanel extends ContextWrapper {
         }
         if (section >= 0) backButton(this::onBackPressed);
         if (section == 4) refreshHomeStatus();
-        if (section == 0 || section == 1 || (section == 4 && options.getChildCount()>7)) {
+        if (!prepared && (section == 0 || section == 1 || (section == 4 && options.getChildCount()>7))) {
             // Keep long forms inside the glass panel at 540dp.
             for (int i=0;i<options.getChildCount();i++) {
                 View row = options.getChildAt(i);
                 if (!row.isFocusable()) continue;
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams)row.getLayoutParams();
-                lp.height = dp(39);
-                lp.bottomMargin = dp(5);
-                row.setLayoutParams(lp);
+                row.setLayoutParams(compactParams());
             }
         }
         View target = options.getChildAt(focus);
@@ -219,22 +284,37 @@ final class SettingsPanel extends ContextWrapper {
                 if (options.getChildAt(i).isFocusable()) { target=options.getChildAt(i); break; }
         }
         if (target != null) target.requestFocus();
-        if (section<0) options.postOnAnimationDelayed(prepareRows,80);
+        if (section<=0) options.postOnAnimationDelayed(prepareRows,homeTransition ? 300 : 80);
     }
 
     private void pageTitle(String name) {
+        pageTitle(name, false);
+    }
+
+    private void cancelPageMotion() {
+        scroll.animate().cancel();
+        scroll.setLayerType(View.LAYER_TYPE_NONE, null);
+    }
+
+    private void pageTitle(String name, boolean homeTransition) {
         if (options.isLaidOut() && !name.contentEquals(title.getText())) {
             scroll.animate().cancel();
+            scroll.setLayerType(View.LAYER_TYPE_NONE, null);
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 int direction=goingBack?-1:1;
                 if (scroll.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) direction=-direction;
                 scroll.setTranslationX(direction*dp(18));
-                scroll.setAlpha(.32f);
+                // Slide the long home page directly, without blending an offscreen viewport.
+                scroll.setAlpha(homeTransition ? 1f : .32f);
                 scroll.animate().translationX(0f).alpha(1f).setDuration(245)
                         .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f))
                         .withStartAction(()->android.util.Log.d("KassatkaMotion","Settings page start"))
-                        .withEndAction(()->android.util.Log.d("KassatkaMotion","Settings page end")).start();
+                        .withEndAction(()->{
+                            scroll.setLayerType(View.LAYER_TYPE_NONE, null);
+                            android.util.Log.d("KassatkaMotion","Settings page end");
+                        }).start();
             } else {
+                scroll.setLayerType(View.LAYER_TYPE_NONE, null);
                 scroll.setTranslationX(0f);
                 scroll.setAlpha(1f);
             }
@@ -242,21 +322,33 @@ final class SettingsPanel extends ContextWrapper {
         title.setText(name);
     }
 
-    private LinearLayout category(String name, String value, Runnable action) {
+    private LinearLayout newCategory() {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);
         row.setFocusable(true);
         row.setDefaultFocusHighlightEnabled(false);
-        row.setOnClickListener(v -> { if (!busy) action.run(); });
-        row.addView(label(name,16,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
-        TextView state = label(value,14,0xFFD0E4F9);
+        row.addView(label("",16,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
+        TextView state = label("",14,0xFFD0E4F9);
         state.setDuplicateParentStateEnabled(true);
         state.setTextColor(getColorStateList(R.color.glass_value));
         state.setSingleLine(true);
         state.setMaxWidth(dp(195));
         state.setEllipsize(android.text.TextUtils.TruncateAt.END);
         row.addView(state);
+        return row;
+    }
+
+    private void bindCategory(LinearLayout row, String name, String value) {
+        bindText((TextView)row.getChildAt(0),name);
+        bindText((TextView)row.getChildAt(1),value);
+    }
+
+    private LinearLayout category(String name, String value, Runnable action) {
+        LinearLayout row = spareCategories.isEmpty() ? newCategory() : spareCategories.removeFirst();
+        bindCategory(row,name,value);
+        row.setOnClickListener(v -> { if (!busy) action.run(); });
+        if (row.getParent()==options) return row;
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,dp(50));
         params.bottomMargin=dp(8);
         options.addView(row,params);
@@ -276,19 +368,33 @@ final class SettingsPanel extends ContextWrapper {
         }
     }
 
+    private String weatherLabel(String city) {
+        return !city.isEmpty() && prefs().getBoolean("weather_visible",true)
+                ? UiLanguage.text(R.string.ui_hide_weather,"Скрыть погоду") : UiLanguage.text(R.string.ui_show_weather,"Показать погоду");
+    }
+
+    private String sceneLabel() {
+        return prefs().getBoolean("auto_weather_wallpaper",false)
+                ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл");
+    }
+
+    private String reflectionLabel() {
+        return UiLanguage.text(R.string.ui_tile_reflection,"Отражение выбранной плитки:") + " "
+                + (TileReflection.enabled(prefs()) ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл"));
+    }
+
     private void homeOptions() {
         option(options,UiLanguage.text(R.string.ui_wallpapers,"Обои"), () -> nested(new Intent(this,WallpaperLibraryActivity.class)));
         option(options,UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"), () -> {
             exit.accept(OPEN_VISIBILITY);
         });
-        cityRow=options.getChildCount();
         String selected=prefs().getString("weather_city","");
-        category(UiLanguage.text(R.string.ui_weather_city,"Город для погоды"),selected.isEmpty()?UiLanguage.text(R.string.ui_select_268,"Выбрать"):selected,()->{
+        LinearLayout place=category(UiLanguage.text(R.string.ui_weather_city,"Город для погоды"),selected.isEmpty()?UiLanguage.text(R.string.ui_select_268,"Выбрать"):selected,()->{
             setup=new SetupGuide(this,places,true);
             setup.cityChoice();
         });
-        weatherToggle = option(options, !selected.isEmpty() && prefs().getBoolean("weather_visible", true)
-                ? UiLanguage.text(R.string.ui_hide_weather,"Скрыть погоду") : UiLanguage.text(R.string.ui_show_weather,"Показать погоду"), () -> {
+        cityRow=options.indexOfChild(place);
+        weatherToggle = option(options, weatherLabel(selected), () -> {
             if (selected.isEmpty()) {
                 options.getChildAt(cityRow).performClick();
                 return;
@@ -298,8 +404,7 @@ final class SettingsPanel extends ContextWrapper {
             weatherToggle.setText(visible ? UiLanguage.text(R.string.ui_hide_weather,"Скрыть погоду") : UiLanguage.text(R.string.ui_show_weather,"Показать погоду"));
         });
         description.setText(UiLanguage.text(R.string.ui_weather_open_meteo_cc_by,"Погода · Open-Meteo · CC BY 4.0"));
-        weatherSceneToggle = option(options, prefs().getBoolean("auto_weather_wallpaper", false)
-                ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл"), () -> {
+        weatherSceneToggle = option(options, sceneLabel(), () -> {
             boolean enabled = !prefs().getBoolean("auto_weather_wallpaper", false);
             if (enabled && prefs().getString("weather_city", "").trim().isEmpty()) {
                 Toast.makeText(this, UiLanguage.text(R.string.ui_save_a_city_first,"Сначала сохраните город"), Toast.LENGTH_SHORT).show();
@@ -309,8 +414,7 @@ final class SettingsPanel extends ContextWrapper {
             MainActivity.wallpaperSelectionChanged();
             weatherSceneToggle.setText(enabled ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл"));
         });
-        watchRow = options.getChildCount();
-        option(options,UiLanguage.text(R.string.ui_continue_watching,"Продолжить просмотр"),()->watchOptions(0));
+        watchRow=options.indexOfChild(option(options,UiLanguage.text(R.string.ui_continue_watching,"Продолжить просмотр"),()->watchOptions(0)));
         if (BuildConfig.DEBUG && !EmbyServer.configured(this)) {
             String title = (UiLanguage.text(R.string.ui_continue_watching_emby_demo,"Продолжить просмотр · демо Emby:") + " ");
             TextView shelf = option(options,title + (prefs().getBoolean(EmbyResume.DEMO,false)
@@ -328,13 +432,11 @@ final class SettingsPanel extends ContextWrapper {
             prefs().edit().putInt(TvMotion.MODE,mode).apply();
             ((TextView)jump.getChildAt(1)).setText(TvMotion.label(mode));
         });
-        String reflection = (UiLanguage.text(R.string.ui_tile_reflection,"Отражение выбранной плитки:") + " ");
-        TextView effect = option(options,reflection + (TileReflection.enabled(prefs())
-                ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")), () -> { });
+        TextView effect = option(options,reflectionLabel(), () -> { });
         effect.setOnClickListener(v -> {
             boolean enabled = !TileReflection.enabled(prefs());
             prefs().edit().putBoolean(TileReflection.ENABLED,enabled).apply();
-            effect.setText(reflection + (enabled ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")));
+            effect.setText(reflectionLabel());
         });
     }
 
@@ -1385,8 +1487,10 @@ final class SettingsPanel extends ContextWrapper {
 
     void dispose() {
         options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareHome);
         spareRows.clear();
-        scroll.animate().cancel();
+        spareCategories.clear();
+        cancelPageMotion();
         if (setup!=null) setup.dispose();
         closed=true;
         sourceRequest++;
@@ -1444,6 +1548,9 @@ final class SettingsPanel extends ContextWrapper {
     boolean inSetup() { return setup!=null; }
 
     void startSetup(boolean automatic) {
+        options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareHome);
+        takeStagedHome(false);
         automaticSetup=automatic;
         setup=new SetupGuide(this,places,false);
         setup.home();
@@ -1535,8 +1642,9 @@ final class SettingsPanel extends ContextWrapper {
 
     private TextView option(LinearLayout parent, String title, Runnable action) {
         TextView row=spareRows.isEmpty()?newOption():spareRows.removeFirst();
-        row.setText(title);
+        bindText(row,title);
         row.setOnClickListener(v -> { if (!busy) action.run(); });
+        if (row.getParent()==parent) return row;
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
                 getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
         params.bottomMargin = getResources().getDimensionPixelSize(R.dimen.glass_menu_row_gap);

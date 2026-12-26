@@ -49,6 +49,7 @@ public class MediaServerTest {
         screen=Robolectric.buildActivity(SettingsTestActivity.class).setup().get();
         rows=getField(screen.panel,"options");
         rows.getChildAt(0).performClick();
+        rows=getField(screen.panel,"options");
         for (int i=0;i<rows.getChildCount();i++) {
             View row=rows.getChildAt(i);
             if (row instanceof TextView && "Продолжить просмотр".contentEquals(((TextView)row).getText())) {

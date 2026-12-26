@@ -84,6 +84,7 @@ public class MainActivity extends LocalizedActivity {
     private static final int RIVENDELL_WALLPAPER = 6;
     private static final int DEFAULT_WALLPAPER = 0;
     static final int MAX_FAVORITES = 9;
+    private static final int VISIBLE_FAVORITES = 6;
     private static final long WEATHER_INTERVAL_MS = 30L * 60L * 1000L;
     private static final String DEFAULT_WEATHER_CITY = "";
     // These are curated nature photos. The app downloads them only in the background
@@ -1043,6 +1044,7 @@ public class MainActivity extends LocalizedActivity {
         else if(previous==centerButton) target=centerButton;
         else if (shelf.getChildCount()>0 && !shelfPackages.contains(lastShelfPackage))
             target=shelf.getChildAt(Math.max(0,Math.min(fallback,shelf.getChildCount()-1)));
+        if (target instanceof HomeTile) ((FavoriteRow)shelf).reveal(target);
         lastDockFocus=target;
         favoritesDirty=false;
         restoreDockFocus();
@@ -1123,9 +1125,10 @@ public class MainActivity extends LocalizedActivity {
             favoritesDirty=false;
         }
         ViewGroup shell=(ViewGroup)homeDock;
-        ViewGroup row=(ViewGroup)shell.getChildAt(0);
+        FavoriteRow row=(FavoriteRow)shell.getChildAt(0);
         movingTile=row.findViewWithTag(pkg);
         if (movingTile==null) return;
+        row.reveal(movingTile);
         moveCaller=caller;
         if (appsPanel!=null) {
             appsPanel.setVisibility(View.INVISIBLE);
@@ -1148,7 +1151,7 @@ public class MainActivity extends LocalizedActivity {
 
     // Move the neighbour so the selected view stays attached and keeps focus.
     private void shiftTile(int direction) {
-        LinearLayout row=(LinearLayout)movingTile.getParent();
+        FavoriteRow row=(FavoriteRow)movingTile.getParent();
         int from=row.indexOfChild(movingTile);
         View neighbour=row.getChildAt(from+direction);
         if (neighbour==null) return;
@@ -1157,6 +1160,7 @@ public class MainActivity extends LocalizedActivity {
         if (row.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) distance=-distance;
         row.removeView(neighbour);
         row.addView(neighbour,from);
+        if (row.reveal(movingTile)) return;
         slideTile(movingTile,-distance);
         slideTile(neighbour,distance);
     }
@@ -1383,7 +1387,7 @@ public class MainActivity extends LocalizedActivity {
         View view=quickOrigin;
         if(view==null || !view.isShown() || !view.isAttachedToWindow()){
             ViewGroup shelf=(ViewGroup)((ViewGroup)homeDock).getChildAt(0);
-            view=shelf.getChildCount()==0?appsAction:shelf.getChildAt(0);
+            view=shelf.getChildCount()==0?appsAction:shelf.getChildAt(((FavoriteRow)shelf).first);
         }
         view.requestFocusFromTouch();
     }
@@ -1702,59 +1706,101 @@ public class MainActivity extends LocalizedActivity {
         scheduleDockHide();
     }
 
+    // Keep all pins attached so reordering and saving still use the full package order.
+    private static final class FavoriteRow extends LinearLayout {
+        int first;
+        FavoriteRow(Context context) { super(context); }
+
+        @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
+            super.onLayout(changed,l,t,r,b);
+            // A new window changes tile positions without resizing the row itself.
+            if (getChildCount()>VISIBLE_FAVORITES && getFocusedChild() instanceof HomeTile tile
+                    && tile.reflection!=null) tile.reflection.align();
+        }
+
+        boolean reveal(View tile) {
+            int index=indexOfChild(tile);
+            int start=Math.max(0,Math.min(first,getChildCount()-VISIBLE_FAVORITES));
+            if (index<start) start=Math.max(0,index);
+            else if (index>=start+VISIBLE_FAVORITES) start=index-VISIBLE_FAVORITES+1;
+            boolean shifted=first!=start;
+            first=start;
+            for(int i=0;i<getChildCount();i++)
+                getChildAt(i).setVisibility(i>=first && i<first+VISIBLE_FAVORITES ? VISIBLE : GONE);
+            return shifted;
+        }
+
+        boolean navigate(View tile, int key, KeyEvent event) {
+            int delta=key==KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+            if (getLayoutDirection()==LAYOUT_DIRECTION_RTL) delta=-delta;
+            View next=getChildAt(indexOfChild(tile)+delta);
+            if (next==null) return true;
+            if (next.getVisibility()==VISIBLE) return false;
+            if (event.getAction()==KeyEvent.ACTION_DOWN) {
+                reveal(next);
+                next.requestFocusFromTouch();
+            }
+            return true;
+        }
+    }
+
     private View buildDock(LinearLayout content) {
         quickOrigin=null;
         FrameLayout dockShell = new FrameLayout(this);
         homeDock = dockShell;
         dockShell.setClipChildren(false);
         dockShell.setClipToPadding(false);
-        dockShell.setPadding(0, dp(8), 0, dp(6));
-        content.addView(dockShell, new LinearLayout.LayoutParams(-1, -2));
+        dockShell.setPadding(0, dp(8), 0, 0);
 
-        LinearLayout dock = new LinearLayout(this);
+        FavoriteRow dock = new FavoriteRow(this);
         dock.setClipChildren(false);
         dock.setClipToPadding(false);
         FrameLayout reflectionRow = new FrameLayout(this);
-        LinearLayout actions = new LinearLayout(this);
         shelfPackages=availableFavorites();
         int count = shelfPackages.size();
         reflectionEnabled=TileReflection.enabled(getPreferences(MODE_PRIVATE));
         TileReflection reflection=reflectionEnabled ? new TileReflection(this,dock) : null;
-        int horizontalMargin = dp(4);
-        int availableWidth = getResources().getDisplayMetrics().widthPixels
-                - content.getPaddingLeft() - content.getPaddingRight();
-        int cardWidth=Math.min(dp(164),availableWidth/(count+1)-2*horizontalMargin);
-        int slot=cardWidth+2*horizontalMargin;
-        int offset=(availableWidth-slot*(count+1))/2;
-        int cardHeight = Math.round(cardWidth * 9f / 16f);
+        android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+        int width=Math.min(metrics.widthPixels,Math.round(metrics.heightPixels*16f/9f));
+        // The mockup spaces the visible banners, excluding the focus insets of each HomeTile.
+        float gapFraction=.018866f;
+        int slot=Math.round(width*(1f-2*.0506f+gapFraction)/VISIBLE_FAVORITES);
+        HomeTile.Geometry geometry=new HomeTile.Geometry(slot,Math.round(width*gapFraction),dp(5));
+        int cardWidth=geometry.width, cardHeight=geometry.height;
+        int gap=slot-cardWidth;
+        int buttonSize=Math.max(dp(48),Math.round(width*.0525f));
+        float frameHeight=width*9f/16f;
+        int bottom=Math.max(0,Math.round(frameHeight*.0294f)-content.getPaddingBottom());
+        int shellHeight=Math.max(Math.round(frameHeight*(1f-.7182f))+dp(8)+geometry.verticalInset-content.getPaddingBottom(),
+                dp(8)+cardHeight+buttonSize+bottom);
+        content.addView(dockShell,new LinearLayout.LayoutParams(-1,shellHeight));
         if (reflection!=null) reflectionRow.addView(reflection,new FrameLayout.LayoutParams(cardWidth,-1));
         for (int i = 0; i < count; i++) {
             String pkg = shelfPackages.get(i);
             String name = systemAppName(pkg);
-            FrameLayout card = dockCard(pkg, name, cardWidth);
+            FrameLayout card = dockCard(pkg, name, geometry);
             ((HomeTile)card).reflection=reflection;
             LinearLayout.LayoutParams tile = new LinearLayout.LayoutParams(cardWidth, cardHeight);
-            tile.setMargins(horizontalMargin, 0, horizontalMargin, 0);
+            tile.setMargins(gap/2, 0, gap-gap/2, 0);
             dock.addView(card, tile);
         }
-        int shelfHeight=cardHeight;
-        FrameLayout.LayoutParams shelfParams=new FrameLayout.LayoutParams(slot*count,cardHeight);
-        shelfParams.leftMargin=offset;
+        FrameLayout.LayoutParams shelfParams=new FrameLayout.LayoutParams(
+                slot*Math.min(VISIBLE_FAVORITES,count),cardHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         dockShell.addView(dock,shelfParams);
         FrameLayout.LayoutParams mirrorSpace=new FrameLayout.LayoutParams(-1,dp(30));
-        mirrorSpace.topMargin=shelfHeight;
+        mirrorSpace.topMargin=cardHeight;
         dockShell.addView(reflectionRow,mirrorSpace);
-        actions.setClipChildren(false);
-        TileReflection appsMirror=reflectionEnabled ? new TileReflection(this,actions) : null;
-        if (appsMirror!=null) reflectionRow.addView(appsMirror,new FrameLayout.LayoutParams(cardWidth,-1));
-        appsAction=appsShortcut(cardWidth,cardHeight,appsMirror);
-        actions.addView(appsAction,cardWidth,cardHeight);
-        FrameLayout.LayoutParams shortcut=new FrameLayout.LayoutParams(cardWidth,cardHeight);
-        shortcut.leftMargin=offset+slot*count+horizontalMargin;
-        dockShell.addView(actions,shortcut);
+        appsAction=appsShortcut(Math.max(dp(14),Math.round(width*.0147f)));
+        FrameLayout.LayoutParams shortcut=new FrameLayout.LayoutParams(buttonSize,buttonSize,
+                Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        shortcut.bottomMargin=bottom;
+        dockShell.addView(appsAction,shortcut);
         appsAction.setOnKeyListener((v,key,e)->{
-            if(key==KeyEvent.KEYCODE_DPAD_LEFT && count>0 && e.getAction()==KeyEvent.ACTION_DOWN)
-                dock.getChildAt(count-1).requestFocusFromTouch();
+            if(key==KeyEvent.KEYCODE_DPAD_LEFT && count>0 && e.getAction()==KeyEvent.ACTION_DOWN) {
+                View last=dock.getChildAt(count-1);
+                dock.reveal(last);
+                last.requestFocusFromTouch();
+            }
             return key==KeyEvent.KEYCODE_DPAD_RIGHT || key==KeyEvent.KEYCODE_DPAD_LEFT
                     || key==KeyEvent.KEYCODE_DPAD_DOWN;
         });
@@ -1762,19 +1808,21 @@ public class MainActivity extends LocalizedActivity {
         View previous=dock.getChildAt(0);
         for(int i=0;i<count;i++){
             View tile=dock.getChildAt(i);
-            tile.setNextFocusDownId(appsAction.getId());
             tile.setOnKeyListener((v,key,event)->{
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN || (key==KeyEvent.KEYCODE_DPAD_RIGHT && v==dock.getChildAt(count-1))){
-                    if(event.getAction()==KeyEvent.ACTION_DOWN){
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN){
+                    if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0){
                         lastShelfPackage=(String)v.getTag();
-                        appsAction.requestFocusFromTouch();
+                        dockWakeKey=key;
+                        showApps();
                     }
                     return true;
                 }
-                return key==KeyEvent.KEYCODE_DPAD_LEFT && v==dock.getChildAt(0);
+                return (key==KeyEvent.KEYCODE_DPAD_LEFT || key==KeyEvent.KEYCODE_DPAD_RIGHT)
+                        && dock.navigate(v,key,event);
             });
             if(tile.getTag().equals(lastShelfPackage)) previous=tile;
         }
+        dock.reveal(previous);
         return previous;
     }
 
@@ -1787,9 +1835,9 @@ public class MainActivity extends LocalizedActivity {
         }
     }
 
-    private FrameLayout dockCard(String pkg, String name, int width) {
+    private FrameLayout dockCard(String pkg, String name, HomeTile.Geometry geometry) {
         HomeTile card = new HomeTile(this);
-        card.bind(pkg, name, width, iconLoader);
+        card.bind(pkg, name, geometry, iconLoader);
         card.setId(View.generateViewId());
         card.setFocusable(true);
         card.setClickable(true);
@@ -1834,22 +1882,22 @@ public class MainActivity extends LocalizedActivity {
         return button;
     }
 
-    private View appsShortcut(int width,int height,TileReflection mirror) {
+    private View appsShortcut(int iconSize) {
         FrameLayout button=new FrameLayout(this);
         button.setId(View.generateViewId());
-        button.setContentDescription(UiLanguage.text(R.string.ui_apps,"Приложения"));
+        button.setContentDescription(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
         button.setFocusable(true);
-        button.setClipChildren(false);
-        FrameLayout art=HomeTile.addSurface(button,width,dp(5),dp(2),true);
+        button.setDefaultFocusHighlightEnabled(false);
         ImageView grid=new ImageView(this);
         grid.setImageResource(R.drawable.dock_apps);
-        int box=Math.round(height*.70f);
-        art.addView(grid,new FrameLayout.LayoutParams(box,box,Gravity.CENTER));
-
-        button.setOnClickListener(v->{v.requestFocusFromTouch();showApps();});
+        grid.setColorFilter(0xFFEBF3FF);
+        grid.setAlpha(.94f);
+        button.addView(grid,new FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER));
+        button.setOnClickListener(v->showApps());
         button.setOnFocusChangeListener((v,focused)->{
-            animateDockFocus(v,focused);
-            if(mirror!=null) mirror.align();
+            grid.setColorFilter(focused ? 0xFF77E6FF : 0xFFEBF3FF);
+            float scale=focused ? 1.16f : 1f;
+            grid.animate().scaleX(scale).scaleY(scale).alpha(focused ? 1f : .94f).setDuration(150).start();
         });
         return button;
     }
@@ -2432,6 +2480,10 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void startVideoWallpaper() {
+        startVideoWallpaper(false);
+    }
+
+    private void startVideoWallpaper(boolean verifyCadence) {
         if (!homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
         SceneCatalog.Scene scene = weatherSceneActive ? weatherVideo : homeVideo;
         if (wallpaperIndex == RIVENDELL_WALLPAPER && scene == null) {
@@ -2457,11 +2509,26 @@ public class MainActivity extends LocalizedActivity {
                     syncMenuBackdrop();
                     if (checkVideoOutput && homeVisible) {
                         checkVideoOutput = false;
-                        videoCadence = new WallpaperCadence(() -> {
+                        boolean xiaomi = WallpaperCadence.isXiaomi(Build.MODEL, Build.VERSION.SDK_INT);
+                        videoCadence = new WallpaperCadence(xiaomi, () -> {
                             if (!homeVisible || videoPlayer != source || !usesVideo()) return;
-                            stopVideoWallpaper();
-                            startVideoWallpaper();
+                            if (xiaomi) {
+                                float rate = getWindowManager().getDefaultDisplay().getRefreshRate();
+                                if (rate < 59 || rate > 61 || !foreground || holdBackdrop()) return;
+                                android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+                                params.preferredRefreshRate = rate;
+                                getWindow().setAttributes(params);
+                                // Keep the last frame on the same Surface during the handoff.
+                                releaseVideoPlayer();
+                                startVideoWallpaper(true);
+                            } else {
+                                stopVideoWallpaper();
+                                startVideoWallpaper();
+                            }
                         });
+                        videoCadence.start();
+                    } else if (verifyCadence && homeVisible && videoCadence == null) {
+                        videoCadence = new WallpaperCadence(true, null);
                         videoCadence.start();
                     }
                 }
@@ -2492,6 +2559,7 @@ public class MainActivity extends LocalizedActivity {
             if (videoPlayer == player) videoPlayer = null;
             player.release();
             videoWallpaper.setVisibility(View.GONE);
+            if (verifyCadence) wallpaper.setVisibility(View.VISIBLE);
             if (weatherSceneActive) showBuiltInWeather();
         }
     }

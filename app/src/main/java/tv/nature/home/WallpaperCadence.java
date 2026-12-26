@@ -3,17 +3,26 @@ package tv.nature.home;
 import android.util.Log;
 import android.view.Choreographer;
 
-/** Some Haier handoffs from 25 fps broadcasts keep UI callbacks on a slow clock.
- * Sample only on entry, once per visible session, never in a retry loop. */
+/** Check the UI clock after the video surface starts. A recovery gets one
+ * verification sample, never another recovery in the same visible session. */
 final class WallpaperCadence implements Choreographer.FrameCallback {
     private final Runnable recover;
+    private final boolean xiaomi;
     private long previous;
-    private int count, late;
+    private int count, late, atFifty;
 
-    WallpaperCadence(Runnable recover) { this.recover = recover; }
+    WallpaperCadence(boolean xiaomi, Runnable recover) {
+        this.xiaomi = xiaomi;
+        this.recover = recover;
+    }
+
+    static boolean isXiaomi(String model, int sdk) {
+        return sdk == 28 && "MiTV-MSSP1".equalsIgnoreCase(model);
+    }
 
     static boolean applies(String model, int sdk) {
-        return sdk == 34 && "Haier MatrixTV AEL".equalsIgnoreCase(model.replace('_', ' '));
+        return isXiaomi(model, sdk)
+                || (sdk == 34 && "Haier MatrixTV AEL".equalsIgnoreCase(model.replace('_', ' ')));
     }
 
     void start() { Choreographer.getInstance().postFrameCallbackDelayed(this, 350); }
@@ -22,10 +31,13 @@ final class WallpaperCadence implements Choreographer.FrameCallback {
 
     @Override public void doFrame(long now) {
         if (previous != 0) {
-            if (now - previous > 18_500_000L) late++;
+            long delta = now - previous;
+            if (delta > 18_500_000L) late++;
+            if (delta >= 19_000_000L && delta <= 21_000_000L) atFifty++;
             if (++count == 12) {
-                Log.d("KassatkaMotion", "Wallpaper slow frames " + late + "/" + count);
-                if (late >= 9) recover.run();
+                Log.d("KassatkaMotion", "Wallpaper " + (recover == null ? "recheck" : "check")
+                        + " slow=" + late + " 50Hz=" + atFifty + "/" + count);
+                if (recover != null && (xiaomi ? atFifty >= 10 : late >= 9)) recover.run();
                 return;
             }
         }

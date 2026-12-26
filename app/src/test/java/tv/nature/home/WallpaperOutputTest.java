@@ -35,12 +35,33 @@ public class WallpaperOutputTest {
     @Test public void haierVideo(){ run("Haier MatrixTV AEL",6,true); }
     @Test public void haierPhoto(){ run("Haier MatrixTV AEL",0,true); }
     @Test public void otherVideo(){ run("Other",6,false); }
+    @Test @Config(sdk=28) public void xiaomiVideo(){ run("MiTV-MSSP1",6,true); }
+    @Test public void sameModelDifferentSdk(){ run("MiTV-MSSP1",6,false); }
+
+    @Test public void xiaomiRecoversOnlyFromSteadyFiftyHertz() {
+        for (long step : new long[]{16_666_667L,20_000_000L,33_333_333L,40_000_000L}) {
+            for (int frames : new int[]{9,10,12}) {
+                int[] attempts = {0};
+                for (WallpaperCadence probe : new WallpaperCadence[]{
+                        new WallpaperCadence(true, () -> attempts[0]++),
+                        new WallpaperCadence(true, null)}) {
+                    long t=1;
+                    for (int i=0; i<=12; i++) {
+                        probe.doFrame(t);
+                        probe.cancel();
+                        t += i < frames ? step : 16_666_667L;
+                    }
+                }
+                assertEquals(step == 20_000_000L && frames>=10 ? 1 : 0, attempts[0]);
+            }
+        }
+    }
 
     @Test public void onlySustainedSlownessRecovers() {
         assertFalse(WallpaperCadence.applies("Haier MatrixTV AEL", 28));
         for (int slow : new int[]{0, 1, 8, 9, 12}) {
             int[] recovered = {0};
-            WallpaperCadence probe = new WallpaperCadence(() -> recovered[0]++);
+            WallpaperCadence probe = new WallpaperCadence(false, () -> recovered[0]++);
             long t = 1;
             for (int i=0; i<=12; i++) {
                 probe.doFrame(t);
@@ -52,7 +73,7 @@ public class WallpaperOutputTest {
     }
 
     @Test public void cancelBeforeFirstFrame() {
-        WallpaperCadence probe = new WallpaperCadence(() -> fail("late restart"));
+        WallpaperCadence probe = new WallpaperCadence(false, () -> fail("late restart"));
         probe.start();
         probe.cancel();
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(2,TimeUnit.SECONDS);

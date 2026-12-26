@@ -19,6 +19,17 @@ final class TileSurface extends FrameLayout {
         setClipToOutline(true);
     }
 
+    void removeUnderlay() {
+        // Keep clipping independent of the fill. At fractional focus scales a
+        // separately antialiased dark fill can show through an opaque image.
+        setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(android.view.View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),radius);
+            }
+        });
+        setBackground(null);
+    }
+
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
         corners = null;

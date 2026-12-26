@@ -73,7 +73,7 @@ final class AppIconLoader {
             if (cached != null) return cached;
             Drawable source = packages.getDrawable(pkg, resource, appInfo);
             if (source == null || source.getIntrinsicWidth() <= source.getIntrinsicHeight()) return null;
-            Bitmap bitmap = render(source, 480, 270);
+            Bitmap bitmap = render(source, 480, 270, true);
             cache.put(key, bitmap);
             return bitmap;
         } catch (RuntimeException | PackageManager.NameNotFoundException failure) {
@@ -82,6 +82,10 @@ final class AppIconLoader {
     }
 
     static Bitmap render(Drawable source, int maxWidth, int maxHeight) {
+        return render(source,maxWidth,maxHeight,false);
+    }
+
+    private static Bitmap render(Drawable source, int maxWidth, int maxHeight, boolean banner) {
         int width = source.getIntrinsicWidth();
         int height = source.getIntrinsicHeight();
         // Avoid enlarging a raster into the cache only to shrink it again in ImageView.
@@ -107,8 +111,23 @@ final class AppIconLoader {
         source.setBounds(0, 0, width, height);
         source.setFilterBitmap(true);
         source.draw(new Canvas(bitmap));
+        if (banner) markOpaqueBanner(bitmap);
         bitmap.prepareToDraw();
         return bitmap;
+    }
+
+    // Rasterizing into ARGB_8888 loses the source's opacity flag. Check once on
+    // the icon worker, before caching, including resources with transparent logos.
+    static void markOpaqueBanner(Bitmap bitmap) {
+        int w=bitmap.getWidth(), h=bitmap.getHeight();
+        if (!bitmap.hasAlpha()) return;
+        int[] strip=new int[w*16];
+        for(int y=0;y<h;y+=16) {
+            int rows=Math.min(16,h-y);
+            bitmap.getPixels(strip,0,w,0,y,w,rows);
+            for(int i=0;i<w*rows;i++) if ((strip[i]>>>24)!=255) return;
+        }
+        bitmap.setHasAlpha(false);
     }
 
     // The result belongs to one press. Never wait for the icon queue or reuse it across launches.
