@@ -11,13 +11,13 @@
 
 <p align="center">
   <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.0 for Android TV"></a>&nbsp;
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 16-second tour"></a>
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4?v=4.0"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second Kassatka TV 4.0 tour"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.0">Kassatka TV 4.0</a></strong> · Android 8.0 and up · One APK, 6.9 MB<br>
   Try it without changing your default launcher.<br>
-  <sub>The video tour shows an earlier version. Some menus look different in 4.0.</sub>
+  <sub>Recorded on a Haier TV running Android 14, with English and Russian captions.</sub>
 </p>
 
 ## Put your favorites first

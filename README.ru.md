@@ -11,13 +11,13 @@
 
 <p align="center">
   <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.0 для Android TV"></a>&nbsp;
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-ru.svg" width="155" height="46" alt="Смотреть обзор, 16 секунд"></a>
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4?v=4.0"><img src="media/tour-ru.svg" width="155" height="46" alt="Смотреть обзор Кассатка-ТВ 4.0, 24 секунды"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.0">Кассатка-ТВ 4.0</a></strong> · Android 8.0 и новее · Один APK, 6,9 МБ<br>
   Попробуйте без смены главного экрана.<br>
-  <sub>Видеообзор снят до выхода 4.0. Некоторые меню теперь выглядят иначе.</sub>
+  <sub>Обзор записан на телевизоре Haier с Android 14. Подсказки на русском и английском.</sub>
 </p>
 
 ## Любимые приложения
