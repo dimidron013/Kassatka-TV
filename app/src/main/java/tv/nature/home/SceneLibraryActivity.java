@@ -227,7 +227,14 @@ public class SceneLibraryActivity extends LocalizedActivity {
                 +"   ·   "+size(s.bytes)+"   ·   "+(s.audio?UiLanguage.text(R.string.ui_with_sound,"Со звуком"):UiLanguage.text(R.string.ui_muted,"Без звука"))
                 +"\n"+(roles.isEmpty()?(s.ready(this)?UiLanguage.text(R.string.ui_downloaded_to_tv,"Скачано на ТВ"):UiLanguage.text(R.string.ui_available_to_download,"Доступно для загрузки")):roles));
     }
+    private int pageDepth=-1;
     private void clear(String caption) {
+        int depth=confirm || confirmBulk ? 2 : details ? 1 : 0;
+        if (pageDepth>=0 && depth!=pageDepth) {
+            if (depth==2) TvMotion.pop(scroll);
+            else TvMotion.slide(scroll,depth<pageDepth);
+        }
+        pageDepth=depth;
         breakdown.setVisibility(View.GONE);
         message.setText("");
         hero.setVisibility(View.VISIBLE);

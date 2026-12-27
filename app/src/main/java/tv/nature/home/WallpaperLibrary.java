@@ -53,6 +53,7 @@ final class WallpaperLibrary {
     private final File directory;
     private final List<Entry> entries = new ArrayList<>();
     private final Set<Integer> hidden = new HashSet<>();
+    private String loadedHidden;
 
     WallpaperLibrary(Context context) {
         this.context = context.getApplicationContext();
@@ -60,10 +61,19 @@ final class WallpaperLibrary {
         reload();
     }
 
+    synchronized void refresh() {
+        // Custom files still need their existence checked after an external activity.
+        SharedPreferences p = prefs();
+        if (entries.isEmpty() && "[]".equals(p.getString(KEY, "[]"))
+                && p.getString(HIDDEN_KEY, "3,4").equals(loadedHidden)) return;
+        reload();
+    }
+
     synchronized void reload() {
         entries.clear();
         hidden.clear();
         String savedHidden = prefs().getString(HIDDEN_KEY, "3,4");
+        loadedHidden = savedHidden;
         for (String item : savedHidden.split(",")) {
             try {
                 int index = Integer.parseInt(item.trim());
@@ -107,7 +117,8 @@ final class WallpaperLibrary {
         List<String> values = new ArrayList<>();
         for (int hiddenIndex : hidden) values.add(Integer.toString(hiddenIndex));
         java.util.Collections.sort(values);
-        prefs().edit().putString(HIDDEN_KEY, android.text.TextUtils.join(",", values)).apply();
+        loadedHidden = android.text.TextUtils.join(",", values);
+        prefs().edit().putString(HIDDEN_KEY, loadedHidden).apply();
     }
 
     synchronized int validIndex(int index) {

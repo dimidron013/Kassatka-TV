@@ -179,6 +179,11 @@ final class HomeControls extends FrameLayout {
 
     View settingsButton() { return rows[SETTINGS]; }
 
+    View detachCard() {
+        removeView(card);
+        return card;
+    }
+
     void park() {
         dispose();
         parked=rows[SETTINGS].isFocused();

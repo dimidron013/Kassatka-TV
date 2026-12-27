@@ -25,6 +25,18 @@ public class LiveWallpaperTest {
     }
     private LinearLayout rows(WallpaperLibraryActivity a) { return getField(a,"rows"); }
 
+    @Test public void backRestoresSelectedWallpaperWithoutApplyingIt() {
+        var panel=Robolectric.buildActivity(WallpaperLibraryActivity.class).setup();
+        var library=panel.get();
+        View item=rows(library).getChildAt(6);
+        assertTrue(item.requestFocusFromTouch());
+        assertTrue(item.performClick());
+        library.onBackPressed();
+        assertTrue(rows(library).getChildAt(6).hasFocus());
+        assertEquals(3,prefs.getInt("wallpaper_index",-1));
+        panel.pause().stop().destroy();
+    }
+
     @Test public void dimChangesImmediatelyWithoutChangingTheSceneOrClock() {
         var home = Robolectric.buildActivity(MainActivity.class).setup();
         ImageView photo = getField(home.get(),"wallpaper");

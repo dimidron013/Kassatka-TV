@@ -118,6 +118,11 @@ public class MainActivity extends LocalizedActivity {
     };
     private final Runnable refreshStatus = new Runnable() {
         @Override public void run() {
+            if (deferStatus && foreground && settingsPanel==null) {
+                deferStatus=false;
+                bindResumeShelf(getPreferences(MODE_PRIVATE));
+                scheduleContext();
+            }
             updateNetworkStatus();
             checkVisibleHome();
             maybeFetchWeather();
@@ -333,12 +338,26 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean checkVideoOutput;
+    private boolean checkAfterLaunch;
     private WallpaperCadence videoCadence;
+    private boolean videoStartPending;
+    private final Runnable resumeVideo = () -> {
+        videoStartPending = false;
+        startVideoWallpaper();
+    };
 
     @Override protected void onStart() {
         super.onStart();
         homeVisible = true;
         checkVideoOutput = WallpaperCadence.applies(Build.MODEL, Build.VERSION.SDK_INT);
+        checkAfterLaunch = launchedTile && canShowHomeChrome();
+        // The player can evict the poster texture while Home is stopped.
+        // Keep the normal upload path on MiTV Android 9 with its slow first swap.
+        if (checkAfterLaunch && !WallpaperCadence.isXiaomi(Build.MODEL, Build.VERSION.SDK_INT)
+                && wallpaper.getDrawable() instanceof BitmapDrawable) {
+            Bitmap poster = ((BitmapDrawable) wallpaper.getDrawable()).getBitmap();
+            if (poster != null && !poster.isRecycled()) poster.prepareToDraw();
+        }
     }
 
     @Override protected void onResume() {
@@ -352,10 +371,19 @@ public class MainActivity extends LocalizedActivity {
                 ? new HomeFrameSample(getWindow(),handler,UsageStats.get(this),motion) : null;
         // A translucent destination can return without stopping the home window.
         if (launchedTile) cancelPendingLaunch();
-        refreshApplications();
-        wallpaperLibrary.reload();
         SharedPreferences wallpaperPreferences = getPreferences(MODE_PRIVATE);
-        if (settingsPanel==null) bindResumeShelf(wallpaperPreferences);
+        boolean returningHome = launchedTile && canShowHomeChrome();
+        if (returningHome) {
+            refreshShelfIfChanged(wallpaperPreferences, TextUtils.join(",", favorites));
+            wallpaperLibrary.refresh();
+        } else {
+            refreshApplications();
+            wallpaperLibrary.reload();
+        }
+        // Avoid provider queries during window handoff. An immediate Up still
+        // binds the shelf synchronously via dispatchKeyEvent.
+        deferStatus=returningHome;
+        if (settingsPanel==null && !returningHome) bindResumeShelf(wallpaperPreferences);
         applyWeatherPreferences(wallpaperPreferences);
         if (canShowHomeChrome()) {
             homeContent.setVisibility(View.VISIBLE);
@@ -366,7 +394,7 @@ public class MainActivity extends LocalizedActivity {
         if (launchedTile) {
             launchedTile=false;
             if (appsPanel!=null) TvMotion.page(appsPanel);
-            else if (canShowHomeChrome()) TvMotion.page(homeContent);
+            else if (canShowHomeChrome()) TvMotion.returnHome(homeDock);
         }
         scheduleContext();
         scheduleDockHide();
@@ -385,11 +413,18 @@ public class MainActivity extends LocalizedActivity {
         if (wallpaperMotion!=null && wallpaperMotion.isPaused()) wallpaperMotion.resume();
         if (weatherParticles != null) weatherParticles.setActive(true);
         if (weatherSceneActive && weatherVideo==null) startWeatherSceneMotion();
-        if (usesVideo()) startVideoWallpaper();
+        if (usesVideo()) {
+            if (returningHome && videoPlayer == null && !videoStartPending) {
+                // Leave the poster in place while the returning window draws its first frames.
+                videoStartPending = true;
+                root.postOnAnimationDelayed(resumeVideo, TvMotion.RETURN_MS + 80L);
+            } else startVideoWallpaper();
+        }
         syncMenuBackdrop();
         if (settingsPanel==null) scheduleWallpaperRotation();
         handler.removeCallbacks(refreshStatus);
         if (settingsPanel!=null) settingsPanel.resume();
+        else if (returningHome) handler.postDelayed(refreshStatus, TvMotion.RETURN_MS + 120L);
         else refreshStatus.run();
     }
 
@@ -426,6 +461,8 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onPause() {
+        if (launchedTile && canShowHomeChrome() && root.findFocus() instanceof HomeTile)
+            lastDockFocus=root.findFocus();
         dismissSettingsHint();
         if(settingsMorph!=null) settingsMorph.finish();
         closeControls();
@@ -570,6 +607,11 @@ public class MainActivity extends LocalizedActivity {
         } else next = store.forRole(SceneStore.HOME);
         return current == null ? next != null : next == null
                 || !current.id.equals(next.id) || !current.sha.equals(next.sha);
+    }
+
+    static void nestedWindowReady(android.content.ComponentName target) {
+        MainActivity home=currentHome.get();
+        if (home!=null && home.settingsPanel!=null) home.settingsPanel.nestedWindowReady(target);
     }
 
     static void setWallpaperLibraryVisible(boolean visible) {
@@ -888,8 +930,9 @@ public class MainActivity extends LocalizedActivity {
                 return;
             }
             catalogVisibility = null;
-            panels.dismiss(root,appsPanel);
+            panels.dismiss(root,appsPanel,true);
             appsPanel = null;
+            releaseBackdropAfter(TvMotion.CATALOG_CLOSE_MS);
             homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
             if (favoritesDirty) {
                 favoritesDirty = false;
@@ -902,9 +945,12 @@ public class MainActivity extends LocalizedActivity {
                 if (fromApps) lastDockFocus = appsAction;
             }
             if (canShowHomeChrome()) {
+                TvMotion.reset(homeContent);
                 homeContent.setVisibility(View.VISIBLE);
                 resetHomeChrome();
-                TvMotion.enter(homeContent);
+                // Fade the two narrow strips, not another full-screen texture behind the grid.
+                TvMotion.enter(homeStatus);
+                TvMotion.enter(homeDock);
             } else TvMotion.reset(homeContent);
             scheduleDockHide();
         }
@@ -959,11 +1005,8 @@ public class MainActivity extends LocalizedActivity {
         return found;
     }
 
-    private void refreshSettingsShelf(SharedPreferences prefs) {
-        // Imports may replace favorites while the panel is open. Leave the live
-        // list alone on an ordinary Back instead of clearing and parsing it again.
-        String previous=favoritesAtSettingsOpen;
-        favoritesAtSettingsOpen=null;
+    private void refreshShelfIfChanged(SharedPreferences prefs,String previous) {
+        // Imports may replace favorites. Otherwise check package availability off the UI thread.
         if (!TextUtils.equals(previous,prefs.getString("favorite_packages",null))
                 || reflectionEnabled!=TileReflection.enabled(prefs)) {
             refreshApplications();
@@ -984,7 +1027,8 @@ public class MainActivity extends LocalizedActivity {
                         && shown.equals(shelfPackages) && movingTile==null && pendingLaunch==null)
                     refreshApplications();
             });
-        },(settingsOrigin!=null?SettingsMorph.FOLD_MS:TvMotion.FOCUS_MS)+80L);
+        },launchedTile ? TvMotion.RETURN_MS + 240L
+                : (settingsOrigin!=null?SettingsMorph.FOLD_MS:TvMotion.FOCUS_MS)+80L);
     }
 
     private void refreshApplications() {
@@ -1114,7 +1158,7 @@ public class MainActivity extends LocalizedActivity {
         base.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(tileMenu,new FrameLayout.LayoutParams(-1,-1));
         tileMenu.requestFocus();
-        TvMotion.enter(tileMenu);
+        TvMotion.pop(tileMenu);
     }
 
     private void beginMove(View caller,String pkg) {
@@ -1133,6 +1177,8 @@ public class MainActivity extends LocalizedActivity {
         if (appsPanel!=null) {
             appsPanel.setVisibility(View.INVISIBLE);
             TvMotion.reset(homeContent);
+            TvMotion.reset(homeStatus);
+            TvMotion.reset(homeDock);
             homeContent.setVisibility(View.VISIBLE);
             homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         }
@@ -1305,7 +1351,8 @@ public class MainActivity extends LocalizedActivity {
             frameSample=frameSample==null
                     ? new HomeFrameSample(getWindow(),handler,UsageStats.get(this),motion) : null;
         }
-        refreshSettingsShelf(prefs);
+        refreshShelfIfChanged(prefs,favoritesAtSettingsOpen);
+        favoritesAtSettingsOpen=null;
         deferStatus=true;
         if(returnToCenter) {
             // The dock is already parked behind the controls. Restoring Home focus
@@ -1450,14 +1497,14 @@ public class MainActivity extends LocalizedActivity {
         discardSettingsOrigin();
         HomeControls current=controls;
         controls=null;
-        syncMenuBackdrop();
+        releaseBackdropAfter(TvMotion.PANEL_CLOSE_MS);
         current.dispose();
         current.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         dimDockForControls();
         centerButton.setSelected(false);
         centerButton.requestFocusFromTouch();
-        panels.dismiss(root,current);
+        panels.dismissControls(root,current);
         scheduleDockHide();
         scheduleHomeScreensaver();
         scheduleWallpaperRotation();
@@ -1581,10 +1628,18 @@ public class MainActivity extends LocalizedActivity {
         weatherParticles = new WeatherParticlesView(this);
         root.addView(weatherParticles, new FrameLayout.LayoutParams(-1, -1));
 
+        // The tint varies only vertically. Sample a single column instead of
+        // evaluating a five-stop gradient across the whole screen on every frame.
         View scrim = new View(this);
         GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x33000000, 0x08000000, 0x08000000, 0x2106111C, 0xA3050B15});
-        scrim.setBackground(fade);
+        int height=Math.max(1,getResources().getDisplayMetrics().heightPixels);
+        Bitmap strip=Bitmap.createBitmap(1,height,Bitmap.Config.ARGB_8888);
+        fade.setBounds(0,0,1,height);
+        fade.draw(new Canvas(strip));
+        BitmapDrawable shade=new BitmapDrawable(getResources(),strip);
+        shade.setFilterBitmap(true);
+        scrim.setBackground(shade);
         root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         wallpaperDim = new View(this);
         appliedDim = -1;
@@ -1914,7 +1969,7 @@ public class MainActivity extends LocalizedActivity {
         lastDockFocus = getCurrentFocus();
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         panels.clear(root);
-        if (homeContent.isShown()) TvMotion.hideHome(homeContent);
+        if (homeContent.isShown()) TvMotion.hideHome(homeContent,homeStatus,homeDock);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(32), dp(21), dp(32), dp(22));
@@ -1994,7 +2049,7 @@ public class MainActivity extends LocalizedActivity {
             CharSequence label = item.loadLabel(getPackageManager());
             String name = label == null ? "" : label.toString().trim();
             if (name.isEmpty()) name = systemAppName(pkg);
-            CatalogTile card = new CatalogTile(this, pkg, name, false, iconLoader);
+            CatalogTile card = new CatalogTile(this, item.activityInfo, name, iconLoader);
             card.setTag(pkg);
             card.setOnClickListener(v -> {
                 if (visibility.managing) {
@@ -2018,7 +2073,8 @@ public class MainActivity extends LocalizedActivity {
         FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-1, -1);
         root.addView(panel, fp);
         appsPanel = panel;
-        TvMotion.enter(panel);
+        syncMenuBackdrop();
+        TvMotion.catalog(root,panel,appsAction);
         if (initialEdit) renderFavoriteStrip(favoriteStrip, status,
                 toggleButton, grid, moving, moveStart, initialFocusPackage);
         updateEditorFocusLinks(toggleButton, grid, favoriteStrip, initialEdit);
@@ -2076,6 +2132,7 @@ public class MainActivity extends LocalizedActivity {
                 MainActivity.this.onBackPressed();
                 openSettings(false);
                 settingsFromCatalog=settingsPanel!=null;
+                if (settingsFromCatalog) TvMotion.pop(settingsPanel.motionCard());
             });
             manageButton = button(top, UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
             shown = button(top, UiLanguage.text(R.string.ui_in_catalog,"В каталоге"));
@@ -2485,7 +2542,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void startVideoWallpaper(boolean verifyCadence) {
-        if (!homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
+        if (videoStartPending || !homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
         SceneCatalog.Scene scene = weatherSceneActive ? weatherVideo : homeVideo;
         if (wallpaperIndex == RIVENDELL_WALLPAPER && scene == null) {
             videoWallpaper.setVisibility(View.GONE);
@@ -2527,10 +2584,11 @@ public class MainActivity extends LocalizedActivity {
                                 startVideoWallpaper();
                             }
                         });
-                        videoCadence.start();
+                        videoCadence.start(checkAfterLaunch);
+                        checkAfterLaunch = false;
                     } else if (verifyCadence && homeVisible && videoCadence == null) {
                         videoCadence = new WallpaperCadence(true, null);
-                        videoCadence.start();
+                        videoCadence.start(false);
                     }
                 }
                 return false;
@@ -2571,8 +2629,23 @@ public class MainActivity extends LocalizedActivity {
                 || custom != null && custom.video;
     }
 
+    private boolean backdropExiting;
+    private final Runnable finishBackdropExit = () -> {
+        backdropExiting=false;
+        syncMenuBackdrop();
+    };
+
+    // Restarting the decoder competes with the last composites, especially on Android 9.
+    // Always recheck the current panel: Back followed by OK can reopen it immediately.
+    private void releaseBackdropAfter(int duration) {
+        handler.removeCallbacks(finishBackdropExit);
+        backdropExiting=foreground && ValueAnimator.areAnimatorsEnabled();
+        if (backdropExiting) handler.postDelayed(finishBackdropExit,duration+48L);
+        else syncMenuBackdrop();
+    }
+
     private boolean holdBackdrop() {
-        return (controls != null || settingsPanel != null)
+        return (controls != null || settingsPanel != null || appsPanel != null || backdropExiting)
                 && !wallpaperLibraryVisible && !sceneLibraryVisible;
     }
 
@@ -2618,6 +2691,10 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void stopVideoWallpaper() {
+        if (videoStartPending) {
+            root.removeCallbacks(resumeVideo);
+            videoStartPending = false;
+        }
         releaseVideoPlayer();
         if (wallpaper != null) wallpaper.setVisibility(View.VISIBLE);
         if (videoWallpaper != null) videoWallpaper.setVisibility(View.GONE);

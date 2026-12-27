@@ -29,7 +29,12 @@ final class CatalogTile extends FrameLayout {
 
     CatalogTile(Context context, String pkg, String name, boolean compact, AppIconLoader loader) {
         this(context,name,compact);
-        loader.loadCatalogTile(this,pkg);
+        loader.loadCatalogTile(this,pkg,null);
+    }
+
+    CatalogTile(Context context, android.content.pm.ActivityInfo activity, String name, AppIconLoader loader) {
+        this(context,name,false);
+        loader.loadCatalogTile(this,activity.packageName,activity);
     }
 
     static CatalogTile settings(Context context) {
@@ -62,19 +67,24 @@ final class CatalogTile extends FrameLayout {
         outline.setBackground(ring);
         outline.setVisibility(INVISIBLE);
         LayoutParams frame = new LayoutParams(-1, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        frame.topMargin = dp(4) - stroke;
         addView(outline, frame);
         GradientDrawable fill = new GradientDrawable();
         fill.setColor(NEUTRAL);
         surface = new TileSurface(context, radius, fill);
         LayoutParams art = new LayoutParams(-1, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        art.topMargin = dp(4);
         addView(surface, art);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        int border = 2 * dp(4);
-        int available = MeasureSpec.getSize(heightSpec) - border - (compact ? 0 : dp(24));
+        int inset = dp(4);
+        int border = 2 * inset;
+        int slot = MeasureSpec.getSize(heightSpec);
+        // The focused outline rises most during takeoff, while the tile is stretched.
+        // Use the spare space below the banner so any row can jump at the scroll edge.
+        int top = compact ? inset : Math.max(inset, (int) Math.ceil(slot * .125f) + stroke);
+        ((LayoutParams) surface.getLayoutParams()).topMargin = top;
+        ((LayoutParams) outline.getLayoutParams()).topMargin = top - stroke;
+        int available = slot - Math.max(border + (compact ? 0 : dp(24)), top + inset);
         int width = Math.max(1, Math.min(MeasureSpec.getSize(widthSpec) - border,
                 Math.round(available * 16f / 9f)));
         int height = Math.round(width * 9f / 16f);

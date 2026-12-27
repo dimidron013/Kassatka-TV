@@ -110,7 +110,15 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         super.onStop();
     }
 
+    private int previousScreen=-1;
+    private int libraryFocus;
     private void frame(String title, String description) {
+        if (previousScreen==0 && screen!=0 && rows!=null) {
+            libraryFocus=Math.max(0,rows.indexOfChild(rows.getFocusedChild()));
+        }
+        boolean entering=previousScreen>=0 && previousScreen!=screen;
+        boolean returning=screen==0 || screen==1 && previousScreen==2 || screen==3 && previousScreen==4;
+        previousScreen=screen;
         root.removeAllViews();
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -133,6 +141,8 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         scroll.setFillViewport(false);
         scroll.setVerticalScrollBarEnabled(false);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (screen==4) TvMotion.pop(scroll);
+        else if (entering) TvMotion.slide(scroll,returning);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setClipChildren(false);
@@ -187,7 +197,10 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
                 });
             }
         }
-        rows.getChildAt(0).requestFocusFromTouch();
+        View target=rows.getChildAt(libraryFocus);
+        if (target==null || !target.isFocusable()) target=rows.getChildAt(0);
+        target.requestFocusFromTouch();
+        libraryFocus=0;
     }
 
     private void showBuiltin(int index) {

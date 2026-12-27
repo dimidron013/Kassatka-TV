@@ -19,7 +19,7 @@ import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
+
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -36,7 +36,7 @@ final class SettingsPanel extends ContextWrapper {
     private LinearLayout card, options;
     private TextView title, description;
     private DolphinMark dolphins;
-    private ScrollView scroll;
+    private MenuScrollView scroll;
     private int page = -1;
     private View returnFocus;
     private SettingsCopy.Plan importPlan;
@@ -86,7 +86,7 @@ final class SettingsPanel extends ContextWrapper {
 
     LinearLayout motionCard() { return card; }
     DolphinMark motionMark() { return dolphins; }
-    boolean atRoot() { return page<0 && setup==null && !busy; }
+    boolean atRoot() { return page<0 && setup==null && languages==null && !busy; }
 
     void show(FrameLayout parent, boolean visibilityReturn) {
         FrameLayout root = new FrameLayout(this);
@@ -177,6 +177,33 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private MenuScrollView staged;
+    private MenuScrollView outgoing;
+
+    private void retirePage() {
+        if (outgoing==null) return;
+        outgoing.animate().cancel();
+        ((FrameLayout)scroll.getParent()).getOverlay().remove(outgoing);
+        outgoing=null;
+    }
+
+    private void replacePage(MenuScrollView incoming) {
+        FrameLayout viewport=(FrameLayout)scroll.getParent();
+        cancelPageMotion();
+        MenuScrollView old=scroll;
+        viewport.removeView(old);
+        scroll=incoming;
+        options=(SettingsList)scroll.getChildAt(0);
+        scroll.setVisibility(View.VISIBLE);
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled() || !viewport.isShown()) return;
+        // Transfer only the old list to a non-interactive overlay. It cannot
+        // receive a second OK or participate in focus search during the fade.
+        outgoing=old;
+        viewport.getOverlay().add(old);
+        old.animate().alpha(0).translationX(-TvMotion.direction(old,goingBack)*dp(22))
+                .setDuration(155).setInterpolator(TvMotion.EASE).withEndAction(()->{
+                    if (outgoing==old) retirePage();
+                }).start();
+    }
 
     private final Runnable prepareHome = () -> {
         if (closed || setup!=null || page>=0 || staged!=null || !options.isShown()
@@ -212,11 +239,7 @@ final class SettingsPanel extends ContextWrapper {
         if (staged==null) return false;
         FrameLayout viewport=(FrameLayout)scroll.getParent();
         if (use && staged.isLaidOut()) {
-            cancelPageMotion();
-            viewport.removeView(scroll);
-            scroll=staged;
-            options=(SettingsList)scroll.getChildAt(0);
-            scroll.setVisibility(View.VISIBLE);
+            replacePage(staged);
             staged=null;
             return true;
         }
@@ -246,9 +269,15 @@ final class SettingsPanel extends ContextWrapper {
         returnFocus = null;
         homeStatus = null;
         boolean prepared=takeStagedHome(homeTransition && section==0);
-        if (!prepared) options.removeAllViews();
+        String name=page < 0 ? UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ") : sections[page];
+        if (!prepared) {
+            // Callers retain the active scroller when changing sections. Only
+            // the already laid out Home page replaces it.
+            cancelPageMotion();
+            options.removeAllViews();
+        }
         scroll.scrollTo(0,0);
-        pageTitle(page < 0 ? UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ") : sections[page], homeTransition);
+        pageTitle(name);
         if (section!=0) description.setText(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"));
         switch (section) {
             case 0: homeOptions(); break;
@@ -292,37 +321,18 @@ final class SettingsPanel extends ContextWrapper {
         if (section<=0) options.postOnAnimationDelayed(prepareRows,homeTransition ? 300 : 80);
     }
 
-    private void pageTitle(String name) {
-        pageTitle(name, false);
-    }
-
     private void cancelPageMotion() {
+        retirePage();
         scroll.animate().cancel();
-        scroll.setLayerType(View.LAYER_TYPE_NONE, null);
+        scroll.setTranslationX(0);
+        scroll.setScaleX(1);
+        scroll.setScaleY(1);
+        scroll.setAlpha(1);
     }
 
-    private void pageTitle(String name, boolean homeTransition) {
-        if (options.isLaidOut() && !name.contentEquals(title.getText())) {
-            scroll.animate().cancel();
-            scroll.setLayerType(View.LAYER_TYPE_NONE, null);
-            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                int direction=goingBack?-1:1;
-                if (scroll.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) direction=-direction;
-                scroll.setTranslationX(direction*dp(18));
-                // Slide the long home page directly, without blending an offscreen viewport.
-                scroll.setAlpha(homeTransition ? 1f : .32f);
-                scroll.animate().translationX(0f).alpha(1f).setDuration(245)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator(1.35f))
-                        .withStartAction(()->android.util.Log.d("KassatkaMotion","Settings page start"))
-                        .withEndAction(()->{
-                            scroll.setLayerType(View.LAYER_TYPE_NONE, null);
-                            android.util.Log.d("KassatkaMotion","Settings page end");
-                        }).start();
-            } else {
-                scroll.setLayerType(View.LAYER_TYPE_NONE, null);
-                scroll.setTranslationX(0f);
-                scroll.setAlpha(1f);
-            }
+    private void pageTitle(String name) {
+        if ((outgoing!=null || scroll.isLaidOut()) && !name.contentEquals(title.getText())) {
+            TvMotion.slide(scroll,goingBack);
         }
         title.setText(name);
     }
@@ -361,11 +371,19 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void nested(Intent intent) {
+        if (nestedPending) return;
         returnFocus = options.findFocus();
-        contentRoot.setVisibility(View.INVISIBLE);
+        nestedPending=true;
+        android.content.ComponentName component=intent.getComponent();
+        if (component!=null && getPackageName().equals(component.getPackageName())) {
+            nestedTarget=component;
+            intent.putExtra(FROM_SETTINGS,true);
+        }
         try {
             startActivity(intent);
         } catch (RuntimeException error) {
+            nestedPending=false;
+            nestedTarget=null;
             contentRoot.setVisibility(View.VISIBLE);
             if (returnFocus!=null) returnFocus.requestFocus();
             returnFocus=null;
@@ -947,6 +965,7 @@ final class SettingsPanel extends ContextWrapper {
 
     private void editInput(HdmiInputs.Port port) {
         editingPort = port;
+        TvMotion.slide(scroll,false);
         options.removeAllViews();
         scroll.scrollTo(0,0);
         description.setText((UiLanguage.text(R.string.ui_system_name,"Системное имя ·") + " ") + port.label);
@@ -1366,6 +1385,7 @@ final class SettingsPanel extends ContextWrapper {
 
     private void confirmImport(SettingsCopy.Plan plan) {
         importPlan=plan;
+        TvMotion.pop(scroll);
         options.removeAllViews();
         scroll.scrollTo(0,0);
         description.setText(usbMode ? (UiLanguage.text(R.string.ui_restore_settings_from_usb,"Восстановить настройки из копии на USB?") + "\n")+usbFocus
@@ -1394,6 +1414,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void back() {
+        if (languages!=null) { closeLanguages(); return; }
         if (setup!=null) { setup.back(); return; }
         if (diagnosticsPage) {
             display(4,diagnosticsRow);
@@ -1485,7 +1506,26 @@ final class SettingsPanel extends ContextWrapper {
         });
     }
 
+    static final String FROM_SETTINGS="tv.nature.home.FROM_SETTINGS";
+    private boolean nestedPending;
+    private android.content.ComponentName nestedTarget;
+
+    // The host pauses before Android creates the next translucent window. Keep
+    // this card painted until its replacement has submitted the first frame.
+    void nestedWindowReady(android.content.ComponentName target) {
+        if (closed || !nestedPending || !target.equals(nestedTarget)) return;
+        card.animate().cancel();
+        card.animate().alpha(0).setDuration(155).setInterpolator(TvMotion.EASE)
+                .withEndAction(()->{
+                    if (nestedPending && target.equals(nestedTarget)) contentRoot.setVisibility(View.INVISIBLE);
+                }).start();
+    }
+
     void pause() {
+        if (nestedPending) {
+            cancelPageMotion();
+            if (nestedTarget==null) contentRoot.setVisibility(View.INVISIBLE);
+        }
         if (homeRequestPending()) homePaused=true;
         dolphins.setSwimming(false);
         if (updates!=null) updates.detach(this);
@@ -1529,6 +1569,13 @@ final class SettingsPanel extends ContextWrapper {
         if (homeRequestPending() && homePaused) finishHomeRequest("resume");
         if (setup!=null) setup.refresh();
         if (contentRoot != null) contentRoot.setVisibility(View.VISIBLE);
+        if (nestedPending) {
+            nestedPending=false;
+            nestedTarget=null;
+            card.animate().cancel();
+            card.setAlpha(1);
+            TvMotion.slide(scroll,true);
+        }
         if (returnFocus != null) {
             returnFocus.requestFocus();
             returnFocus = null;
@@ -1588,7 +1635,33 @@ final class SettingsPanel extends ContextWrapper {
         else display(cityOnly?0:4,cityOnly?cityRow:setupRow);
     }
 
-    void chooseLanguage() { UiLanguage.choose(host); }
+    private MenuScrollView languages;
+    private View languageOrigin;
+    private CharSequence previousTitle;
+
+    void chooseLanguage() {
+        if (languages!=null) return;
+        cancelPageMotion();
+        languageOrigin=scroll.findFocus();
+        previousTitle=title.getText();
+        title.setText(R.string.ui_choose_language);
+        languages=newScroller();
+        scroll.setVisibility(View.INVISIBLE);
+        ((FrameLayout)scroll.getParent()).addView(languages,-1,-1);
+        UiLanguage.choices(host,(LinearLayout)languages.getChildAt(0),this::closeLanguages);
+        TvMotion.slide(languages,false);
+    }
+
+    private void closeLanguages() {
+        languages.animate().cancel();
+        ((FrameLayout)scroll.getParent()).removeView(languages);
+        languages=null;
+        title.setText(previousTitle);
+        scroll.setVisibility(View.VISIBLE);
+        if (languageOrigin!=null) languageOrigin.requestFocusFromTouch();
+        languageOrigin=null;
+        TvMotion.slide(scroll,true);
+    }
 
     void setupPage(String name,String hint) {
         homeStatus=null;

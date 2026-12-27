@@ -16,8 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/Kassatka-TV-3.143.apk"><img src="media/download-ru.svg" width="218" height="48" alt="Скачать APK 3.143"></a><br>
-  <strong>3.143</strong> · Android 8.0+
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk"><img src="media/download-ru.svg" width="218" height="48" alt="Скачать APK 3.148"></a><br>
+  <strong>3.148</strong> · Android 8.0+
 </p>
 
 <p align="center">
@@ -26,6 +26,8 @@
 </p>
 
 [![Главный экран с шестью избранными приложениями и значком каталога под ними](media/home.png)](media/home.png)
+
+**[Новое в 3.148](https://github.com/dimidron013/Kassatka-TV/releases/tag/v3.148)** · Каталог повторно использует уже загруженные баннеры. В верхнем ряду оставили место для прыжка плитки. При возврате из приложения фокус остаётся на его плитке.
 
 ## Возможности
 
@@ -48,7 +50,7 @@
 
 ## Установка
 
-1. [Скачайте универсальный APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/Kassatka-TV-3.143.apk) и откройте его на телевизоре. Если Android запросит разрешение на установку из файлового менеджера, подтвердите его.
+1. [Скачайте универсальный APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk) и откройте его на телевизоре. Если Android запросит разрешение на установку из файлового менеджера, подтвердите его.
 2. Установите и откройте приложение **«Кассатка-ТВ»**. Выберите язык. Настройку погоды можно пропустить.
 3. Следуйте подсказкам, чтобы сделать Кассатку главным экраном. Можно оставить штатный экран и запускать Кассатку из списка приложений.
 
@@ -119,7 +121,7 @@
 <details>
 <summary><strong>Разработчикам</strong></summary>
 
-[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
+[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
 
 Исходный код распространяется по лицензии [GNU GPL v3](LICENSE).
 

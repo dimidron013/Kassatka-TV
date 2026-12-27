@@ -325,6 +325,33 @@ public class OptionsTest {
         ctrl.pause().stop().destroy();
     }
 
+    @Test public void internalWindowWaitsForItsOwnFirstFrameAndIgnoresLateCallbacks() {
+        var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=ctrl.get();
+        SettingsPanel panel=a.panel;
+        LinearLayout rows=getField(panel,"options");
+        rows.getChildAt(0).performClick();
+        View origin=rows.getChildAt(0);
+        origin.requestFocusFromTouch();
+        origin.performClick();
+        Intent child=shadowOf(a).getNextStartedActivity();
+        assertTrue(child.getBooleanExtra(SettingsPanel.FROM_SETTINGS,false));
+        ctrl.pause();
+        View surface=getField(panel,"contentRoot");
+        panel.nestedWindowReady(new ComponentName(a,DiagnosticsActivity.class));
+        assertEquals(View.VISIBLE,surface.getVisibility());
+        panel.nestedWindowReady(child.getComponent());
+        shadowOf(Looper.getMainLooper()).idleFor(500,java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(View.INVISIBLE,surface.getVisibility());
+        ctrl.resume().visible();
+        panel.nestedWindowReady(child.getComponent());
+        shadowOf(Looper.getMainLooper()).idleFor(500,java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals(View.VISIBLE,surface.getVisibility());
+        assertEquals(1f,panel.motionCard().getAlpha(),.001f);
+        assertSame(origin,rows.findFocus());
+        ctrl.pause().stop().destroy();
+    }
+
     @Test public void nestedReturn() {
         var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();
         var a=ctrl.get();

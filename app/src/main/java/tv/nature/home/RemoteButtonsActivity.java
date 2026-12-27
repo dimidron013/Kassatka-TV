@@ -334,6 +334,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setWindowAnimations(R.style.GlassSideMotion);
             window.setLayout(dp(430), fullHeight ? -1 : -2);
             window.setGravity(Gravity.RIGHT | Gravity.TOP);
         }

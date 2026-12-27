@@ -17,6 +17,11 @@ final class TvMotion {
     private static final PathInterpolator OUT = new PathInterpolator(.16f,.34f,.45f,1f);
     static final int JUMP_MS = 720;
     static final int FOCUS_MS = 155;
+    static final int RETURN_MS = 235;
+    static final int PAGE_MS = 255;
+    static final int CATALOG_CLOSE_MS = 340;
+    static final int PANEL_CLOSE_MS = 160;
+    static final PathInterpolator FLOW = new PathInterpolator(.36f,0f,.20f,1f);
     static final String MODE="tile_launch_motion";
     static final int SYSTEM=0, ALWAYS=1, OFF=2;
 
@@ -39,7 +44,71 @@ final class TvMotion {
     }
 
     static void enter(View view) { reveal(view,15,215); }
-    static void page(View view) { reveal(view,7,160); }
+    static void page(View view) { reveal(view,12,RETURN_MS); }
+
+    static int direction(View view, boolean back) {
+        return (view.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL) ^ back ? -1 : 1;
+    }
+
+    // Only the list moves. The surrounding glass and the background stay at native resolution.
+    static void slide(View view, boolean back) {
+        view.animate().cancel();
+        view.setTranslationX(0);
+        view.setScaleX(1);
+        view.setScaleY(1);
+        view.setAlpha(1);
+        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        view.setTranslationX(direction(view,back)*32*view.getResources().getDisplayMetrics().density);
+        view.setAlpha(.08f);
+        view.animate().translationX(0).alpha(1).setDuration(PAGE_MS).setInterpolator(FLOW)
+                .withStartAction(()->android.util.Log.d("KassatkaMotion","Settings page start"))
+                .withEndAction(()->android.util.Log.d("KassatkaMotion","Settings page end")).start();
+    }
+
+    static void pop(View view) {
+        view.animate().cancel();
+        view.setTranslationX(0);
+        view.setScaleX(1);
+        view.setScaleY(1);
+        view.setAlpha(1);
+        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        view.setScaleX(.91f);
+        view.setScaleY(.91f);
+        view.setAlpha(0f);
+        view.animate().scaleX(1).scaleY(1).alpha(1).setDuration(220).setInterpolator(FLOW).start();
+    }
+
+    // The catalog and the shortcut share the root. Resolve the pivot before the dock
+    // becomes invisible, including when Down opens the grid directly from a favorite.
+    static void catalog(ViewGroup root, View panel, View shortcut) {
+        if (!ValueAnimator.areAnimatorsEnabled() || !shortcut.isLaidOut()
+                || !shortcut.isAttachedToWindow()) { enter(panel); return; }
+        android.graphics.Rect bounds=new android.graphics.Rect();
+        shortcut.getDrawingRect(bounds);
+        root.offsetDescendantRectToMyCoords(shortcut,bounds);
+        panel.setPivotX(bounds.exactCenterX());
+        panel.setPivotY(bounds.exactCenterY());
+        panel.setScaleX(.12f);
+        panel.setScaleY(.12f);
+        panel.setAlpha(0f);
+        // A temporary texture avoids rerasterizing all the rounded cards at
+        // every scale. Bound the allocation on UHD windows and low-RAM boxes.
+        android.view.ViewPropertyAnimator opening=panel.animate().scaleX(1).scaleY(1).alpha(1)
+                .setDuration(390).setInterpolator(FLOW);
+        android.app.ActivityManager am=root.getContext().getSystemService(android.app.ActivityManager.class);
+        if (root.isHardwareAccelerated() && (long)root.getWidth()*root.getHeight()<=1920L*1080
+                && am!=null && !am.isLowRamDevice()) opening.withLayer();
+        opening.start();
+    }
+
+    static void returnHome(View view) {
+        // A full-screen alpha animation composites the whole shelf into an extra layer.
+        // Keep the first frame readable even if the previous player is still releasing buffers.
+        reset(view);
+        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        view.setTranslationY(12 * view.getResources().getDisplayMetrics().density);
+        view.animate().translationY(0).setDuration(RETURN_MS).setInterpolator(ARRIVE).start();
+    }
 
     static void reset(View view) {
         view.animate().cancel();
@@ -57,12 +126,19 @@ final class TvMotion {
         view.animate().alpha(1).translationY(0).setDuration(ms).setInterpolator(ARRIVE).start();
     }
 
-    static void hideHome(View view) {
+    static void hideHome(View view,View status,View dock) {
         if (!ValueAnimator.areAnimatorsEnabled()) { view.setVisibility(View.INVISIBLE); return; }
         view.animate().cancel();
-        view.animate().alpha(0).translationY(8*view.getResources().getDisplayMetrics().density)
+        // The middle of Home is mostly empty. Fade just the two visible strips.
+        status.animate().cancel();
+        dock.animate().cancel();
+        status.animate().alpha(0).setDuration(105).setInterpolator(OUT).start();
+        dock.animate().alpha(0).setDuration(105).setInterpolator(OUT).start();
+        view.animate().translationY(8*view.getResources().getDisplayMetrics().density)
                 .setDuration(105).setInterpolator(OUT).withEndAction(()->{
                     view.setVisibility(View.INVISIBLE);
+                    reset(status);
+                    reset(dock);
                     reset(view);
                 }).start();
     }
@@ -78,14 +154,37 @@ final class TvMotion {
     }
 
     void dismiss(ViewGroup root,View panel) {
+        dismiss(root,panel,false);
+    }
+
+    void dismissControls(ViewGroup root,HomeControls controls) {
+        // The touch catcher covers the screen. Only the card has pixels, and its
+        // bounds are already in root coordinates because the catcher fills root.
+        root.removeView(controls);
+        animateExit(root,controls.detachCard(),false);
+    }
+
+    void dismiss(ViewGroup root,View panel,boolean catalog) {
+        root.removeView(panel);
+        animateExit(root,panel,catalog);
+    }
+
+    private void animateExit(ViewGroup root,View panel,boolean catalog) {
         clear(root);
         panel.animate().cancel();
-        root.removeView(panel);
         if (!ValueAnimator.areAnimatorsEnabled() || !root.isShown() || panel.getAlpha()==0f) return;
         leaving=panel;
         root.getOverlay().add(panel);
-        panel.animate().alpha(0).translationY(10*panel.getResources().getDisplayMetrics().density)
-                .setInterpolator(OUT).setDuration(135).withEndAction(()->{
+        android.view.ViewPropertyAnimator exit=panel.animate().alpha(0);
+        if (catalog) {
+            exit.scaleX(.12f).scaleY(.12f).setInterpolator(FLOW).setDuration(CATALOG_CLOSE_MS);
+        } else if (panel instanceof TileMenu) {
+            exit.scaleX(.94f).scaleY(.94f).setInterpolator(FLOW).setDuration(175);
+        } else {
+            exit.withLayer().translationY(10*panel.getResources().getDisplayMetrics().density)
+                    .setInterpolator(OUT).setDuration(PANEL_CLOSE_MS);
+        }
+        exit.withEndAction(()->{
                     if (leaving==panel) clear(root);
                 }).start();
     }

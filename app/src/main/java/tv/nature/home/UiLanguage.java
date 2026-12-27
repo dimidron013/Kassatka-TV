@@ -1,7 +1,7 @@
 package tv.nature.home;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.widget.LinearLayout;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -53,20 +53,33 @@ final class UiLanguage {
         return "English";
     }
 
-    static void choose(Activity host) {
-        String[] names=NAMES.clone();
-        names[0]=host.getString(R.string.ui_system_default);
-        int selected=0;
+    static void choices(Activity host, LinearLayout list, Runnable close) {
         String old=choice(host);
-        for(int i=1;i<CODES.length;i++) if(CODES[i].equals(old)) selected=i;
-        new AlertDialog.Builder(host,android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle(R.string.ui_choose_language)
-                .setSingleChoiceItems(names,selected,(dialog,index)->{
-                    dialog.dismiss();
-                    if(old.equals(CODES[index])) return;
-                    host.getSharedPreferences("ui_language",0).edit().putString("locale",CODES[index]).apply();
-                    wrap(host.getApplicationContext());
-                    host.recreate();
-                }).show();
+        android.view.View focus=null;
+        float dp=host.getResources().getDisplayMetrics().density;
+        for(int i=0;i<CODES.length;i++) {
+            String code=CODES[i];
+            boolean selected=code.equals(old);
+            android.widget.TextView row=new android.widget.TextView(host);
+            row.setText((i==0?host.getString(R.string.ui_system_default):NAMES[i])+(selected?"   ✓":""));
+            row.setTextSize(16);
+            row.setTextColor(android.graphics.Color.WHITE);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(Math.round(16*dp),0,Math.round(16*dp),0);
+            row.setFocusable(true);
+            row.setBackgroundResource(R.drawable.selector_timer_item);
+            row.setOnClickListener(v->{
+                close.run();
+                if(old.equals(code)) return;
+                host.getSharedPreferences("ui_language",0).edit().putString("locale",code).apply();
+                wrap(host.getApplicationContext());
+                host.recreate();
+            });
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Math.round(46*dp));
+            lp.bottomMargin=Math.round(6*dp);
+            list.addView(row,lp);
+            if(selected) focus=row;
+        }
+        (focus==null?list.getChildAt(0):focus).requestFocusFromTouch();
     }
 }

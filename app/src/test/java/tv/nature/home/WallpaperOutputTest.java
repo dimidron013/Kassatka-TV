@@ -35,6 +35,47 @@ public class WallpaperOutputTest {
     @Test public void haierVideo(){ run("Haier MatrixTV AEL",6,true); }
     @Test public void haierPhoto(){ run("Haier MatrixTV AEL",0,true); }
     @Test public void otherVideo(){ run("Other",6,false); }
+
+    @Test public void returningFromAppShowsShelfBeforeVideoAndCancelsPendingRestart() {
+        ShadowBuild.setModel("Haier MatrixTV AEL");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putString("weather_city","").putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at", System.currentTimeMillis()).commit();
+        var c=Robolectric.buildActivity(MainActivity.class).setup();
+        var a=c.get();
+        assertFalse((boolean)getField(a,"videoStartPending"));
+        for (int i=0;i<2;i++) {
+            org.robolectric.util.ReflectionHelpers.setField(a,"launchedTile",true);
+            c.pause().stop().restart().start().resume().visible();
+            assertTrue((boolean)getField(a,"videoStartPending"));
+            android.view.View home=getField(a,"homeContent");
+            assertEquals(1f,home.getAlpha(),0f);
+            if (i==0) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(400,TimeUnit.MILLISECONDS);
+                assertFalse((boolean)getField(a,"videoStartPending"));
+                assertEquals(0f,home.getTranslationY(),.1f);
+            }
+        }
+        c.pause().stop();
+        assertFalse((boolean)getField(a,"videoStartPending"));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(400,TimeUnit.MILLISECONDS);
+        assertNull(getField(a,"videoPlayer"));
+        c.destroy();
+    }
+
+    @Test public void returningHomeReadsChangesFromOtherWallpaperMenus() {
+        var app=RuntimeEnvironment.getApplication();
+        var prefs=app.getSharedPreferences("MainActivity",0);
+        prefs.edit().clear().commit();
+        var home=new WallpaperLibrary(app);
+        assertTrue(home.isBuiltinVisible(0));
+        new WallpaperLibrary(app).setBuiltinVisible(0,false);
+        home.refresh();
+        assertFalse(home.isBuiltinVisible(0));
+        prefs.edit().clear().commit();
+        home.refresh();
+        assertTrue(home.isBuiltinVisible(0));
+    }
     @Test @Config(sdk=28) public void xiaomiVideo(){ run("MiTV-MSSP1",6,true); }
     @Test public void sameModelDifferentSdk(){ run("MiTV-MSSP1",6,false); }
 
@@ -74,8 +115,20 @@ public class WallpaperOutputTest {
 
     @Test public void cancelBeforeFirstFrame() {
         WallpaperCadence probe = new WallpaperCadence(false, () -> fail("late restart"));
-        probe.start();
+        probe.start(true);
         probe.cancel();
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(2,TimeUnit.SECONDS);
+    }
+
+    @Test public void earlyCadenceCheckOnlyOnHaierAfterLaunch() {
+        for (boolean afterLaunch : new boolean[]{true,false}) {
+            for (boolean xiaomi : new boolean[]{true,false}) {
+                var probe = new WallpaperCadence(xiaomi, null);
+                probe.start(afterLaunch);
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(100,TimeUnit.MILLISECONDS);
+                probe.cancel();
+                assertEquals(afterLaunch && !xiaomi, (long)getField(probe,"previous") != 0);
+            }
+        }
     }
 }

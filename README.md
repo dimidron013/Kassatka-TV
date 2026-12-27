@@ -16,8 +16,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/Kassatka-TV-3.143.apk"><img src="media/download.svg" width="218" height="48" alt="Download APK 3.143"></a><br>
-  <strong>3.143</strong> · Android 8.0+
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk"><img src="media/download.svg" width="218" height="48" alt="Download APK 3.148"></a><br>
+  <strong>3.148</strong> · Android 8.0+
 </p>
 
 <p align="center">
@@ -26,6 +26,8 @@
 </p>
 
 [![Home screen with six favorites and the All apps icon below the row](media/home.png)](media/home.png)
+
+**[New in 3.148](https://github.com/dimidron013/Kassatka-TV/releases/tag/v3.148)** · The catalog reuses recently displayed banners. The first row has room for the launch animation, and returning from an app restores focus to its tile.
 
 ## Features
 
@@ -48,7 +50,7 @@
 
 ## Install
 
-1. [Download the universal APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/Kassatka-TV-3.143.apk) and open it on your TV. If Android asks for permission, allow your file manager to install the app.
+1. [Download the universal APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk) and open it on your TV. If Android asks for permission, allow your file manager to install the app.
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. Follow the prompts to set Kassatka TV as your default home screen. You can also keep your current home screen and open Kassatka TV from the app list.
 
@@ -119,7 +121,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.143/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

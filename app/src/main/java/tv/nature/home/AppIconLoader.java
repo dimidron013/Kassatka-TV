@@ -174,7 +174,36 @@ final class AppIconLoader {
         return !catalog || prepareCatalogIcon(bitmap) ? bitmap : null;
     }
 
-    void loadCatalogTile(CatalogTile target, String pkg) {
+    // Keep an index into the existing bitmap cache, not a second set of images.
+    // A warm tile can be measured with its artwork on the very first layout.
+    private static final class CatalogArt {
+        final WeakReference<Bitmap> bitmap;
+        final boolean wide;
+        final int color;
+
+        CatalogArt(Bitmap image,boolean wide,int color) {
+            this.bitmap=new WeakReference<>(image);
+            this.wide=wide;
+            this.color=color;
+        }
+    }
+    private final LruCache<String,CatalogArt> catalog=new LruCache<>(96);
+
+    static String catalogKey(ActivityInfo activity) {
+        if (activity==null || activity.applicationInfo==null) return null;
+        ApplicationInfo app=activity.applicationInfo;
+        if (app.sourceDir==null) return null;
+        return activity.packageName+":"+activity.name+":"+app.sourceDir+":"+activity.banner+":"+activity.icon;
+    }
+
+    void loadCatalogTile(CatalogTile target, String pkg, ActivityInfo activity) {
+        String key=catalogKey(activity);
+        CatalogArt previous=key==null ? null : catalog.get(key);
+        Bitmap image=previous==null ? null : previous.bitmap.get();
+        if (image!=null && !image.isRecycled()) {
+            target.show(previous.wide ? image : null,previous.wide ? null : image,previous.color);
+            return;
+        }
         WeakReference<CatalogTile> view = new WeakReference<>(target);
         worker.execute(() -> {
             if (closed) return;
@@ -182,8 +211,11 @@ final class AppIconLoader {
             Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
             int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);
             ui.post(() -> {
+                if (closed) return;
+                Bitmap loaded=banner!=null ? banner : fallback;
+                if (key!=null && loaded!=null) catalog.put(key,new CatalogArt(loaded,banner!=null,color));
                 CatalogTile tile = view.get();
-                if (!closed && tile != null) tile.show(banner, fallback, color);
+                if (tile != null) tile.show(banner, fallback, color);
             });
         });
     }
@@ -290,5 +322,6 @@ final class AppIconLoader {
         worker.shutdownNow();
         ui.removeCallbacksAndMessages(null);
         cache.evictAll();
+        catalog.evictAll();
     }
 }

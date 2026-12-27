@@ -26,6 +26,8 @@ import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34, application=Application.class, qualifiers="ru-w960dp-h540dp-land-xhdpi")
 public class MenuScrollTest {
+    // Debug adds the Emby demo row, so only release stages the fixed nine-row page.
+    private static final int HOME_ROWS=BuildConfig.DEBUG ? 10 : 9;
     private ActivityController<SettingsTestActivity> screen;
     private LinearLayout rows;
     private ScrollView scroll;
@@ -107,7 +109,7 @@ public class MenuScrollTest {
             rows.getChildAt(0).performClick();
             frames(wait);
             assertSame(rows.getChildAt(0),rows.getFocusedChild());
-            assertEquals(9,rows.getChildCount());
+            assertEquals(HOME_ROWS,rows.getChildCount());
             screen.get().onBackPressed();
             frames(wait);
             assertSame(rows.getChildAt(0),rows.getFocusedChild());
@@ -124,7 +126,7 @@ public class MenuScrollTest {
         java.util.ArrayDeque<LinearLayout> pending=getField(screen.get().panel,"spareCategories");
         assertEquals(2,pending.size());
         LinearLayout city=pending.peek();
-        assertTrue(city.getMeasuredWidth()>0);
+        assertEquals(!BuildConfig.DEBUG,city.getMeasuredWidth()>0);
         assertFalse(city.hasOnClickListeners());
         assertFalse(city.isShown());
         assertSame(rows.getChildAt(4),rows.getFocusedChild());
@@ -135,7 +137,7 @@ public class MenuScrollTest {
         scroll=(ScrollView) rows.getParent();
         frames(40);
         assertSame(city,rows.getChildAt(2));
-        assertEquals(9,rows.getChildCount());
+        assertEquals(HOME_ROWS,rows.getChildCount());
         assertSame(rows.getChildAt(0),rows.getFocusedChild());
         assertEquals(2,(int)getField(screen.get().panel,"cityRow"));
         assertEquals(5,(int)getField(screen.get().panel,"watchRow"));
@@ -152,7 +154,7 @@ public class MenuScrollTest {
         frames(65);
         java.util.ArrayDeque<android.widget.TextView> pending=getField(screen.get().panel,"spareRows");
         android.widget.TextView first=pending.getFirst();
-        assertTrue(first.getMeasuredWidth()>0);
+        assertEquals(!BuildConfig.DEBUG,first.getMeasuredWidth()>0);
         assertFalse(first.hasOnClickListeners());
         String old=first.getText().toString();
         rows.getChildAt(1).performClick();

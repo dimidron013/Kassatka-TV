@@ -184,6 +184,8 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
     private void primaryAction() {
         if (!primary.isEnabled()) return;
         confirming=!confirming;
+        if (confirming) TvMotion.pop(status);
+        else TvMotion.slide(status,true);
         changed();
         focus(primary);
     }
@@ -210,6 +212,7 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
         if (probe!=null) stopProbe(true);
         else if (confirming) {
             confirming=false;
+            TvMotion.slide(status,true);
             changed();
             focus(primary);
         } else finish();

@@ -396,6 +396,57 @@ public class CatalogTest {
         assertSame(apps,root.findFocus());
     }
 
+    @Test public void centerExitOnlyAnimatesCardAndReopenCancelsExit() {
+        enableAnimations();
+        home.onBackPressed(); frames(24);
+        View tile=shelf74().getChildAt(2);
+        assertTrue(tile.requestFocus());
+        press(KEYCODE_MENU); frames(16);
+        HomeControls center=org.robolectric.util.ReflectionHelpers.getField(home,"controls");
+        View card=center.getChildAt(0);
+        assertTrue(card.getWidth()>0 && card.getWidth()<root.getWidth());
+        TvMotion panels=org.robolectric.util.ReflectionHelpers.getField(home,"panels");
+        home.closeControls();
+        assertNull(center.getParent());
+        assertSame(card,org.robolectric.util.ReflectionHelpers.getField(panels,"leaving"));
+        assertEquals("Центр управления",root.findFocus().getContentDescription());
+        press(KEYCODE_MENU);
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(panels,"leaving"));
+        frames(20);
+        assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
+        press(4); press(20);
+        assertSame(tile,root.findFocus());
+    }
+
+    private View returnFromTile() {
+        enableAnimations();
+        home.onBackPressed(); frames(24);
+        View tile=shelf74().getChildAt(2);
+        assertTrue(tile.requestFocus());
+        org.robolectric.util.ReflectionHelpers.setField(home,"launchedTile",true);
+        controller.windowFocusChanged(false).pause().stop();
+        assertSame(tile,org.robolectric.util.ReflectionHelpers.getField(home,"lastDockFocus"));
+        controller.restart().start().resume();
+        assertSame(tile,root.findFocus());
+        assertEquals(Boolean.TRUE,org.robolectric.util.ReflectionHelpers.getField(home,"deferStatus"));
+        return tile;
+    }
+
+    @Test public void returnFromTileDefersQueriesUntilAnimationEnds() {
+        View tile=returnFromTile();
+        frames(24);
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(home,"deferStatus"));
+        assertEquals(0f,chrome.getTranslationY(),.001f);
+        assertSame(tile,root.findFocus());
+    }
+
+    @Test public void returnFromTileUpBindsShelfImmediately() {
+        returnFromTile();
+        home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_UP));
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(home,"deferStatus"));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_UP));
+    }
+
     @Test public void centerSettingsReturnAndReopen() {
         home.onBackPressed(); tick();
         View tile=shelf74().getChildAt(2);
@@ -458,6 +509,63 @@ public class CatalogTest {
         }
         assertTrue(height<.2f);
         assertSame(gear,root.findFocus());
+    }
+
+    @Test public void warmCatalogBindsBeforeLayoutAndInvalidatesChangedPackage() throws Exception {
+        ActivityInfo activity=context.getPackageManager().getPackageInfo(pkg(2),PackageManager.GET_ACTIVITIES).activities[0];
+        ApplicationInfo copy=new ApplicationInfo(activity.applicationInfo);
+        activity.applicationInfo=copy;
+        copy.sourceDir="/data/app/version1/base.apk";
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        CatalogTile first=new CatalogTile(home,activity,names[2],loader);
+        java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+        worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+        tick();
+        assertTrue(((ViewGroup)first.getChildAt(1)).getChildAt(0) instanceof ImageView);
+        CatalogTile warm=new CatalogTile(home,activity,names[2],loader);
+        assertTrue(((ViewGroup)warm.getChildAt(1)).getChildAt(0) instanceof ImageView);
+        copy.sourceDir="/data/app/version2/base.apk";
+        CatalogTile replaced=new CatalogTile(home,activity,names[2],loader);
+        assertEquals(0,((ViewGroup)replaced.getChildAt(1)).getChildCount());
+    }
+
+    @Test public void catalogFoldsToBottomShortcutAndRapidReopenKeepsFocus() {
+        enableAnimations();
+        home.onBackPressed(); frames(26);
+        View shortcut=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(shortcut.requestFocusFromTouch());
+        press(23); frames(2);
+        View panel=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+        assertNotNull(panel);
+        assertEquals(root.getWidth()/2f,panel.getPivotX(),3f);
+        assertTrue(panel.getPivotY()>root.getHeight()*.75f);
+        assertTrue(panel.getScaleX()<1f);
+        press(4); press(23); frames(30);
+        View reopened=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+        assertNotSame(panel,reopened);
+        assertTrue(reopened.hasFocus());
+        assertTrue((boolean)org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"holdBackdrop"));
+        assertEquals(1f,reopened.getScaleX(),.001f);
+        assertFalse(panel.isAttachedToWindow());
+        press(4);
+        assertTrue((boolean)org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"holdBackdrop"));
+        frames(30);
+        assertFalse((boolean)org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"holdBackdrop"));
+        assertSame(shortcut,root.findFocus());
+    }
+
+    @Test public void languageListClosesInsideSettingsAndRestoresFocus() {
+        enableAnimations();
+        home.onBackPressed(); frames(26);
+        openQuickSettings(); frames(35);
+        SettingsPanel panel=org.robolectric.util.ReflectionHelpers.getField(home,"settingsPanel");
+        View source=root.findFocus();
+        panel.chooseLanguage(); frames(20);
+        MenuScrollView languages=org.robolectric.util.ReflectionHelpers.getField(panel,"languages");
+        assertTrue(languages.hasFocus());
+        press(4); frames(22);
+        assertFalse(languages.isAttachedToWindow());
+        assertSame(source,root.findFocus());
     }
 
     @Test public void settingsMotionRetargetsAndReturnsToCaller() {
@@ -680,6 +788,50 @@ public class CatalogTest {
     private View catalogArt(int index) {
         return ((CatalogTile)grid.getChildAt(index)).getChildAt(1);
     }
+    @Test public void launchFitsTopRowBeforeAndAfterScrolling() throws Exception {
+        press(KEYCODE_DPAD_RIGHT);
+        checkTopRowJump(1);
+        int columns=grid.getColumnCount();
+        for(int i=0;i<4;i++) press(KEYCODE_DPAD_DOWN);
+        assertTrue(scroll.getScrollY()>0);
+        int offset=scroll.getScrollY();
+        for(int i=0;i<3;i++) press(KEYCODE_DPAD_UP);
+        assertEquals(offset,scroll.getScrollY());
+        checkTopRowJump(columns+1);
+    }
+
+    private void checkTopRowJump(int index) throws Exception {
+        at(index);
+        ViewGroup tile=(ViewGroup)grid.getChildAt(index);
+        View ring=tile.getChildAt(0);
+        assertEquals(View.VISIBLE,ring.getVisibility());
+        int y=grid.getTop()+tile.getTop()-scroll.getScrollY();
+        assertTrue(y>=0 && y<tile.getHeight()/4);
+        var jump=TvMotion.jump(tile,()->{},()->{});
+        jump.start();
+        try {
+            jump.pause();
+            RectF bounds=new RectF();
+            float highest=Float.MAX_VALUE;
+            float peak=0f;
+            for(int i=0;i<=100;i++){
+                jump.setCurrentFraction(i/100f);
+                bounds.set(ring.getLeft(),ring.getTop(),ring.getRight(),ring.getBottom());
+                tile.getMatrix().mapRect(bounds);
+                if(y+bounds.top<highest){
+                    highest=y+bounds.top;
+                    peak=i/100f;
+                }
+            }
+            assertTrue("tile must lift",highest<y+ring.getTop()-tile.getHeight()*.065f);
+            assertTrue("clipped outline at index "+index+", top="+highest,highest>=0f);
+            jump.setCurrentFraction(peak);
+            screenshot(index==1?"catalog-jump":"catalog-jump-scrolled");
+        } finally {
+            jump.cancel();
+        }
+    }
+
     @Test public void settingsFromCatalogAndBack() throws Exception {
         at(0);
         assertEquals("Настройки Кассатки",root.findFocus().getContentDescription());

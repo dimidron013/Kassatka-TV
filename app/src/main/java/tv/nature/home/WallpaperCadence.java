@@ -25,7 +25,11 @@ final class WallpaperCadence implements Choreographer.FrameCallback {
                 || (sdk == 34 && "Haier MatrixTV AEL".equalsIgnoreCase(model.replace('_', ' ')));
     }
 
-    void start() { Choreographer.getInstance().postFrameCallbackDelayed(this, 350); }
+    void start(boolean afterLaunch) {
+        // On Haier the returning player already waited for the shelf. Another delay
+        // can put decoder recovery in the middle of the first D-pad movement.
+        Choreographer.getInstance().postFrameCallbackDelayed(this, afterLaunch && !xiaomi ? 0 : 350);
+    }
 
     void cancel() { Choreographer.getInstance().removeFrameCallback(this); }
 
