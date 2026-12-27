@@ -1,58 +1,55 @@
 <p align="center">
-  <img src="assets/dolphins.svg" width="118" height="118" alt="">
-</p>
-
-<h1 align="center">Kassatka TV</h1>
-
-<p align="center">
-  <a href="README.ru.md"><strong>Русский</strong></a> ·
-  <a href="#install">Install</a> ·
-  <a href="#remote-controls">Remote controls</a> ·
-  <a href="#send-a-diagnostic-log">Support</a>
+  <strong>English</strong>&nbsp;·&nbsp;<a href="README.ru.md">Русский</a>　 <a href="#install">Install</a>　 <a href="#remote-controls">Remote</a>　 <a href="#support">Support</a>
 </p>
 
 <p align="center">
-  A home screen for <strong>Android TV and Google TV</strong> with live wallpapers.<br>Pin up to six favorites and press <kbd>↓</kbd> to see all your apps.
+  <a href="media/home.png"><picture>
+    <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.0 for Android TV and Google TV. Six favorites against a Rivendell backdrop.">
+  </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk"><img src="media/download.svg" width="218" height="48" alt="Download APK 3.148"></a><br>
-  <strong>3.148</strong> · Android 8.0+
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.0 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 16-second tour"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4">Watch the 16-second tour</a> ·
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases">All releases</a>
+  <strong>One APK for Android 8.0 and up.</strong> Try it without changing your default launcher.
 </p>
 
-[![Home screen with six favorites and the All apps icon below the row](media/home.png)](media/home.png)
+## Put your favorites first
 
-**[New in 3.148](https://github.com/dimidron013/Kassatka-TV/releases/tag/v3.148)** · The catalog reuses recently displayed banners. The first row has room for the launch animation, and returning from an app restores focus to its tile.
+Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or press <kbd>↓</kbd> to see every app.
 
-## Features
+| All apps | Live wallpapers |
+| :---: | :---: |
+| [![Stars mark pinned apps](media/apps.png)](media/apps.png) | [![Northern lights in the scene catalog](media/scenes.png)](media/scenes.png) |
 
-- **Favorites.** Hold **OK** on an app to pin it or move it along the row. A star marks each favorite in All apps.
-- **Continue watching.** Pick up a film or series from the home screen. Recommendations depend on what each streaming app shares with Android TV.
-- **Wallpapers and screensavers.** Choose a photo, a live wallpaper or a landscape that changes with the weather. Download video screensavers from the catalog.
-- **Control center.** Select the switches next to the clock to reach settings, timers and HDMI inputs.
-- **[Wake up with Rivendell](#wake-up-with-rivendell).** On compatible TVs, a scene starts when the TV wakes up and the sound fades in.
+**Continue watching.** Pick up a movie or series from your home screen. The row shows items from apps that share viewing progress with Android TV.
+
+**Choose your view.** Load a photo from a USB drive, download a moving landscape or let your background change with the weather.
+
+**Control center.** Select the switches by the clock to open settings, change HDMI inputs or set a sleep timer.
+
+**[Wake up in Rivendell](#wake-up-with-rivendell).** On compatible Haier TVs, your TV wakes on schedule and the sound of your chosen scene fades in.
 
 <details>
-<summary><strong>Gallery</strong> · 4 screenshots</summary>
+<summary><strong>Two more screenshots</strong> · Tile menu and remote setup</summary>
 
-| All apps | Screensaver catalog |
+| Tile actions | Remote controls |
 | :---: | :---: |
-| [![Apps and the settings tile](media/apps.png)](media/apps.png) | [![Choosing a video screensaver](media/scenes.png)](media/scenes.png) |
-| **Default home screen** | **Remote settings** |
-| [![System settings and default launcher status](media/system.png)](media/system.png) | [![Remote service status and Home button settings](media/remote.png)](media/remote.png) |
+| [![Hold OK to open the tile menu](media/actions.png)](media/actions.png) | [![Setting up the Home button](media/remote.png)](media/remote.png) |
 
 </details>
 
 ## Install
 
-1. [Download the universal APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/Kassatka-TV-3.148.apk) and open it on your TV. If Android asks for permission, allow your file manager to install the app.
+**Keep your current home screen while you try it.** Open Kassatka TV like any other app.
+
+1. [Open the latest release](https://github.com/dimidron013/Kassatka-TV/releases/latest) and download the **.apk** file to your TV or USB drive. Open it on your TV. If Android asks for permission, allow your file manager to install the app.
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
-3. Follow the prompts to set Kassatka TV as your default home screen. You can also keep your current home screen and open Kassatka TV from the app list.
+3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
 **Updates** are available under **Settings → System → Updates**. You confirm each download and installation. If you have version 3.125 or earlier on Android 8.0 or 8.1, install the new APK over the existing app once.
 
@@ -60,7 +57,7 @@
 
 - **Android TV and Google TV** running Android 8.0 or later. One APK covers ARM32, ARM64, x86 and x86_64. Connect via Wi-Fi or Ethernet.
 - Compatible models include Haier MatrixTV AEL (Android 14) and Xiaomi MiTV-MSSP1 (Android 9).
-- Your TV’s firmware determines whether you can change the default launcher, remap remote buttons or switch HDMI inputs. Samsung Tizen and LG webOS are unsupported.
+- Your TV’s firmware determines whether you can change the default launcher, remap remote buttons or switch HDMI inputs. This APK does not run on Samsung Tizen or LG webOS.
 
 ## Remote controls
 
@@ -104,7 +101,12 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 
 </details>
 
-## Send a diagnostic log
+## Support
+
+[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues) with your TV model, Android version and the steps to reproduce it. Remove personal information from screenshots.
+
+<details>
+<summary><strong>Send a diagnostic log</strong></summary>
 
 1. Press **↓** on the home screen and open **Settings → System → Diagnostic log**.
 2. Review the entries and select **Send log**. The confirmation screen highlights **Cancel** by default. Press **→** to select **Send**, then press **OK**.
@@ -114,6 +116,8 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 - **Empty log?** Repeat the action that caused the error and reopen the log.
 - **Upload failed?** Check your internet connection. If **Retry** is available, select it and confirm again. If your TV has an email app, you can also use **Share…**.
 
+</details>
+
 ## Privacy and permissions
 
 **Technical statistics are enabled by default.** Turn them off under **Settings → System → Usage statistics**. Automatic update checks have a separate setting. Sending a diagnostic log always requires your confirmation. [Read about data use](PRIVACY.md#english).
@@ -121,8 +125,12 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v3.148/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 
 </details>
+
+---
+
+<p align="center">⭐ If Kassatka TV has a place on your home screen, give the project a star on GitHub.</p>

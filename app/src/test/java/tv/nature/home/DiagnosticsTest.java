@@ -232,6 +232,43 @@ public class DiagnosticsTest {
         assertFalse(new DiagnosticReport(old,"other","connected").sendable());
     }
 
+    @Test public void haierHomeSkipsWindowTransitionOnlyOnce() {
+        verifyRemoteHome("isHaier");
+    }
+
+    @Test @Config(sdk=28) public void xiaomiHomeSkipsWindowTransitionOnlyOnce() {
+        verifyRemoteHome("isXiaomi");
+    }
+
+    private void verifyRemoteHome(String device) {
+        var ctrl=Robolectric.buildService(RemoteKeyService.class).create();
+        RemoteKeyService service=ctrl.get();
+        setField(service,device,true);
+        RemoteButtonConfig.setAction(service,"home",RemoteButtonConfig.DEFAULT);
+        try {
+            long now=android.os.SystemClock.uptimeMillis();
+            int key=KeyEvent.KEYCODE_HOME;
+            assertTrue(service.onKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0)));
+            assertTrue(service.onKeyEvent(new KeyEvent(now,now+100,KeyEvent.ACTION_DOWN,key,1)));
+            assertTrue(service.onKeyEvent(new KeyEvent(now,now+130,KeyEvent.ACTION_UP,key,0)));
+            Intent home=shadowOf(app).getNextStartedActivity();
+            assertNotNull(home);
+            assertEquals(MainActivity.class.getName(),home.getComponent().getClassName());
+            assertEquals(Intent.ACTION_MAIN,home.getAction());
+            assertTrue(home.hasCategory(Intent.CATEGORY_HOME));
+            int required=Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP;
+            assertEquals(required,home.getFlags() & required);
+            assertNull(shadowOf(app).getNextStartedActivity());
+            RemoteButtonConfig.setAction(service,"home",RemoteButtonConfig.SYSTEM);
+            assertFalse(service.onKeyEvent(new KeyEvent(now+500,now+500,KeyEvent.ACTION_DOWN,key,0)));
+            assertNull(shadowOf(app).getNextStartedActivity());
+        } finally {
+            RemoteButtonConfig.setAction(service,"home",RemoteButtonConfig.DEFAULT);
+            ctrl.destroy();
+        }
+    }
+
     @Test public void windowChangesOnlyLogActualHomeRecovery() {
         var ctrl=Robolectric.buildService(RemoteKeyService.class).create();
         RemoteKeyService service=ctrl.get();

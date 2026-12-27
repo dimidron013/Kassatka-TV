@@ -97,7 +97,13 @@ final class TvMotion {
                 .setDuration(390).setInterpolator(FLOW);
         android.app.ActivityManager am=root.getContext().getSystemService(android.app.ActivityManager.class);
         if (root.isHardwareAccelerated() && (long)root.getWidth()*root.getHeight()<=1920L*1080
-                && am!=null && !am.isLowRamDevice()) opening.withLayer();
+                && am!=null && !am.isLowRamDevice()) {
+            // On MiTV keep the texture until Back. Recreating it as the entire
+            // grid starts shrinking costs several frames on the Android 9 GPU.
+            if (WallpaperCadence.isXiaomi(android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT))
+                panel.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+            else opening.withLayer();
+        }
         opening.start();
     }
 
@@ -107,7 +113,102 @@ final class TvMotion {
         reset(view);
         if (!ValueAnimator.areAnimatorsEnabled()) return;
         view.setTranslationY(12 * view.getResources().getDisplayMetrics().density);
+        settle(view);
+    }
+
+    private static void settle(View view) {
         view.animate().translationY(0).setDuration(RETURN_MS).setInterpolator(ARRIVE).start();
+    }
+
+    // Draw the returning window with its real shelf and focus immediately.
+    // Starting the animator in onResume spends its first frames waiting for
+    // the replacement surface. No bitmap snapshot or second surface is needed.
+    static final class ReturnFrame implements Runnable, android.view.ViewTreeObserver.OnPreDrawListener {
+        private View target;
+        private android.view.ViewTreeObserver observer;
+        private boolean commit;
+        private boolean ready, focused, shelfOnly;
+        private long deadline;
+        private final Runnable fallback=this::beginMotion;
+
+        void start(View view,boolean shelfOnly) {
+            cancel();
+            reset(view);
+            if (!ValueAnimator.areAnimatorsEnabled() || !view.isAttachedToWindow()) return;
+            target=view;
+            this.shelfOnly=shelfOnly;
+            ready=false;
+            focused=view.hasWindowFocus();
+            view.setTranslationY(12 * view.getResources().getDisplayMetrics().density);
+            observer=view.getViewTreeObserver();
+            commit=android.os.Build.VERSION.SDK_INT>=29 && view.isHardwareAccelerated();
+            if (commit && android.os.Build.VERSION.SDK_INT>=29) observer.registerFrameCommitCallback(this);
+            else observer.addOnPreDrawListener(this);
+            view.invalidate();
+            // Only a missing frame callback should need the watchdog.
+            view.postDelayed(fallback,120);
+        }
+
+        @Override public boolean onPreDraw() {
+            if (target!=null) {
+                if (observer.isAlive()) observer.removeOnPreDrawListener(this);
+                target.postOnAnimation(this);
+            }
+            return true;
+        }
+
+        private View detach() {
+            View view=target;
+            if (view==null) return null;
+            target=null;
+            view.removeCallbacks(this);
+            view.removeCallbacks(fallback);
+            if (observer.isAlive()) {
+                if (commit && android.os.Build.VERSION.SDK_INT>=29) observer.unregisterFrameCommitCallback(this);
+                else observer.removeOnPreDrawListener(this);
+            }
+            observer=null;
+            return view;
+        }
+
+        @Override public void run() {
+            if (target==null) return;
+            ready=true;
+            // The pre-draw path already waited one tick. After a hardware
+            // commit give focus at most that same tick, never the watchdog.
+            if (shelfOnly || focused || !commit) beginMotion();
+            else target.postOnAnimation(fallback);
+        }
+
+        void windowFocus(boolean value) {
+            focused=value;
+            if (focused && ready) beginMotion();
+        }
+
+        // A queued buffer can still be hundreds of milliseconds away from
+        // presentation while the outgoing video window owns focus.
+        private void beginMotion() {
+            View view=detach();
+            if (view==null) return;
+            if (view.isShown() && view.isAttachedToWindow()) {
+                deadline=android.os.SystemClock.uptimeMillis()+RETURN_MS;
+                if (shelfOnly) android.util.Log.d("KassatkaMotion","Home shelf animation");
+                settle(view);
+            } else {
+                deadline=0;
+                view.setTranslationY(0);
+            }
+        }
+
+        long remainingMs() {
+            return Math.max(0,deadline-android.os.SystemClock.uptimeMillis());
+        }
+
+        void cancel() {
+            deadline=0;
+            View view=detach();
+            if (view!=null) view.setTranslationY(0);
+        }
     }
 
     static void reset(View view) {
@@ -143,14 +244,19 @@ final class TvMotion {
                 }).start();
     }
 
-    // Transfer only the closing panel to the non-interactive overlay. A repeated
-    // Back or a quick reopen can retire it synchronously, without stacking fades.
+    // A repeated Back or a quick reopen retires the outgoing panel synchronously.
     private View leaving;
+    private boolean retained;
     void clear(ViewGroup root) {
         if (leaving==null) return;
-        leaving.animate().cancel();
-        root.getOverlay().remove(leaving);
+        View panel=leaving;
         leaving=null;
+        panel.animate().cancel();
+        if (retained) {
+            retained=false;
+            root.endViewTransition(panel);
+            panel.setLayerType(View.LAYER_TYPE_NONE,null);
+        } else root.getOverlay().remove(panel);
     }
 
     void dismiss(ViewGroup root,View panel) {
@@ -165,16 +271,32 @@ final class TvMotion {
     }
 
     void dismiss(ViewGroup root,View panel,boolean catalog) {
-        root.removeView(panel);
+        if (!catalog || panel.getLayerType()!=View.LAYER_TYPE_HARDWARE)
+            root.removeView(panel);
         animateExit(root,panel,catalog);
     }
 
     private void animateExit(ViewGroup root,View panel,boolean catalog) {
         clear(root);
         panel.animate().cancel();
-        if (!ValueAnimator.areAnimatorsEnabled() || !root.isShown() || panel.getAlpha()==0f) return;
+        if (!ValueAnimator.areAnimatorsEnabled() || !root.isShown() || panel.getAlpha()==0f) {
+            if (panel.getParent()==root) root.removeView(panel);
+            return;
+        }
         leaving=panel;
-        root.getOverlay().add(panel);
+        retained=panel.getParent()==root;
+        if (retained) {
+            // Drop input immediately but retain the attached render node through the fold.
+            View focus=panel.findFocus();
+            if (focus!=null) {
+                // This panel is discarded. A focus-out zoom would repaint the
+                // cached grid on every frame of the first half of the fold.
+                focus.setOnFocusChangeListener(null);
+                focus.animate().cancel();
+            }
+            root.startViewTransition(panel);
+            root.removeView(panel);
+        } else root.getOverlay().add(panel);
         android.view.ViewPropertyAnimator exit=panel.animate().alpha(0);
         if (catalog) {
             exit.scaleX(.12f).scaleY(.12f).setInterpolator(FLOW).setDuration(CATALOG_CLOSE_MS);

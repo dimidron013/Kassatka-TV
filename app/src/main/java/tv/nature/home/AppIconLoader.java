@@ -189,6 +189,30 @@ final class AppIconLoader {
     }
     private final LruCache<String,CatalogArt> catalog=new LruCache<>(96);
 
+    // Two rows on a TV, minus the Settings tile. Use the existing bitmap budget.
+    void preloadCatalog(CatalogPreferences visibility) {
+        worker.execute(() -> {
+            if (closed) return;
+            try {
+                int remaining=11;
+                for (android.content.pm.ResolveInfo item : MainActivity.installedApps(app)) {
+                    if (closed || remaining == 0) break;
+                    ActivityInfo info=item.activityInfo;
+                    String pkg=info.packageName;
+                    if (visibility.hidden(pkg,item.loadLabel(app.getPackageManager()))) continue;
+                    remaining--;
+                    String key=catalogKey(info);
+                    if (key==null) continue;
+                    CatalogArt known=catalog.get(key);
+                    if (known!=null && known.bitmap.get()!=null) continue;
+                    loadArtwork(pkg,key,null);
+                }
+            } catch (RuntimeException unavailable) {
+                // A normal catalog open will query PackageManager again.
+            }
+        });
+    }
+
     static String catalogKey(ActivityInfo activity) {
         if (activity==null || activity.applicationInfo==null) return null;
         ApplicationInfo app=activity.applicationInfo;
@@ -205,18 +229,20 @@ final class AppIconLoader {
             return;
         }
         WeakReference<CatalogTile> view = new WeakReference<>(target);
-        worker.execute(() -> {
-            if (closed) return;
-            Bitmap banner = readBanner(pkg);
-            Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
-            int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);
-            ui.post(() -> {
-                if (closed) return;
-                Bitmap loaded=banner!=null ? banner : fallback;
-                if (key!=null && loaded!=null) catalog.put(key,new CatalogArt(loaded,banner!=null,color));
-                CatalogTile tile = view.get();
-                if (tile != null) tile.show(banner, fallback, color);
-            });
+        worker.execute(() -> loadArtwork(pkg,key,view));
+    }
+
+    private void loadArtwork(String pkg,String key,WeakReference<CatalogTile> view) {
+        if (closed) return;
+        Bitmap banner = readBanner(pkg);
+        Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
+        int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);
+        if (closed) return;
+        Bitmap loaded=banner!=null ? banner : fallback;
+        if (key!=null && loaded!=null) catalog.put(key,new CatalogArt(loaded,banner!=null,color));
+        if (view!=null) ui.post(() -> {
+            CatalogTile tile = view.get();
+            if (!closed && tile != null) tile.show(banner, fallback, color);
         });
     }
 

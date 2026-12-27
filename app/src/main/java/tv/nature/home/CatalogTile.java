@@ -43,10 +43,7 @@ final class CatalogTile extends FrameLayout {
         GradientDrawable bg=(GradientDrawable)tile.surface.getBackground();
         bg.setOrientation(GradientDrawable.Orientation.TL_BR);
         bg.setColors(new int[]{0xFF315F8A,0xFF15314D});
-        tile.setOnFocusChangeListener((v,focused)->{
-            tile.refreshFocus();
-            TvMotion.focus(v,focused?1.022f:1f);
-        });
+        tile.setOnFocusChangeListener((v,focused)->tile.focusChanged(focused));
         return tile;
     }
 
@@ -143,6 +140,19 @@ final class CatalogTile extends FrameLayout {
         invalidate();
         if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(pinned ? UiLanguage.text(R.string.ui_on_home,"На главной") : null);
         refreshFocus();
+    }
+
+    void focusChanged(boolean focused) {
+        refreshFocus();
+        float scale = focused ? 1.022f : 1f;
+        if (isLaidOut()) {
+            TvMotion.focus(this, scale);
+        } else {
+            // The whole grid is already scaling in. Keep its first texture stable.
+            animate().cancel();
+            setScaleX(scale);
+            setScaleY(scale);
+        }
     }
 
     void refreshFocus() {

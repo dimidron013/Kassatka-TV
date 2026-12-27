@@ -473,7 +473,9 @@ public class RemoteKeyService extends AccessibilityService {
             home.addCategory(Intent.CATEGORY_HOME);
             home.setClass(this, MainActivity.class);
             home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            Log.d("NatureTVKey", "Home request noWindowAnimation");
             startActivity(home);
             Log.i("NatureTVKey", "Home opened Kassatka-TV as HOME task");
         } catch (RuntimeException error) {

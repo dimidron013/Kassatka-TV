@@ -73,6 +73,7 @@ public class CatalogTest {
             ApplicationInfo ai=new ApplicationInfo();
             ai.nonLocalizedLabel=names[i];
             ai.packageName=info.packageName;
+            ai.sourceDir="/data/app/"+info.packageName+"/base.apk";
             if(i==1 || i>=15) ai.flags |= ApplicationInfo.FLAG_SYSTEM;
             if(i<banners.length) ai.banner=banners[i];
             ai.icon=i<15? android.R.drawable.ic_menu_camera:icons[(i-15)%icons.length];
@@ -432,12 +433,119 @@ public class CatalogTest {
         return tile;
     }
 
+    @Test public void shadedPosterRestoresGradientForLiveFramesAndStaticWallpaper() {
+        View scrim=org.robolectric.util.ReflectionHelpers.getField(home,"scrim");
+        org.robolectric.util.ReflectionHelpers.setField(home,"shadedPoster",true);
+        for (boolean visible : new boolean[]{true,false,true}) {
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"setPosterVisible",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(boolean.class,visible));
+            assertEquals(visible?View.VISIBLE:View.INVISIBLE,wallpaper.getVisibility());
+            assertEquals(visible?View.INVISIBLE:View.VISIBLE,scrim.getVisibility());
+        }
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"showWallpaper",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class,3));
+        assertEquals(View.VISIBLE,scrim.getVisibility());
+    }
+
+    @Test public void suspendedPreviewCannotReappearOnReturn() {
+        ResumeShelf shelf=org.robolectric.util.ReflectionHelpers.getField(home,"resumeShelf");
+        HomeTile tile=(HomeTile)shelf74().getChildAt(1);
+        View preview=new View(home);
+        shelf.addView(preview);
+        org.robolectric.util.ReflectionHelpers.setField(shelf,"owner",tile);
+        shelf.suspendPreview();
+        assertSame(shelf,preview.getParent());
+        assertEquals(View.INVISIBLE,preview.getVisibility());
+        assertTrue(shelf.clearPreview(false));
+        assertNull(preview.getParent());
+        assertFalse(shelf.clearPreview(false));
+    }
+
     @Test public void returnFromTileDefersQueriesUntilAnimationEnds() {
         View tile=returnFromTile();
-        frames(24);
+        controller.windowFocusChanged(true);
+        frames(28);
         assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(home,"deferStatus"));
         assertEquals(0f,chrome.getTranslationY(),.001f);
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        assertEquals(0f,dock.getTranslationY(),.001f);
         assertSame(tile,root.findFocus());
+    }
+
+    @Test public void remoteHomeStartsAtCommitEvenBeforeFocus() {
+        enableAnimations();
+        View dock=new View(home);
+        root.addView(dock);
+        TvMotion.ReturnFrame frame=new TvMotion.ReturnFrame();
+        frame.start(dock,true);
+        frame.windowFocus(false);
+        org.robolectric.util.ReflectionHelpers.setField(frame,"commit",true);
+        frame.run();
+        assertTrue(frame.remainingMs()>0);
+        frames(24);
+        assertEquals(0f,dock.getTranslationY(),.001f);
+        frame.windowFocus(true);
+        assertEquals(0,frame.remainingMs());
+    }
+
+    @Test public void committedShelfAcceptsFocusBeforeNextTick() {
+        enableAnimations();
+        View dock=new View(home);
+        root.addView(dock);
+        TvMotion.ReturnFrame frame=new TvMotion.ReturnFrame();
+        frame.start(dock,false);
+        frame.windowFocus(false);
+        org.robolectric.util.ReflectionHelpers.setField(frame,"commit",true);
+        assertTrue("initial shelf offset",dock.getTranslationY()>0);
+        frame.run();
+        assertEquals(0,frame.remainingMs());
+        assertTrue(dock.getTranslationY()>0);
+        frame.windowFocus(true);
+        assertTrue(frame.remainingMs()>0 && frame.remainingMs()<=TvMotion.RETURN_MS);
+        frames(32);
+        assertEquals(0f,dock.getTranslationY(),.001f);
+    }
+
+    @Test public void missingWindowFocusCannotLeaveAnOffsetOrReplay() {
+        enableAnimations();
+        View dock=new View(home);
+        root.addView(dock);
+        TvMotion.ReturnFrame frame=new TvMotion.ReturnFrame();
+        frame.start(dock,false);
+        frame.windowFocus(false);
+        frame.run();
+        frames(3);
+        assertTrue(frame.remainingMs()>0);
+        frames(20);
+        assertEquals(0f,dock.getTranslationY(),.001f);
+        frame.windowFocus(true);
+        frame.run();
+        assertEquals(0,frame.remainingMs());
+    }
+
+    @Test public void stoppedWindowIgnoresLateFrameCommit() {
+        returnFromTile();
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        TvMotion.ReturnFrame old=org.robolectric.util.ReflectionHelpers.getField(home,"returnFrame");
+        assertEquals(1f,dock.getAlpha(),.001f);
+        controller.pause().stop();
+        assertEquals(0f,dock.getTranslationY(),.001f);
+        dock.setTranslationY(19f);
+        old.run();
+        frames(30);
+        assertEquals(19f,dock.getTranslationY(),.001f);
+    }
+
+    @Test @Config(sdk=28) public void firstKeyDuringSurfaceRestoreStillMovesFocus() {
+        View tile=returnFromTile();
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        press(KEYCODE_DPAD_LEFT);
+        assertNotSame(tile,root.findFocus());
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"returnFrame"));
+        assertEquals(0f,dock.getTranslationY(),.001f);
+        View next=root.findFocus();
+        frames(30);
+        assertSame(next,root.findFocus());
     }
 
     @Test public void returnFromTileUpBindsShelfImmediately() {
@@ -511,6 +619,29 @@ public class CatalogTest {
         assertSame(gear,root.findFocus());
     }
 
+    @Test public void preloadUsesVisiblePackagesAndDoesNotNeedAttachedTiles() throws Exception {
+        CatalogPreferences visibility=new CatalogPreferences(prefs);
+        visibility.setHidden(pkg(2),true);
+        AppIconLoader loader=new AppIconLoader(context);
+        try {
+            loader.preloadCatalog(visibility);
+            java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+            worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+            android.util.LruCache<String,?> cache=org.robolectric.util.ReflectionHelpers.getField(loader,"catalog");
+            assertTrue(cache.size()>0 && cache.size()<=11);
+            for (String key : cache.snapshot().keySet()) assertFalse(key.startsWith(pkg(2)+":"));
+            for (ResolveInfo item : MainActivity.installedApps(context)) {
+                if (!cache.snapshot().containsKey(AppIconLoader.catalogKey(item.activityInfo))) continue;
+                CatalogTile tile=new CatalogTile(home,item.activityInfo,"App",loader);
+                assertEquals(1,((ViewGroup)tile.getChildAt(1)).getChildCount());
+                return;
+            }
+            fail("No matching cached artwork");
+        } finally {
+            loader.close();
+        }
+    }
+
     @Test public void warmCatalogBindsBeforeLayoutAndInvalidatesChangedPackage() throws Exception {
         ActivityInfo activity=context.getPackageManager().getPackageInfo(pkg(2),PackageManager.GET_ACTIVITIES).activities[0];
         ApplicationInfo copy=new ApplicationInfo(activity.applicationInfo);
@@ -527,6 +658,27 @@ public class CatalogTest {
         copy.sourceDir="/data/app/version2/base.apk";
         CatalogTile replaced=new CatalogTile(home,activity,names[2],loader);
         assertEquals(0,((ViewGroup)replaced.getChildAt(1)).getChildCount());
+    }
+
+    @Test public void retainedCatalogReleasesLayerOnBackAndReopen() {
+        enableAnimations();
+        View panel=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+        panel.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        frames(30);
+        press(4);
+        assertEquals(-1,root.indexOfChild(panel));
+        assertFalse(panel.hasFocus());
+        assertSame(org.robolectric.util.ReflectionHelpers.getField(home,"appsAction"),root.findFocus());
+        press(KEYCODE_DPAD_CENTER);
+        frames(30);
+        assertEquals(View.LAYER_TYPE_NONE,panel.getLayerType());
+        View reopened=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+        assertNotSame(panel,reopened);
+        assertTrue(reopened.hasFocus());
+        reopened.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        press(4);
+        frames(30);
+        assertEquals(View.LAYER_TYPE_NONE,reopened.getLayerType());
     }
 
     @Test public void catalogFoldsToBottomShortcutAndRapidReopenKeepsFocus() {
@@ -1186,6 +1338,18 @@ public class CatalogTest {
         assertEquals(0f,first.getTranslationY(),.01f);
         assertNull(shadowOf(home).getNextStartedActivity());
         assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"pendingLaunch"));
+    }
+
+    @Test public void initialCatalogFocusIsReadyBeforeFirstDraw() {
+        enableAnimations();
+        CatalogTile first=CatalogTile.settings(home);
+        assertFalse(first.isLaidOut());
+        first.focusChanged(true);
+        assertEquals(1.022f,first.getScaleX(),.001f);
+        assertEquals(first.getScaleX(),first.getScaleY(),.001f);
+        first.focusChanged(false);
+        assertEquals(1f,first.getScaleX(),.001f);
+        assertEquals(1f,first.getScaleY(),.001f);
     }
 
     @Test public void reverseCatalogTransition() {

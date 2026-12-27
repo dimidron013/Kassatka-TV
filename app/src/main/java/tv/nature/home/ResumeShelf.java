@@ -219,6 +219,16 @@ final class ResumeShelf extends FrameLayout {
         if (owner!=null && !isOpen()) artEpoch++;
     }
 
+    // Keep the spacer measured while another activity owns the screen.
+    // The next bind (or a new focus) discards the old preview.
+    void suspendPreview() {
+        holdPreview();
+        if (owner==null || isOpen()) return;
+        View panel=getChildAt(getChildCount()-1);
+        panel.animate().cancel();
+        panel.setVisibility(INVISIBLE);
+    }
+
     boolean clearPreview(boolean animate) {
         holdPreview();
         if (owner==null || isOpen()) return false;
