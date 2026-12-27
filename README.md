@@ -15,7 +15,9 @@
 </p>
 
 <p align="center">
-  <strong>One APK for Android 8.0 and up.</strong> Try it without changing your default launcher.
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.0">Kassatka TV 4.0</a></strong> · Android 8.0 and up · One APK, 6.9 MB<br>
+  Try it without changing your default launcher.<br>
+  <sub>The video tour shows an earlier version. Some menus look different in 4.0.</sub>
 </p>
 
 ## Put your favorites first
@@ -51,7 +53,9 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or pre
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-**Updates** are available under **Settings → System → Updates**. You confirm each download and installation. If you have version 3.125 or earlier on Android 8.0 or 8.1, install the new APK over the existing app once.
+To **update to 4.0**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.0 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
