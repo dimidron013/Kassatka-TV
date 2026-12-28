@@ -5,38 +5,40 @@
 <p align="center">
   <a href="media/home.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.12 for Android TV and Google TV. Six favorites against a Rivendell backdrop.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.13 for Android TV and Google TV. Six favorites against a Rivendell backdrop.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/Kassatka-TV-4.12.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.12 for Android TV"></a>&nbsp;
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4?v=4.0"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second Kassatka TV 4.0 tour"></a>
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-4.13.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.13 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.12">Kassatka TV 4.12</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.13">Kassatka TV 4.13</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
-  <sub>Version 4.0 tour recorded on a Haier TV running Android 14, with English and Russian captions.</sub>
+  <sub>The home screen tour has English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video for 4.13</a></sub>
 </p>
 
 ## IPTV on the home screen
 
-**New in 4.12.** Please help us test IPTV on different TVs and set-top boxes. Try previewing a channel, changing channels and switching to full screen.
+**New in 4.13.** Add a single channel from an M3U8 link and keep your current playlist. You can preview and star channels while the list updates.
 
-IPTV is on by default for a fresh, empty catalog. Once Home is online, Kassatka TV fetches DropTV directly from GitVerse and adds up to ten channels from the available list to your favorites. Updating the app preserves your existing playlist and channel choices.
+| What you want to do | Where to go |
+| --- | --- |
+| Watch live TV | Select **IPTV** at the top left of Home → choose a channel → press <kbd>OK</kbd> for full screen with sound |
+| Set up channels | Open the switches by the clock → press <kbd>↓</kbd> five times from the gear → select **IPTV** → press <kbd>OK</kbd> |
+| Remove stars quickly | Open **Favorite channels → ★ Favorites** → press <kbd>OK</kbd> on a channel |
 
-1. Open **Settings → Home screen → IPTV → Favorite channels**. Search by name or use **Filters** to pick a country and category.
-2. Highlight a channel to see a muted live preview on the right. Press <kbd>OK</kbd> to add or remove a star.
-3. Return to Home and select **IPTV** at the top left. Choose a channel and press <kbd>OK</kbd> to watch full screen.
+[![Choosing a channel, previewing the stream and changing favorites](media/iptv-4.13.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4)
 
-[![Choosing a channel and opening live TV](media/iptv-4.12.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/IPTV-4.12.mp4)
+[Watch the IPTV guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
 
-[Watch the video guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/IPTV-4.12.mp4) · [Detailed IPTV guide in Russian](docs/IPTV.md)
+**First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
 
-Under **IPTV**, open **M3U playlist** or **XMLTV guide** and choose **Add from URL** for an HTTPS address or **Choose file · USB** for a local file. A successful playlist replacement keeps only matching favorites. Turn off **Refresh daily** to stop automatic source updates. To remove the playlist, favorite channels and guide from this TV, select **Delete IPTV data** and confirm.
+**Bring your own source.** Open **M3U playlist → Add from URL**. For one live stream, enter a direct M3U8 link, name the channel and choose **Add to favorites**. Loading a full playlist replaces the current list. You can also import a playlist from a USB drive and add an XMLTV guide.
 
-[RUVIPIEN](https://gitverse.ru/RUVIPIEN) publishes the DropTV playlist in the public [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) project on GitVerse. [View the playlist on the main branch](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Playback depends on your region, network, provider and the codecs your TV supports.
+[RUVIPIEN](https://gitverse.ru/RUVIPIEN) publishes DropTV in the public [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) project on GitVerse. [View the playlist on the main branch](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Playback depends on your region, network, provider and the codecs your TV supports.
 
 ## Put your favorites first
 
@@ -50,7 +52,7 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or pre
 
 **Choose your view.** Load a photo from a USB drive, download a moving landscape or let your background change with the weather.
 
-**Control center.** Select the switches by the clock to open settings, change HDMI inputs or set a sleep timer.
+**Control center.** Select the switches by the clock to open settings, change HDMI inputs or set a sleep timer. The **IPTV** button replaces the volume slider below **Remote** and **Android TV**. The HDMI tile now reads **Input**. Use the volume buttons on your remote to adjust the sound.
 
 **[Wake up in Rivendell](#wake-up-with-rivendell).** On compatible Haier TVs, your TV wakes on schedule and the sound of your chosen scene fades in.
 
@@ -71,14 +73,13 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or pre
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.12**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+To **update to 4.13**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.12 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/Kassatka-TV-4.12.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.13 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-4.13.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
 - **Android TV and Google TV** running Android 8.0 or later. One APK covers ARM32, ARM64, x86 and x86_64. Connect via Wi-Fi or Ethernet.
-- Compatible models include Haier MatrixTV AEL (Android 14) and Xiaomi MiTV-MSSP1 (Android 9).
 - Your TV’s firmware determines whether you can change the default launcher, remap remote buttons or switch HDMI inputs. This APK does not run on Samsung Tizen or LG webOS.
 
 ## Remote controls
@@ -91,6 +92,7 @@ If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.12 A
 | Return to the same favorite | Press <kbd>Back</kbd> in All apps |
 | Open the control center | Press <kbd>↑</kbd> until you reach the switches next to the clock, then press <kbd>OK</kbd> |
 | Open settings | Select the first tile in All apps or the first row in the control center |
+| Open IPTV settings | In the control center, press <kbd>↑</kbd> once from the dimming slider and select **IPTV** |
 
 **Restore a hidden app.** Some system utilities are hidden by default. Go to **All apps → App visibility → Hidden**, select a tile and press **OK**. Hiding an app only affects the catalog. Pinned apps stay on your home screen.
 
@@ -125,7 +127,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 
 ## Support
 
-[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues) with your TV model, Android version and the steps to reproduce it. Help us test IPTV on different TVs. Include the app version, source type (DropTV or your own list), country, error text and whether the problem affects the preview or full screen. Keep playlist and stream URLs, tokens, passwords and personal details out of reports and screenshots.
+[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues) with your TV model, Android version and the steps to reproduce it. Help us test IPTV on different TVs. Include the app version, source type (DropTV, your own playlist or a single M3U8 stream), country, error text and whether the problem affects the preview or full screen. Keep playlist and stream URLs, tokens, passwords and personal details out of reports and screenshots.
 
 <details>
 <summary><strong>Send a diagnostic log</strong></summary>
@@ -147,7 +149,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

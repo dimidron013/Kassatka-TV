@@ -165,6 +165,7 @@ public class MainActivity extends LocalizedActivity {
     private HomeSettingsHint settingsHint;
     private final Runnable expireSettingsHint=this::dismissSettingsHint;
     private HomeControls controls;
+    private boolean returnToIptvControl;
     private HomeControls preparedControls;
     private HomeControls settingsOrigin;
     private SettingsMorph settingsMorph;
@@ -494,6 +495,10 @@ public class MainActivity extends LocalizedActivity {
         if (settingsPanel!=null) settingsPanel.resume();
         else if (returningHome) handler.postDelayed(refreshStatus, TvMotion.RETURN_MS + 120L);
         else refreshStatus.run();
+        if (returnToIptvControl) {
+            returnToIptvControl=false;
+            openControls(true);
+        }
     }
 
     private void applyWeatherPreferences(SharedPreferences wallpaperPreferences) {
@@ -1557,6 +1562,7 @@ public class MainActivity extends LocalizedActivity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        returnToIptvControl=false;
         closeIptv(false);
         setIntent(intent);
         // Consume once: a later Back can resume the same Activity without a new intent.
@@ -1799,6 +1805,10 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void openControls() {
+        openControls(false);
+    }
+
+    private void openControls(boolean focusIptv) {
         dismissSettingsHint();
         if(!canShowHomeChrome() || tileMenu!=null || movingTile!=null || !foreground
                 || pendingLaunch!=null || launchedTile || root.getHeight()==0) return;
@@ -1820,7 +1830,7 @@ public class MainActivity extends LocalizedActivity {
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
         dimDockForControls();
-        controls.show(currentBackground());
+        controls.show(currentBackground(),focusIptv);
     }
 
     private void dimDockForControls() {
@@ -1852,6 +1862,14 @@ public class MainActivity extends LocalizedActivity {
         scheduleDockHide();
         scheduleHomeScreensaver();
         scheduleWallpaperRotation();
+    }
+
+    void openControlScreen(Class<?> screen) {
+        startActivity(new Intent(this,screen));
+        // Home dismisses the center. Only a normal return from IPTV restores its shortcut.
+        returnToIptvControl=screen==IptvSettingsActivity.class;
+        closeControls();
+        if(returnToIptvControl) updatePanelVisibility(true);
     }
 
     void quickSettings() {
@@ -3052,7 +3070,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean holdBackdrop() {
-        return (controls != null || iptv != null || settingsPanel != null || appsPanel != null || backdropExiting)
+        return (controls != null || iptv != null || returnToIptvControl || settingsPanel != null || appsPanel != null || backdropExiting)
                 && !wallpaperLibraryVisible && !sceneLibraryVisible;
     }
 

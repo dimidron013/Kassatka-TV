@@ -79,7 +79,6 @@
     <string name="ui_remote">Fernbedienung</string>
     <string name="ui_buttons">Tasten</string>
     <string name="ui_settings">Einstellungen</string>
-    <string name="ui_volume">Lautstärke</string>
     <string name="ui_wallpaper_dimming">Abdunklung</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · Einstellungen</string>
     <string name="ui_adjust">← → Anpassen</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">Abschlussprüfung</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Inputs · %1$d</string>
+    <string name="quick_hdmi_input">Eingang</string>
     <string name="stats_summary">Statistiken sind standardmäßig eingeschaltet. Kassatka sendet täglich und nach einem Update technische Daten und eine zufällige Installations-ID an logs.kassatka.online.\n\nEs werden keine Protokolle, keine Stadt oder keine Anzeigehistorie gesendet. Wenn Sie es ausschalten, werden die lokale ID und die Zähler gelöscht.</string>
     <string name="stats_policy">Datenschutzpolitik</string>
     <string name="stats_policy_position">Statistik · %1$d / %2$d · ← →</string>

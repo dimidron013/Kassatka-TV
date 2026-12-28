@@ -1,0 +1,13 @@
+<resources>
+    <string name="iptv_refreshing">Atualizando lista de canais…</string>
+    <string name="iptv_quick_favorites">★ Favoritos</string>
+    <string name="iptv_hls_title">Canal M3U8</string>
+    <string name="iptv_hls_hint">É um único canal. Dê um nome para adicioná-lo aos favoritos e manter a lista atual.</string>
+    <string name="iptv_hls_name">Nome do canal</string>
+    <string name="iptv_hls_default">Meu canal</string>
+    <string name="iptv_hls_add">Adicionar aos favoritos</string>
+    <string name="iptv_hls_url_hint">Lista M3U ou um canal M3U8. Use HTTPS ou, para um IP local, também HTTP.</string>
+    <string name="iptv_hls_file_hint">Este arquivo descreve uma transmissão. Adicione o link M3U8 direto do canal.</string>
+    <string name="iptv_hls_delete">Excluir o canal adicionado?</string>
+    <string name="iptv_hls_replace">Uma nova lista substitui a atual. Um canal M3U8 avulso é adicionado aos favoritos.</string>
+</resources>

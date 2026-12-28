@@ -17,5 +17,5 @@
     <string name="volume_filter_stop">Завершить проверку</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Входы · %1$d</string>
+    <string name="quick_hdmi_input">Вход</string>
 </resources>

@@ -1,49 +1,82 @@
-# IPTV в Кассатке-ТВ 4.12
+# IPTV in Kassatka TV 4.13
 
-[Видеоинструкция · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/IPTV-4.12.mp4) · [На главную страницу проекта](../README.ru.md)
+[Video guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
-## Первое включение
+## Two ways to open IPTV
 
-IPTV — новая функция версии 4.12. Она включена по умолчанию. Помогите проверить её на разных моделях телевизоров и приставок.
+**To manage channels**, open the control center using the switches by the clock. From the gear, press <kbd>↓</kbd> five times, then <kbd>OK</kbd>. **IPTV** occupies the full row below **Remote** and **Android TV**. From **Wallpaper dimming**, press <kbd>↑</kbd> once. You can also use **Settings → Home screen → IPTV**.
 
-Оставьте главный экран открытым на несколько секунд. При наличии сети Кассатка загрузит DropTV с GitVerse в новый пустой каталог. В избранном появится до десяти стартовых каналов. Если вы уже настроили IPTV, обновление Кассатки сохранит ваши настройки, список и избранное.
+**To watch**, choose **IPTV** at the top left of Home. This shortcut appears once you star a channel. Highlight a channel to see a preview, then press <kbd>OK</kbd> for full screen with sound. Press <kbd>Back</kbd> to return to the list and again to close the panel.
 
-В стартовый набор входят Retrovision Movies, Retrovision Кинопанорама, «ещё Сваты», четыре канала ANTENNA («Российские комедии», «Мелодрамы», «Криминальные комедии» и «Высокий рейтинг»), «Москва 24», ОТР и «Санкт-Петербург». Если автор изменит названия или группы в списке, каналов может оказаться меньше. Некоторые источники имеют региональные ограничения.
+## First launch
 
-Если не удалось получить список, откройте **Настройки → Главный экран → IPTV** и выберите **DropTV · IPTVMIR** для повторной попытки. После удаления данных IPTV автоматическая загрузка не повторяется.
+IPTV is on by default. When you first open Home with an empty catalog and a network connection, Kassatka TV loads DropTV and stars up to ten channels. Updating the app preserves your existing playlist and favorites.
 
-Плейлист DropTV публикует [RUVIPIEN](https://gitverse.ru/RUVIPIEN) в открытом проекте [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) на GitVerse. [Плейлист в ветке main](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u).
+If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. After deleting your IPTV data, you can start the download manually. To switch from your own playlist to DropTV, open **M3U playlist → DropTV · IPTVMIR → Replace**.
 
-## Как выбрать каналы
+[RUVIPIEN](https://gitverse.ru/RUVIPIEN) publishes DropTV in the public [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) project on GitVerse. [View the playlist on the main branch](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Channel availability can change.
 
-1. Откройте **Настройки → Главный экран → IPTV → Избранные каналы**.
-2. Найдите канал по названию. Для длинного списка используйте **Фильтры → Страна** или **Категория**. Переключатель **Только избранные** оставит строки со звёздочкой.
-3. Выделите канал стрелками и подождите. Справа появится беззвучное превью эфира. Превью запускается до нажатия **OK**.
-4. Нажмите **OK**, чтобы поставить ★. Повторное нажатие снимет звёздочку. Стрелки **←** и **→** в списке позволяют переходить на десять каналов.
-5. Вернитесь на главную. Выберите **IPTV** слева вверху, затем нужный канал. Здесь **OK** разворачивает эфир на весь экран.
+## Manage favorites
 
-Если канал пропал из результатов поиска, очистите поиск и выберите **Фильтры → Сбросить фильтры**. Пункт **Скрывать недоступные** убирает из выдачи каналы, которые телевизору не удалось воспроизвести.
+1. Open **Favorite channels** to see the catalog. Search by name or use **Filters → Country** or **Category**. Press <kbd>←</kbd> or <kbd>→</kbd> to skip ten rows.
+2. Highlight a channel and wait for a muted preview on the right. Press <kbd>OK</kbd> to add or remove a star.
+3. To review all your stars, select **★ Favorites** by the search field. Narrow screens show only ★. This clears your search and filters. Press <kbd>OK</kbd> on any channel you want to unstar. Choose **All** to return to the full list.
+4. To narrow favorites by country or category, combine **Filters → Favorites only** with other filters. If a channel is missing, clear the search field and choose **Reset filters**. **Hide unavailable channels** hides channels that failed to play on your TV.
 
-## Свой плейлист и телепрограмма
+## Add a single M3U8 channel
 
-Все пункты ниже находятся в **Настройки → Главный экран → IPTV**.
+1. Open **M3U playlist → Add from URL**, enter a direct HLS stream link and select **Download and add**.
+2. On the **M3U8 channel** screen, choose a name or keep “My channel”. Select **Add to favorites**. Press <kbd>Back</kbd> to leave without saving.
+3. Kassatka TV opens your favorites with the new channel selected. Check the preview. To watch with sound, return to Home and choose **IPTV** at the top left.
 
-1. Выберите **Плейлист M3U → Добавить по ссылке** и введите адрес HTTPS. Для файла выберите **Выбрать файл · USB** и откройте файл `.m3u` или `.m3u8` в памяти ТВ или на накопителе. Доступ к файлам зависит от прошивки.
-2. Дождитесь успешной загрузки. Новый список заменит текущий. При переходе на другой адрес плейлиста из избранного переносятся только каналы с однозначным совпадением адреса потока. Проверьте звёздочки.
-3. Откройте **Телепрограмма XMLTV** и тем же способом выберите ссылку или файл `.xml`, `.xmltv`, `.xml.gz` либо `.xmltv.gz`. Используйте программу для своего списка каналов.
-4. Чтобы вернуться со своего списка на DropTV, выберите **Плейлист M3U → DropTV · IPTVMIR → Заменить**. Для пустого каталога пункт **DropTV · IPTVMIR** доступен сразу в разделе IPTV.
+The channel stays on your TV when you refresh or replace the playlist. Adding the same link again restores its star without making a duplicate. To delete a channel you added, hold <kbd>OK</kbd> on it under **Favorite channels** and confirm. A short press only changes the star.
 
-Для ссылок используйте HTTPS. Приложение разрешает HTTP только для локального IP-адреса. Такой запрос передаётся без шифрования.
+## Import your own playlist and program guide
 
-## Обновление и удаление
+An `.m3u8` link can point to a channel list or a single live stream. Kassatka TV checks the contents. **Importing a full playlist replaces the current playlist.** When changing sources, stars from the old playlist carry over for channels with a unique matching stream address. If the download or import fails, your saved list stays in place.
 
-Для DropTV ежедневное обновление включено по умолчанию. При наличии источника по ссылке выключите **Обновлять раз в сутки**, чтобы загружать изменения вручную через **Обновить**. После смены источника проверьте этот переключатель. Изменённый файл с флешки нужно выбрать повторно.
+- **From a link.** Go to **M3U playlist → Add from URL**, enter a direct playlist link and select **Download and add**.
+- **From USB or TV storage.** Open **M3U playlist → Choose file · USB** and select a UTF-8 `.m3u` or `.m3u8` file. If the file contains segments of a single live stream, enter the direct stream link so the TV can retrieve new segments.
+- **Program guide.** Open **XMLTV guide** and add a link or select the `.xml`, `.xmltv`, `.xml.gz` or `.xmltv.gz` file for your playlist.
 
-Чтобы убрать список с телевизора, выберите **Удалить данные IPTV → Удалить**. Кассатка удалит локальную копию плейлиста, избранные каналы и телепрограмму. Файлы на флешке останутся. Если передумали, выберите **Отмена**.
+<details>
+<summary>Example playlist and link requirements</summary>
 
-## Если эфир не открывается
+Replace the example address with the direct stream link from your provider.
 
-- Проверьте другой канал. Доступ зависит от сети, региона, поставщика и поддержки кодека телевизором. Состав открытого списка может меняться.
-- Выберите **Проверить избранные каналы**. Проверка связывается с источниками. Ответ сервера ещё не гарантирует, что телевизор сможет декодировать эфир. Чтобы остановить проверку, нажмите **Назад**.
-- Если у канала несколько адресов, включите **Переходить на резервный источник**. Для DropTV можно также включить **Учитывать рейтинг источников**. Телевизор скачивает общий файл оценок и выбирает адрес локально.
-- [Сообщите об ошибке](https://github.com/dimidron013/Kassatka-TV/issues). Для проверки на разных телевизорах нужны модель, версии Android и Кассатки, страна, тип источника, шаги и текст ошибки. Укажите, где возникает проблема — в превью или на полном экране. Не прикладывайте плейлисты, адреса потоков, токены, пароли и журналы. Уберите личные данные со снимков экрана.
+```m3u
+#EXTM3U
+#EXTINF:-1 tvg-id="one" group-title="News",My channel
+https://example.org/live/index.m3u8
+```
+
+Use HTTPS for internet sources. When importing a file with older public HTTP links to `.m3u8` streams on the standard port, the app tries HTTPS. The stream remains unavailable if the provider does not support HTTPS. The original file stays unchanged. On your home network, HTTP is also available for private IPv4 addresses. HTTP sends data without encryption.
+
+Web pages, UDP, RTSP and services that require custom headers or a browser login are unsupported.
+
+</details>
+
+## Update or delete a playlist
+
+Select **Update**. The app shows “Updating channel list…” and moves focus to **Favorite channels**. Press <kbd>OK</kbd> to open the saved list. You can preview and star channels while the download runs.
+
+DropTV refreshes daily by default. Turn off **Refresh daily** to update manually. To refresh a file from a USB drive, select the updated file again.
+
+**Delete IPTV data → Delete** removes the playlist, individually added channels, favorites and guide from this TV. Files on your USB drive stay in place.
+
+## Troubleshooting playback
+
+Try a different channel. Broadcast schedules, region and provider policies can affect availability. **Check favorite channels** checks whether the sources respond. Use the preview to verify playback on your TV.
+
+| Message | What to try |
+| --- | --- |
+| Access denied · 401, 403 or 451 | Ask your provider about access and regional restrictions |
+| URL unavailable · 404 or 410 | Update your playlist or request a new link |
+| Request timed out, too many requests · 429, server error · 5xx | Try again later |
+| Server not found, connection failed | Check the TV’s network connection |
+| TLS error | Check the TV’s date and time |
+| Unknown format or unsupported codec | Check the direct stream link or try another stream format |
+
+If the channel has multiple sources, enable **Switch to a backup source**. With DropTV, you can also turn on **Use source ratings**. The TV can use available scores to choose a source. The preview may show the result of a backup attempt on its own line.
+
+[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues). Include the channel name, TV model, Android and app versions, source type, on-screen message and whether the problem affects the preview or full screen. Keep playlists, stream links, tokens, passwords and personal information out of public reports.

@@ -9,6 +9,7 @@ import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,12 +20,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 import static tv.nature.home.IptvCatalog.get;
 import static tv.nature.home.IptvCatalog.put;
 
-/** All disk and network work is serialized off the UI thread. */
+/** Database access is serialized off the UI thread. Refresh downloads leave the catalog readable. */
 final class IptvStore {
     private static final String DROP_VISITED="drop_tv_visited";
     private static final long DAILY_MS=TimeUnit.DAYS.toMillis(1);
@@ -33,6 +35,7 @@ final class IptvStore {
     private static File cachedFile;
     private static WeakReference<Snapshot> recent=new WeakReference<>(null);
     private static volatile long revision;
+    private static final AtomicBoolean refreshing=new AtomicBoolean();
 
     static long revision() {return revision;}
 
@@ -247,14 +250,30 @@ final class IptvStore {
         };
     }
 
-    static Snapshot importUrl(Context context,boolean guide,String url) throws IOException {
-        return importUrl(context,guide,url,IptvStore::download);
-    }
-
+    // A null result requests a channel name from the UI. No catalog changes precede confirmation.
     static Snapshot importUrl(Context context,boolean guide,String url,Download source) throws IOException {
         String address=IptvParser.url(url);
         if(address==null) throw new IOException();
-        return write(context,db->importSource(db,guide,address,source));
+        if(guide) return write(context,db->importSource(db,true,address,source));
+        try(BufferedInputStream input=new BufferedInputStream(new IptvParser.Limited(source.open(address),MAX_CACHE))) {
+            if(IptvHealth.singleChannel(input,address)) return null;
+            return write(context,db->importSource(db,false,address,ignored->input));
+        } catch(IOException | RuntimeException failed) {throw new IOException();}
+    }
+
+    static Snapshot addHls(Context context,String name,String url) throws IOException {
+        String address=IptvParser.url(url);
+        if(address==null || name.trim().isEmpty() || name.length()>80 || name.contains("\n") || name.contains("\r"))
+            throw new IOException();
+        return write(context,db->IptvCatalog.addHls(db,name.trim(),address,MAX_STARS));
+    }
+
+    static Snapshot removeHls(Context context,String id) throws IOException {
+        if(!id.startsWith("hls:")) throw new IOException();
+        return write(context,db->{
+            if(db.delete("channels","id=?",new String[]{id})!=1) throw new IOException();
+            db.delete("stars","id=?",new String[]{id});
+        });
     }
 
     private static void importSource(SQLiteDatabase db,boolean guide,String address,Download source) throws IOException {
@@ -296,22 +315,67 @@ final class IptvStore {
         });
     }
 
-    static Snapshot refresh(Context context) throws IOException {
-        return refresh(context,IptvStore::download);
-    }
-
     static Snapshot refresh(Context context,Download source) throws IOException {
-        return refresh(context,source,System.currentTimeMillis());
+        return refresh(context,source,System.currentTimeMillis(),false);
     }
 
-    private static Snapshot refresh(Context context,Download source,long now) throws IOException {
-        return write(context,db->{
-            String playlist=get(db,"playlist"),guide=get(db,"guide");
-            if(playlist.isEmpty() && guide.isEmpty()) throw new IOException();
-            if(!playlist.isEmpty()) update(db,false,playlist,source);
-            if(!guide.isEmpty()) update(db,true,guide,source);
-            put(db,"checked",Long.toString(now));
-        });
+    // Unlink the private temporary file before writing any provider URLs. The read handle
+    // stays valid until the transaction finishes, even if Android trims the cache.
+    private static InputStream stage(Context context,Download source,String address,int limit) throws IOException {
+        if(address.isEmpty()) return null;
+        if(Thread.currentThread().isInterrupted()) throw new IOException();
+        File path=File.createTempFile("iptv-", ".part",context.getCacheDir());
+        FileInputStream saved=null;
+        try {
+            saved=new FileInputStream(path);
+            try(FileOutputStream output=new FileOutputStream(path)) {
+                Files.delete(path.toPath());
+                try(InputStream input=new IptvParser.Limited(source.open(address),limit)) {
+                    byte[] buffer=new byte[32768];
+                    for(int n;(n=input.read(buffer))!=-1;) output.write(buffer,0,n);
+                }
+            }
+            return saved;
+        } catch(IOException | RuntimeException failure) {
+            if(saved!=null) saved.close();
+            Files.deleteIfExists(path.toPath());
+            throw new IOException();
+        }
+    }
+
+    private static Snapshot refresh(Context context,Download source,long now,boolean daily) throws IOException {
+        if(Thread.currentThread().isInterrupted() || !refreshing.compareAndSet(false,true)) throw new IOException();
+        try {
+            String playlist,guide,checked;
+            synchronized(IptvStore.class) {
+                try(SQLiteDatabase db=open(context)) {
+                    playlist=get(db,"playlist");
+                    guide=get(db,"guide");
+                    if(playlist.isEmpty() && guide.isEmpty()) throw new IOException();
+                    if(daily) {
+                        if(!"1".equals(get(db,"daily"))) return null;
+                        long last=Long.parseLong(get(db,"checked"));
+                        if(now>=last && now-last<DAILY_MS) return null;
+                        // Reserve the daily attempt even if the provider is offline.
+                        put(db,"checked",Long.toString(now));
+                    }
+                    checked=get(db,"checked");
+                }
+            }
+            try(InputStream channels=stage(context,source,playlist,MAX_CACHE);
+                InputStream programs=stage(context,source,guide,64*1024*1024)) {
+                return write(context,db->{
+                    // Someone may have changed the provider or deleted the list during download.
+                    if(!playlist.equals(get(db,"playlist")) || !guide.equals(get(db,"guide")) ||
+                            !checked.equals(get(db,"checked"))) throw new IOException();
+                    if(channels!=null) IptvCatalog.replace(db,false,playlist,channels);
+                    if(programs!=null) IptvCatalog.replace(db,true,guide,programs);
+                    put(db,"checked",Long.toString(now));
+                });
+            }
+        } catch(IOException | RuntimeException failed) {
+            throw new IOException();
+        } finally {refreshing.set(false);}
     }
 
     static Snapshot autoRefresh(Context context,boolean enable) throws IOException {
@@ -325,28 +389,21 @@ final class IptvStore {
         return refreshIfDue(context,IptvStore::download,System.currentTimeMillis());
     }
 
-    static synchronized boolean refreshHome(Context context,Download source,long now) {
+    static boolean refreshHome(Context context,Download source,long now) {
         if(Thread.currentThread().isInterrupted()) return false;
         try {
-            Snapshot current=readChecked(context);
-            if(!claimDropTv(context,current))
-                return current.autoRefresh && refreshIfDue(context,source,now);
+            android.util.Pair<Snapshot,Boolean> initial=firstVisit(context,true);
+            if(!initial.second)
+                return initial.first.autoRefresh && refreshIfDue(context,source,now);
             importDropTv(context,false,source,()->false);
             return true;
         } catch(IOException | RuntimeException failed) {return false;}
     }
 
-    // Claim a slot before connecting. A dead provider must not be retried on every Home press.
-    static synchronized boolean refreshIfDue(Context context,Download source,long now) {
+    static boolean refreshIfDue(Context context,Download source,long now) {
         if(Thread.currentThread().isInterrupted() || !read(context).autoRefresh) return false;
         try {
-            try(SQLiteDatabase db=open(context)) {
-                long last=Long.parseLong(get(db,"checked"));
-                if(now>=last && now-last<DAILY_MS) return false;
-                put(db,"checked",Long.toString(now));
-            }
-            refresh(context,source,now);
-            return true;
+            return refresh(context,source,now,true)!=null;
         } catch(IOException | RuntimeException failed) {return false;}
     }
 

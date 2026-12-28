@@ -1,0 +1,13 @@
+<resources>
+    <string name="iptv_refreshing">Kanal listesi güncelleniyor…</string>
+    <string name="iptv_quick_favorites">★ Favoriler</string>
+    <string name="iptv_hls_title">M3U8 kanalı</string>
+    <string name="iptv_hls_hint">Bu tek bir kanal. Mevcut listeyi koruyarak kanalı favorilere eklemek için bir ad girin.</string>
+    <string name="iptv_hls_name">Kanal adı</string>
+    <string name="iptv_hls_default">Kanalım</string>
+    <string name="iptv_hls_add">Favorilere ekle</string>
+    <string name="iptv_hls_url_hint">M3U listesi veya tek bir M3U8 kanalı. HTTPS kullanın. Yerel IP adresleri için HTTP de kullanılabilir.</string>
+    <string name="iptv_hls_file_hint">Bu bir yayın dosyası. Kanalın doğrudan M3U8 bağlantısını ekleyin.</string>
+    <string name="iptv_hls_delete">Eklenen kanal silinsin mi?</string>
+    <string name="iptv_hls_replace">Yeni liste mevcut listenin yerini alır. Tek bir M3U8 kanalı favorilere eklenir.</string>
+</resources>

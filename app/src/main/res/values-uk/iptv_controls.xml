@@ -1,0 +1,13 @@
+<resources>
+    <string name="iptv_refreshing">Оновлюємо список каналів…</string>
+    <string name="iptv_quick_favorites">★ Обрані</string>
+    <string name="iptv_hls_title">Канал M3U8</string>
+    <string name="iptv_hls_hint">Це один канал. Укажіть назву, щоб додати його до обраного й зберегти поточний список.</string>
+    <string name="iptv_hls_name">Назва каналу</string>
+    <string name="iptv_hls_default">Мій канал</string>
+    <string name="iptv_hls_add">Додати до обраного</string>
+    <string name="iptv_hls_url_hint">Список M3U або один канал M3U8. Посилання HTTPS, для локальної IP-адреси також HTTP.</string>
+    <string name="iptv_hls_file_hint">Це файл трансляції. Додайте пряме посилання M3U8 на канал.</string>
+    <string name="iptv_hls_delete">Видалити доданий канал?</string>
+    <string name="iptv_hls_replace">Новий плейлист замінить поточний. Окремий канал M3U8 додасться до обраного.</string>
+</resources>

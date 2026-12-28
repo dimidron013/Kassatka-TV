@@ -1,0 +1,13 @@
+<resources>
+    <string name="iptv_refreshing">正在更新頻道清單…</string>
+    <string name="iptv_quick_favorites">★ 收藏</string>
+    <string name="iptv_hls_title">M3U8 頻道</string>
+    <string name="iptv_hls_hint">這是單一頻道。輸入名稱即可將它加入收藏，同時保留目前的清單。</string>
+    <string name="iptv_hls_name">頻道名稱</string>
+    <string name="iptv_hls_default">我的頻道</string>
+    <string name="iptv_hls_add">加入收藏</string>
+    <string name="iptv_hls_url_hint">M3U 播放清單或單一 M3U8 頻道。請使用 HTTPS 連結。區域網路的 IP 位址也支援 HTTP。</string>
+    <string name="iptv_hls_file_hint">這是直播串流檔案。請加入頻道的 M3U8 直接連結。</string>
+    <string name="iptv_hls_delete">要刪除已加入的頻道嗎？</string>
+    <string name="iptv_hls_replace">新的播放清單會取代目前的清單。單一 M3U8 頻道會加入收藏。</string>
+</resources>

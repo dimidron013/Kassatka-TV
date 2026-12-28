@@ -101,6 +101,36 @@ public class IptvParserTest {
         assertEquals(6,IptvParser.playlist(text(feed),"https://192.168.0.10/playlist.m3u").size());
     }
 
+    @Test public void providerListKeepsSignedHlsLinkAndSkipsUnsupportedStreams() throws Exception {
+        String entries="#EXTM3U\n#EXTINF:-1,Public HTTP\nhttp://tv.example/news\n"
+                +"#EXTINF:-1,Multicast\nudp://@239.1.1.1:1234\n"
+                +"#EXTINF:-1,RTSP\nrtsp://tv.example/live\n"
+                +"#EXTINF:-1,Header\nhttps://tv.example/sports|User-Agent=custom\n"
+                +"#EXTINF:-1,Film\n../live/film.m3u8?key=a%2Fb%3D&expires=123\n";
+        List<Channel> channels=IptvParser.playlist(text(entries),"https://tv.example/lists/main.m3u");
+        assertEquals(1,channels.size());
+        assertEquals("Film",channels.get(0).name);
+        assertEquals("https://tv.example/live/film.m3u8?key=a%2Fb%3D&expires=123",channels.get(0).url);
+    }
+
+    @Test public void exportedHlsUpgradesToHttpsOnlyInLocalFiles() throws Exception {
+        String catalog="#EXTM3U\n#EXTINF:-1,One\n#EXTGRP:News\nhttp://tv.example/live/a%2Fb.M3U8?t=1%2B2\n"
+                +"#EXTINF:-1,Two\nhttp://tv.example:80/stream.m3u8\n"
+                +"#EXTINF:-1,Local\nhttp://192.168.1.5:8080/watch.m3u8\n"
+                +"#EXTINF:-1,Odd port\nhttp://tv.example:8000/watch.m3u8\n"
+                +"#EXTINF:-1,Credentials\nhttp://name@tv.example/stream.m3u8\n"
+                +"#EXTINF:-1,Fragment\nhttp://tv.example/watch.m3u8#private\n"
+                +"#EXTINF:-1,Plain\nhttp://tv.example/watch.ts\n"
+                +"#EXTINF:-1,Existing\nhttps://tv.example/original.m3u8\n";
+        List<Channel> channels=IptvParser.playlist(text(catalog),"");
+        assertEquals(4,channels.size());
+        assertEquals("News",channels.get(0).group);
+        assertEquals("https://tv.example/live/a%2Fb.M3U8?t=1%2B2",channels.get(0).url);
+        assertEquals("https://tv.example/stream.m3u8",channels.get(1).url);
+        assertEquals("http://192.168.1.5:8080/watch.m3u8",channels.get(2).url);
+        assertEquals(1,IptvParser.playlist(text(catalog),"https://tv.example/remote.m3u").size());
+    }
+
     @Test public void acceptOnlyHttpsAndExplicitLocalHttp() {
         for(String url:new String[]{"http://host.example/a","http://172.32.0.1/a",
                 "http://127.1/x","http://127.0.0.1@other.example/x","http://10.0.0.1:0/x",

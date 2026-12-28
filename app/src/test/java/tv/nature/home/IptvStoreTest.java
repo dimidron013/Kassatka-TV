@@ -45,6 +45,76 @@ public class IptvStoreTest {
         file=new File(app.getNoBackupFilesDir(),"iptv-v2.db");
     }
 
+    @Test public void hlsDetectionPreservesCatalogUntilTheChannelIsNamed() throws Exception {
+        IptvStore.importUrl(app,false,SOURCE,url->text(STARTER));
+        String live="https://tv.example/live.m3u8?key=sample";
+        assertNull(IptvStore.importUrl(app,false,live,url->{
+            assertEquals(live,url);
+            return text("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\nsub.m3u8\n");
+        }));
+        assertThrows(IOException.class,()->IptvStore.importUrl(app,false,live,
+                url->text("#EXTM3U\n#EXT-X-TARGETDURATION:5\n")));
+        assertThrows(IOException.class,()->IptvStore.addHls(app," ",live));
+        assertThrows(IOException.class,()->IptvStore.addHls(app,"Channel","http://tv.example/test"));
+        assertEquals(3,IptvStore.readChecked(app).count);
+        assertTrue(IptvStore.readChecked(app).favorites.isEmpty());
+        Snapshot added=IptvStore.addHls(app,"  Мой канал  ",live);
+        assertEquals(4,added.count);
+        Channel own=added.favorites.get(0);
+        assertTrue(own.id.startsWith("hls:"));
+        assertEquals("Мой канал",own.name);
+        assertEquals(live,own.url);
+        assertEquals("HLS",own.group);
+        assertTrue(IptvStore.toggle(app,own.id).favorites.isEmpty());
+        Snapshot repeated=IptvStore.addHls(app,own.name,live);
+        assertEquals(4,repeated.count);
+        assertEquals(own.id,repeated.favorites.get(0).id);
+        Channel provider=IptvStore.page(app,"ОТР","","",false,false,0,10).items.get(0);
+        assertThrows(IOException.class,()->IptvStore.removeHls(app,provider.id));
+        Snapshot removed=IptvStore.removeHls(app,own.id);
+        assertEquals(3,removed.count);
+        assertTrue(removed.favorites.isEmpty());
+        assertNull(IptvStore.preview(app,own.id));
+        assertNotNull(IptvStore.preview(app,provider.id));
+    }
+
+    @Test public void personalHlsStaysStarredAcrossRefreshAndProviderChangeWithoutSharingMirrors() throws Exception {
+        String catalog="#EXTM3U\n#EXTINF:-1,Мир\nhttps://tv.example/main\n"+
+                "#EXTINF:-1,Мир\nhttps://tv.example/reserve\n";
+        IptvStore.importUrl(app,false,SOURCE,url->text(catalog));
+        String provider=IptvStore.page(app,"","","",false,false,0,10).items.get(0).id;
+        IptvStore.toggle(app,provider);
+        String personal="https://private.example/live.m3u8";
+        Snapshot saved=IptvStore.addHls(app,"Мир",personal);
+        String own=saved.favorites.get(1).id;
+        Snapshot refreshed=IptvStore.refresh(app,url->{
+            assertEquals(SOURCE,url);
+            return text(catalog.replace("reserve","backup"));
+        });
+        assertEquals(2,refreshed.count);
+        assertEquals(own,refreshed.favorites.get(1).id);
+        assertEquals(Collections.singletonList("https://tv.example/backup"),
+                IptvStore.preview(app,provider).alternatives);
+        assertTrue(IptvStore.preview(app,own).alternatives.isEmpty());
+        assertFalse(new IptvFallback(refreshed.favorites.get(1),true).hasNext());
+        Snapshot changed=IptvStore.importUrl(app,false,"https://other.example/list.m3u",
+                url->text("#EXTM3U\n#EXTINF:-1,Another\n"+personal+"\n"));
+        assertEquals(2,changed.count);
+        assertEquals(1,changed.favorites.size());
+        assertEquals(own,changed.favorites.get(0).id);
+        assertEquals(personal,changed.favorites.get(0).url);
+        assertEquals("Мир",changed.favorites.get(0).name);
+    }
+
+    @Test public void largeCatalogIsReadFromTheBeginningAfterHlsProbe() throws Exception {
+        String list="#EXTM3U\n#EXTINF:-1,First\nhttps://tv.example/a\n"
+                +"# Comment line\n".repeat(20000)+"#EXTINF:-1,Last\nhttps://tv.example/b\n";
+        assertTrue(list.length()>IptvHealth.MAX_MANIFEST);
+        Snapshot imported=IptvStore.importUrl(app,false,SOURCE,url->text(list));
+        assertEquals(2,imported.count);
+        assertTrue(imported.canRefresh);
+    }
+
     @Test public void unreadableVersionIsNotAnEmptyPlaylist() throws Exception {
         try(SQLiteDatabase db=SQLiteDatabase.openOrCreateDatabase(file,null)) { db.setVersion(99); }
         assertThrows(IOException.class,()->IptvStore.readChecked(app));
@@ -349,6 +419,20 @@ public class IptvStoreTest {
         assertNull(c.next(NOW+18*60000));
         assertNull(c.current(NOW+48*60000));
         assertFalse(IptvStore.read(app).canRefresh);
+    }
+
+    @Test public void staleDownloadCannotReplaceADifferentProviderOrStartTwice() throws Exception {
+        IptvStore.importUrl(app,false,SOURCE,url->text(LIST));
+        assertThrows(IOException.class,()->IptvStore.refresh(app,url->{
+            assertThrows(IOException.class,()->IptvStore.refresh(app,other->{
+                throw new AssertionError("duplicate download");
+            }));
+            IptvStore.importFile(app,false,text(LIST.replace("Первый","Private")));
+            return text(LIST);
+        }));
+        assertFalse(IptvStore.readChecked(app).canRefresh);
+        assertEquals("Private, HD",IptvStore.page(app,"Private","","",false,false,0,1).items.get(0).name);
+        assertEquals(0,app.getCacheDir().listFiles((dir,name)->name.startsWith("iptv-") && name.endsWith(".part")).length);
     }
 
     @Test public void refreshCommitsBothUrlsOrNeitherAndDoesNotLeakTransportErrors() throws Exception {

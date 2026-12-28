@@ -79,7 +79,6 @@
     <string name="ui_remote">遥控器</string>
     <string name="ui_buttons">按键</string>
     <string name="ui_settings">设置</string>
-    <string name="ui_volume">音量</string>
     <string name="ui_wallpaper_dimming">壁纸暗度</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · 设置</string>
     <string name="ui_adjust">← → 调整</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">完成测试</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">输入 · %1$d</string>
+    <string name="quick_hdmi_input">输入</string>
     <string name="stats_summary">统计数据是默认的,从家,当在线上, Kassatka 每日并在更新后将技术数据和随机安装ID发送到logs.kassatka.online.\n\n 没有发送日志、城市或查看历史。 关闭它会删除本地的ID和计数器 。</string>
     <string name="stats_policy">隐私政策</string>
     <string name="stats_policy_position">统计 · %1$d / %2$d · ← →</string>

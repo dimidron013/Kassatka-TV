@@ -113,11 +113,12 @@ final class IptvCatalog {
             // change carry over only streams with an identical address, in star order.
             boolean changedSource=!url.equals(get(db,"playlist"));
             if(changedSource) {
-                db.execSQL("CREATE TEMP TABLE previous_stars AS SELECT s.rowid AS position,c.url"+
+                db.execSQL("CREATE TEMP TABLE previous_stars AS SELECT s.rowid AS position,c.url,c.id"+
                         STARRED+" ORDER BY s.rowid");
                 db.execSQL("CREATE INDEX temp.star_address ON previous_stars(url)");
             }
-            db.execSQL("DELETE FROM channels");
+            // Direct HLS links belong to the user, independently of the current provider.
+            db.execSQL("DELETE FROM channels WHERE id NOT GLOB 'hls:*'");
             db.execSQL("DELETE FROM mirrors");
             try(Writer sink=new Writer(db)) {
                 IptvParser.playlist(data,url,sink);
@@ -125,11 +126,28 @@ final class IptvCatalog {
             if(changedSource) {
                 db.execSQL("DELETE FROM stars");
                 db.execSQL("INSERT OR IGNORE INTO stars SELECT c.id FROM channels c JOIN previous_stars p"+
-                        " ON c.url=p.url GROUP BY p.position HAVING count(*)=1 ORDER BY p.position");
+                        " ON c.url=p.url AND (c.id=p.id OR (p.id NOT GLOB 'hls:*' AND c.id NOT GLOB 'hls:*'))"+
+                        " GROUP BY p.position HAVING count(*)=1 ORDER BY p.position");
                 db.execSQL("DROP TABLE previous_stars");
             }
         }
         put(db,guide?"guide":"playlist",url);
+    }
+
+    static void addHls(SQLiteDatabase db,String name,String url,int maxStars) throws IOException {
+        String id;
+        try(Cursor c=db.rawQuery("SELECT id FROM channels WHERE id GLOB 'hls:*' AND url=?",new String[]{url})) {
+            id=c.moveToFirst()?c.getString(0):null;
+        }
+        if(id==null) {
+            if(count(db)>=IptvParser.MAX_CHANNELS) throw new IOException();
+            id="hls:"+java.util.UUID.randomUUID();
+            // Exclude personal links from name-based fallback between public channels.
+            db.execSQL("INSERT INTO channels(id,name,url,category,tvg,alias,country,search,station) "+
+                    "VALUES(?,?,?,'HLS','','','',?,'')",new String[]{id,name,url,name.toLowerCase(Locale.ROOT)+"\nhls"});
+        }
+        db.execSQL("INSERT OR IGNORE INTO stars(id) VALUES(?)",new String[]{id});
+        if(DatabaseUtils.queryNumEntries(db,"stars")>maxStars) throw new IOException();
     }
 
     static void storeGuide(SQLiteDatabase db,IptvParser.Guide g) throws IOException {
@@ -214,7 +232,7 @@ final class IptvCatalog {
         return new Channel(c.getString(0),name,url,c.getString(3),tvg,alias,
                 country,c.getLong(7)>System.currentTimeMillis()-ERROR_AGE,
                 guide?schedule(favoritesDb,tvg,alias,name):Collections.emptyList(),
-                favoritesDb==null?Collections.emptyList():alternatives(favoritesDb,name,country,url));
+                favoritesDb==null || c.getString(0).startsWith("hls:")?Collections.emptyList():alternatives(favoritesDb,name,country,url));
     }
 
     // Called only inside the first DropTV import. Never repopulate stars on refresh.

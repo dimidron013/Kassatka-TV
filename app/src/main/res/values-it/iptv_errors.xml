@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rate_limited">Troppe richieste · %1$d</string>
+    <string name="iptv_server_error">Errore del server · %1$d</string>
+    <string name="iptv_play_error">Riproduzione non riuscita</string>
+    <string name="iptv_stream_ended">Trasmissione terminata</string>
+    <string name="iptv_hint_network">Verifica la connessione</string>
+    <string name="iptv_hint_clock">Verifica data e ora della TV</string>
+    <string name="iptv_hint_refresh">Aggiorna la playlist</string>
+    <string name="iptv_hint_access">Verifica l’accesso con il fornitore</string>
+    <string name="iptv_hint_source">Prova un’altra sorgente</string>
+    <string name="iptv_hint_later">Riprova più tardi</string>
+</resources>

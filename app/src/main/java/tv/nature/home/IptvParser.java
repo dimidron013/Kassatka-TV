@@ -87,7 +87,21 @@ final class IptvParser {
         } catch(IllegalArgumentException invalid) { return null; }
     }
 
-    private static final class Limited extends FilterInputStream {
+    // Older exported lists can point to an HTTP endpoint even when the provider serves
+    // HLS securely. Try only HTTPS on the original DNS host. Never fall back to cleartext.
+    private static String secureFileStream(String value) {
+        if(!value.regionMatches(true,0,"http://",0,7)) return null;
+        try {
+            URI u=URI.create(value);
+            String host=u.getHost();
+            if(host==null || !host.contains(".") || localHost(host) || u.getRawUserInfo()!=null ||
+                    u.getRawFragment()!=null || !u.getRawPath().toLowerCase(Locale.ROOT).endsWith(".m3u8") ||
+                    !(host.equals(u.getRawAuthority()) || (host+":80").equals(u.getRawAuthority()))) return null;
+            return url("https://"+host+u.getRawPath()+(u.getRawQuery()==null?"":"?"+u.getRawQuery()),false);
+        } catch(IllegalArgumentException invalid) {return null;}
+    }
+
+    static final class Limited extends FilterInputStream {
         private int remaining;
         private final long start=System.nanoTime();
         Limited(InputStream stream,int limit){super(stream);remaining=limit;}
@@ -207,6 +221,7 @@ final class IptvParser {
                 String address;
                 try { address=url(base==null?line:base.resolve(line).toString(),allowLan); }
                 catch(IllegalArgumentException malformed) { continue; }
+                if(address==null && base==null) address=secureFileStream(line);
                 if(address==null) continue;
                 // Provider IDs survive a reordered list and rotated per-session stream tokens.
                 String stable=id.isEmpty()?"name:"+key(alias.isEmpty()?name:alias):"id:"+id;

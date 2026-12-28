@@ -1,0 +1,13 @@
+<resources>
+    <string name="iptv_refreshing">Mise à jour des chaînes…</string>
+    <string name="iptv_quick_favorites">★ Favoris</string>
+    <string name="iptv_hls_title">Chaîne M3U8</string>
+    <string name="iptv_hls_hint">Il s’agit d’une seule chaîne. Nommez-la pour l’ajouter aux favoris et conserver la liste actuelle.</string>
+    <string name="iptv_hls_name">Nom de la chaîne</string>
+    <string name="iptv_hls_default">Ma chaîne</string>
+    <string name="iptv_hls_add">Ajouter aux favoris</string>
+    <string name="iptv_hls_url_hint">Liste M3U ou chaîne M3U8 unique. Utilisez HTTPS ou, pour une adresse IP locale, HTTP.</string>
+    <string name="iptv_hls_file_hint">Ce fichier décrit un flux. Ajoutez le lien M3U8 direct de la chaîne.</string>
+    <string name="iptv_hls_delete">Supprimer la chaîne ajoutée ?</string>
+    <string name="iptv_hls_replace">Une nouvelle liste remplace la liste actuelle. Une chaîne M3U8 seule est ajoutée aux favoris.</string>
+</resources>

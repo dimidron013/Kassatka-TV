@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rate_limited">請求過多 · %1$d</string>
+    <string name="iptv_server_error">伺服器錯誤 · %1$d</string>
+    <string name="iptv_play_error">播放失敗</string>
+    <string name="iptv_stream_ended">直播已結束</string>
+    <string name="iptv_hint_network">請檢查網路連線</string>
+    <string name="iptv_hint_clock">請檢查電視的日期和時間</string>
+    <string name="iptv_hint_refresh">請重新整理播放清單</string>
+    <string name="iptv_hint_access">請向服務商確認存取權限</string>
+    <string name="iptv_hint_source">請嘗試其他播放來源</string>
+    <string name="iptv_hint_later">請稍後再試</string>
+</resources>

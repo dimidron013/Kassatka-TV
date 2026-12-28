@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_http_detail" translatable="false">%1$s · %2$d</string>
+    <string name="iptv_rate_limited">Слишком много запросов · %1$d</string>
+    <string name="iptv_server_error">Ошибка сервера · %1$d</string>
+    <string name="iptv_play_error">Не удалось запустить эфир</string>
+    <string name="iptv_stream_ended">Эфир завершён</string>
+    <string name="iptv_hint_network">Проверьте подключение к сети</string>
+    <string name="iptv_hint_clock">Проверьте дату и время на ТВ</string>
+    <string name="iptv_hint_refresh">Обновите плейлист</string>
+    <string name="iptv_hint_access">Уточните доступ у провайдера</string>
+    <string name="iptv_hint_source">Попробуйте другой источник</string>
+    <string name="iptv_hint_later">Повторите позже</string>
+</resources>

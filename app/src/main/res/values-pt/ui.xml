@@ -79,7 +79,6 @@
     <string name="ui_remote">Controle remoto</string>
     <string name="ui_buttons">Botões</string>
     <string name="ui_settings">Configurações</string>
-    <string name="ui_volume">Volume</string>
     <string name="ui_wallpaper_dimming">Escurecimento</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · Configurações</string>
     <string name="ui_adjust">← → Ajustar</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">Ensaio de acabamento</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Entradas · %1$d</string>
+    <string name="quick_hdmi_input">Entrada</string>
     <string name="stats_summary">As estatísticas estão ligadas por omissão. Kassatka envia dados técnicos e um ID de instalação aleatório para logs.kassatka.online diariamente e após uma atualização.\n\n Nenhum registro, cidade ou histórico de visualização são enviados. Desligando- o, apaga o ID local e contadores.</string>
     <string name="stats_policy">Política de privacidade</string>
     <string name="stats_policy_position">Estatísticas · %1$d / %2$d · ← →</string>

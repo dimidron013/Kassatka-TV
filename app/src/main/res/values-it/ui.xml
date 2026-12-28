@@ -79,7 +79,6 @@
     <string name="ui_remote">Telecomando</string>
     <string name="ui_buttons">Tasti</string>
     <string name="ui_settings">Impostazioni</string>
-    <string name="ui_volume">Volume</string>
     <string name="ui_wallpaper_dimming">Oscuramento sfondo</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · Impostazioni</string>
     <string name="ui_adjust">← → Regola</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">Prova di finitura</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Ingressi · %1$d</string>
+    <string name="quick_hdmi_input">Ingresso</string>
     <string name="stats_summary">Le statistiche sono su per impostazione predefinita. Da casa, quando online, Kassatka invia dati tecnici e un ID di installazione casuale a logs.kassatka.online ogni giorno e dopo un aggiornamento.\n\nNessun log, città o cronologia di visualizzazione vengono inviati. Spegnilo cancella l\'ID locale e contatori.</string>
     <string name="stats_policy">Informativa sulla privacy</string>
     <string name="stats_policy_position">Statistiche · %1$d / %2$d · ← →</string>

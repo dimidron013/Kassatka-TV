@@ -79,7 +79,6 @@
     <string name="ui_remote">Пульт</string>
     <string name="ui_buttons">Кнопки</string>
     <string name="ui_settings">Настройки</string>
-    <string name="ui_volume">Громкость</string>
     <string name="ui_wallpaper_dimming">Затемнение обоев</string>
     <string name="ui_all_kassatka_tv_settings">Все настройки Кассатка-ТВ</string>
     <string name="ui_adjust">←  →   Изменить значение</string>

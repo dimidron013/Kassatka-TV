@@ -1,13 +1,11 @@
 package tv.nature.home;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioManager;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -28,27 +26,24 @@ import static android.view.KeyEvent.*;
 final class HomeControls extends FrameLayout {
     private static final int ICE=0xFF8EE6FF, MUTED=0xFFBED0E4;
     private static final int CLOSE=0,WIFI=1,BT=2,HDMI=3,SLEEP=4,WALL=5,SCENES=6,
-            REMOTE=7,ANDROID=8,VOLUME=9,DIM=10,SETTINGS=11;
+            REMOTE=7,ANDROID=8,IPTV=9,DIM=10,SETTINGS=11;
     private final MainActivity host;
     private final SharedPreferences prefs;
-    private final AudioManager audio;
     private final LinearLayout card;
     private final int windowWidth,windowHeight,headerBottom;
-    private final View[] rows=new View[12];
-    private final ImageView[] icons=new ImageView[12];
-    private final TextView[] values=new TextView[12];
+    private final View[] rows=new View[SETTINGS+1];
+    private final ImageView[] icons=new ImageView[rows.length];
+    private final TextView[] values=new TextView[rows.length];
     private final float scale;
     final int leftEdge;
-    private SeekBar volume, dim;
+    private final SeekBar dim;
     private int column;
-    private boolean adjusting;
     private boolean parked;
     private FutureTask<Void> details;
     private int detailsGeneration;
     private final Runnable poll=new Runnable() {
         public void run() {
             if (!isShown()) return;
-            if(!adjusting) readVolume();
             setSubtitle(WIFI,host.quickNetwork());
             postDelayed(this,2000);
         }
@@ -91,7 +86,6 @@ final class HomeControls extends FrameLayout {
         windowHeight=height;
         this.headerBottom=headerBottom;
         prefs=host.getPreferences(Context.MODE_PRIVATE);
-        audio=host.getSystemService(AudioManager.class);
         scale=Math.min(Math.min(width/695f,height/1080f),(height-headerBottom)/915f);
         int right=Math.round(Math.min(width*.05f,60*scale));
         leftEdge=width-right-px(608);
@@ -121,27 +115,19 @@ final class HomeControls extends FrameLayout {
         button(close,CLOSE,UiLanguage.text(R.string.ui_close,"Закрыть"),close,null,null,MUTED);
         card.addView(head,-1,px(72));
         divider();
-        LinearLayout settings=line(false);
-        settings.setPadding(px(11),0,px(6),0);
-        ImageView gear=icon(R.drawable.dock_settings,36,Color.WHITE);
-        settings.addView(gear);
-        TextView text=label(UiLanguage.text(R.string.ui_all_kassatka_tv_settings,"Все настройки Кассатка-ТВ"),25,Color.WHITE,true);
-        text.setPadding(px(18),0,0,0);
-        settings.addView(text,weighted());
-        settings.addView(icon(R.drawable.quick_more,28,MUTED));
-        button(settings,SETTINGS,text.getText().toString(),gear,text,null,Color.WHITE);
-        card.addView(settings,-1,px(74));
+        shortcut(SETTINGS,UiLanguage.text(R.string.ui_all_kassatka_tv_settings,"Все настройки Кассатка-ТВ"),
+                R.drawable.dock_settings,Color.WHITE);
         divider();
         pair(WIFI,"Wi-Fi","",R.drawable.quick_wifi,0xFF69C5FF,
              "Bluetooth",UiLanguage.text(R.string.ui_devices,"Устройства"),R.drawable.quick_bt,0xFF81BEFF);
-        pair(HDMI,"HDMI",UiLanguage.text(R.string.ui_inputs,"Входы"),R.drawable.quick_hdmi,0xFF87E9E3,
+        pair(HDMI,"HDMI",UiLanguage.text(R.string.quick_hdmi_input,"Вход"),R.drawable.quick_hdmi,0xFF87E9E3,
              UiLanguage.text(R.string.ui_sleep_timer,"Таймер сна"),UiLanguage.text(R.string.ui_set_up,"Настроить"),R.drawable.quick_sleep,0xFFC2ADFF);
         pair(WALL,UiLanguage.text(R.string.ui_wallpapers,"Обои"),"",R.drawable.quick_pic,0xFFA0E9C2,
              UiLanguage.text(R.string.ui_screensavers,"Заставки"),UiLanguage.text(R.string.ui_catalog,"Каталог"),R.drawable.quick_play,0xFFFFCC92);
         pair(REMOTE,UiLanguage.text(R.string.ui_remote,"Пульт"),UiLanguage.text(R.string.ui_buttons,"Кнопки"),R.drawable.quick_remote,0xFFA4CEFF,
              "Android TV",UiLanguage.text(R.string.ui_settings,"Настройки"),R.drawable.quick_device,0xFFC8D6E7);
         divider();
-        volume=slider(VOLUME,UiLanguage.text(R.string.ui_volume,"Громкость"),R.drawable.quick_volume);
+        shortcut(IPTV,"IPTV",R.drawable.iptv_shortcut,0xFF87E9E3);
         divider();
         dim=slider(DIM,UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"),R.drawable.quick_dim);
         dim.setMax(WallpaperOptions.LEVELS.length-1);
@@ -166,7 +152,6 @@ final class HomeControls extends FrameLayout {
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         parked=false;
         column=0;
-        adjusting=false;
         return true;
     }
 
@@ -177,10 +162,9 @@ final class HomeControls extends FrameLayout {
     private void refresh(String wallpaper) {
         setSubtitle(WALL,wallpaper);
         setSubtitle(WIFI,host.quickNetwork());
-        setSubtitle(HDMI,UiLanguage.text(R.string.ui_inputs,"Входы"));
+        setSubtitle(HDMI,UiLanguage.text(R.string.quick_hdmi_input,"Вход"));
         setSubtitle(SCENES,UiLanguage.text(R.string.ui_catalog,"Каталог"));
         readDim();
-        readVolume();
         postDelayed(poll,2000);
     }
 
@@ -194,14 +178,12 @@ final class HomeControls extends FrameLayout {
     private void loadDetails() {
         int generation=++detailsGeneration;
         details=new FutureTask<>(()->{
-            int count=HdmiInputs.list(host).size();
             SceneStore store=new SceneStore(host);
             int mode=store.mode();
             SceneCatalog.Scene scene=mode==0?store.forRole(SceneStore.IDLE):null;
             String name=mode!=0?SceneStore.modes()[mode]:scene==null?UiLanguage.text(R.string.ui_catalog,"Каталог"):scene.displayTitle();
             host.runOnUiThread(()->{
                 if(!isAttachedToWindow() || generation!=detailsGeneration) return;
-                if(count>0) setSubtitle(HDMI,host.getString(R.string.quick_hdmi_count,count));
                 setSubtitle(SCENES,name);
             });
             return null;
@@ -209,9 +191,9 @@ final class HomeControls extends FrameLayout {
         new Thread(details,"quick-status").start();
     }
 
-    void show(String wallpaper) {
+    void show(String wallpaper,boolean focusIptv) {
         refresh(wallpaper);
-        rows[SETTINGS].requestFocusFromTouch();
+        rows[focusIptv?IPTV:SETTINGS].requestFocusFromTouch();
         TvMotion.enter(card);
         post(reloadDetails);
     }
@@ -312,6 +294,20 @@ final class HomeControls extends FrameLayout {
             if(sub!=null) sub.setTextColor(active?ICE:MUTED);
         });
     }
+    private void shortcut(int id,String name,int drawable,int tint) {
+        LinearLayout row=line(false);
+        row.setPadding(px(11),0,px(6),0);
+        ImageView image=icon(drawable,36,tint);
+        row.addView(image);
+        TextView title=label(name,25,Color.WHITE,true);
+        title.setSingleLine(false);
+        title.setMaxLines(2);
+        title.setPadding(px(18),0,0,0);
+        row.addView(title,weighted());
+        row.addView(icon(R.drawable.quick_more,28,MUTED));
+        button(row,id,name,image,title,null,tint);
+        card.addView(row,-1,px(74));
+    }
     private void pair(int id,String a,String av,int ai,int ac,String b,String bv,int bi,int bc) {
         LinearLayout row=line(false);
         cell(row,id,a,av,ai,ac);
@@ -339,7 +335,7 @@ final class HomeControls extends FrameLayout {
     private void setValue(int index,String value) {
         if (TextUtils.equals(values[index].getText(),value)) return;
         values[index].setText(value);
-        rows[index].setContentDescription((index==DIM?UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"):UiLanguage.text(R.string.ui_volume,"Громкость"))+", "+value);
+        rows[index].setContentDescription(UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев")+", "+value);
     }
     private SeekBar slider(int index,String name,int art){
         LinearLayout row=line(true);
@@ -366,7 +362,6 @@ final class HomeControls extends FrameLayout {
         row.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         button(row,index,name,image,title,value,Color.WHITE);
         row.setOnClickListener(v->{
-            if (!seek.isEnabled()) { activate(VOLUME); return; }
             row.requestFocusFromTouch();
             Toast.makeText(host,UiLanguage.text(R.string.ui_adjust,"←  →   Изменить значение"),Toast.LENGTH_SHORT).show();
         });
@@ -374,62 +369,31 @@ final class HomeControls extends FrameLayout {
             if(key!=KEYCODE_DPAD_LEFT && key!=KEYCODE_DPAD_RIGHT) return false;
             if(seek.isEnabled() && e.getAction()==KeyEvent.ACTION_DOWN) {
                 int next=Math.max(0,Math.min(seek.getMax(),seek.getProgress()+(key==KEYCODE_DPAD_LEFT?-1:1)));
-                setProgress(index,next,seek);
+                setDim(next,seek);
             }
             return true;
         });
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onStartTrackingTouch(SeekBar s){ adjusting=true; }
-            public void onStopTrackingTouch(SeekBar s){ adjusting=false; }
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
             public void onProgressChanged(SeekBar s,int progress,boolean user) {
-                if(user) setProgress(index,progress,s);
+                if(user) setDim(progress,s);
             }
         });
         card.addView(row,-1,px(114));
         return seek;
     }
 
-    private void setProgress(int index,int progress,SeekBar seek) {
-        if(index==DIM){
-            int percent=WallpaperOptions.LEVELS[progress];
-            prefs.edit().putInt(WallpaperOptions.DIM,percent).apply();
-            MainActivity.previewWallpaperDim(percent);
-            seek.setProgress(progress);
-            setValue(DIM,percent+"%");
-        } else {
-            try {
-                audio.setStreamVolume(AudioManager.STREAM_MUSIC,progress,0);
-                readVolume();
-            } catch(RuntimeException denied) { fixedVolume(); }
-        }
-    }
-
-    private void fixedVolume(){
-        volume.setEnabled(false);
-        volume.setProgress(0);
-        setValue(VOLUME,UiLanguage.text(R.string.ui_tv_settings,"Настройки ТВ"));
-    }
-
-    private void readVolume(){
-        try{
-            if(audio==null || audio.isVolumeFixed()){fixedVolume();return;}
-            int max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            if(max<=0) {fixedVolume();return;}
-            volume.setEnabled(true);
-            volume.setMax(max);
-            int level=audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-            volume.setProgress(level);
-            setValue(VOLUME,Math.round(level*100f/max)+"%");
-        }catch(RuntimeException denied){fixedVolume();}
+    private void setDim(int progress,SeekBar seek) {
+        int percent=WallpaperOptions.LEVELS[progress];
+        prefs.edit().putInt(WallpaperOptions.DIM,percent).apply();
+        MainActivity.previewWallpaperDim(percent);
+        seek.setProgress(progress);
+        setValue(DIM,percent+"%");
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int key=e.getKeyCode();
-        if (key==KEYCODE_VOLUME_UP || key==KEYCODE_VOLUME_DOWN || key==KEYCODE_VOLUME_MUTE) {
-            removeCallbacks(poll);
-            postDelayed(poll,120);
-            return super.dispatchKeyEvent(e);
-        }
         if(key!=KEYCODE_DPAD_LEFT && key!=KEYCODE_DPAD_RIGHT && key!=KEYCODE_DPAD_UP && key!=KEYCODE_DPAD_DOWN)
             return super.dispatchKeyEvent(e);
         if(e.getAction()!=KeyEvent.ACTION_DOWN) return true;
@@ -445,12 +409,12 @@ final class HomeControls extends FrameLayout {
         else if(i<=ANDROID){
             column=(i-1)%2;
             if(key==KEYCODE_DPAD_UP) next=i<=BT?SETTINGS:i-2;
-            if(key==KEYCODE_DPAD_DOWN) next=Math.min(VOLUME,i+2);
+            if(key==KEYCODE_DPAD_DOWN) next=Math.min(IPTV,i+2);
             if(key==KEYCODE_DPAD_LEFT && column==1) next--;
             if(key==KEYCODE_DPAD_RIGHT && column==0) next++;
-        }else if(key==KEYCODE_DPAD_UP) next=i==VOLUME?REMOTE+column:i-1;
+        }else if(key==KEYCODE_DPAD_UP) next=i==IPTV?REMOTE+column:i-1;
         else if(key==KEYCODE_DPAD_DOWN) next=Math.min(DIM,i+1);
-        else if(i==VOLUME || i==DIM) return super.dispatchKeyEvent(e);
+        else if(i==DIM) return super.dispatchKeyEvent(e);
         if(next!=i) rows[next].requestFocusFromTouch();
         return true;
     }
@@ -458,19 +422,19 @@ final class HomeControls extends FrameLayout {
     private void activate(int index){
         switch(index){
             case CLOSE:host.closeControls();return;
-            case WIFI:case BT:case VOLUME:case ANDROID:
-                int action=index==WIFI?0:index==BT?1:index==VOLUME?2:3;
+            case WIFI:case BT:case ANDROID:
+                int action=index==WIFI?0:index==BT?1:3;
                 ControlCenter.open(host,action,false,host::closeControls);
                 return;
             case SLEEP: host.quickTimers();return;
             case SETTINGS: host.quickSettings();return;
             default:
-                Class<?> screen=index==HDMI?InputSourceActivity.class:
+                Class<?> screen=index==IPTV?IptvSettingsActivity.class:
+                        index==HDMI?InputSourceActivity.class:
                         index==WALL?WallpaperLibraryActivity.class:
                         index==SCENES?SceneLibraryActivity.class:RemoteButtonsActivity.class;
                 try {
-                    host.startActivity(new Intent(host,screen));
-                    host.closeControls();
+                    host.openControlScreen(screen);
                 }catch(RuntimeException unavailable){
                     Toast.makeText(host,UiLanguage.text(R.string.ui_unavailable_83,"Раздел недоступен"),Toast.LENGTH_SHORT).show();
                 }

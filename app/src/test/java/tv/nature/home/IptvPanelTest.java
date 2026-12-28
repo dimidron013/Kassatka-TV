@@ -272,7 +272,9 @@ public class IptvPanelTest {
             View texture=panel.getChildAt(0);
             assertEquals(480,texture.getLayoutParams().width);
             assertEquals(360,texture.getLayoutParams().height);
+            setField(panel,"primaryFailure",new IptvHealth.Result(R.string.iptv_denied,403));
             listener.onRenderedFirstFrame();
+            assertNull(getField(panel,"primaryFailure"));
             assertEquals(1f,texture.getAlpha(),0f);
             ExecutorService log=getStaticField(IptvPanel.class,"playbackLog");
             log.submit(()->{}).get(5,TimeUnit.SECONDS);
@@ -283,7 +285,8 @@ public class IptvPanelTest {
             assertEquals(1,IptvStore.page(context,"","","",true,false,0,1).total);
             assertTrue(IptvStore.read(context).favorites.isEmpty());
             TextView status=getField(panel,"status");
-            assertEquals(context.getString(R.string.iptv_network),status.getText().toString());
+            assertEquals(context.getString(R.string.iptv_stream_ended)+"\n"+
+                    context.getString(R.string.iptv_hint_later),status.getText().toString());
             panel.dispose();
             listener.onRenderedFirstFrame();
             assertNull(texture.getParent());
@@ -292,6 +295,30 @@ public class IptvPanelTest {
         } finally {
             panel.dispose();
             host.pause().stop().destroy();
+        }
+    }
+
+    @Test public void settingsPreviewExplainsBothFailuresAndDoesNotOfferOkToRetry() throws Exception {
+        Context context=RuntimeEnvironment.getApplication();
+        IptvStore.Channel item=new IptvStore.Channel("preview","One","https://example.test/a",
+                "","","","",false,List.of(),List.of("https://example.test/b"));
+        IptvPanel panel=IptvPanel.preview(context,item,false,640,360);
+        java.lang.reflect.Method error=IptvPanel.class.getDeclaredMethod("error",IptvHealth.Result.class);
+        error.setAccessible(true);
+        try {
+            panel.start();
+            error.invoke(panel,IptvHealth.failure(new IptvDataSource.HttpFailure(403)));
+            TextView status=getField(panel,"status");
+            assertEquals(context.getString(R.string.iptv_backup_loading),status.getText().toString());
+            error.invoke(panel,IptvHealth.failure(new IptvDataSource.HttpFailure(503)));
+            String text=status.getText().toString();
+            assertTrue(text.startsWith(context.getString(R.string.iptv_denied,403)));
+            assertTrue(text.contains(context.getString(R.string.iptv_server_error,503)));
+            assertTrue(text.endsWith(context.getString(R.string.iptv_hint_access)));
+            assertFalse(text.contains(context.getString(R.string.iptv_retry_short)));
+            assertFalse(text.contains("example.test"));
+        } finally {
+            panel.dispose();
         }
     }
 
@@ -402,10 +429,12 @@ public class IptvPanelTest {
             panel.findViewsWithText(errors,"410",View.FIND_VIEWS_WITH_TEXT);
             assertEquals(1,errors.size());
             press(panel,KEYCODE_DPAD_CENTER);
+            assertNull(getField(panel,"primaryFailure"));
             assertEquals(ch.url,((IptvFallback)field.get(panel)).url());
             assertFalse(panel.getKeepScreenOn());
             error.invoke(panel,gone);
             press(panel,KEYCODE_DPAD_DOWN);
+            assertNull(getField(panel,"primaryFailure"));
             assertEquals(other.url,((IptvFallback)field.get(panel)).url());
             IptvFallback.setEnabled(c,false);
             press(panel,KEYCODE_DPAD_UP);

@@ -2,6 +2,7 @@ package tv.nature.home;
 
 import android.app.Application;
 import androidx.media3.common.PlaybackException;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,9 +35,31 @@ public class IptvHealthTest {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
     }
 
+    @Test public void singleChannelRecognizesMasterAndMediaAndRewindsTheInput() throws Exception {
+        for(String manifest:new String[]{MASTER+"sub/child.m3u8\n",MEDIA+"#EXTINF:5,\npart.ts\n"}) {
+            try(BufferedInputStream input=new BufferedInputStream(body(manifest))) {
+                assertTrue(IptvHealth.singleChannel(input,INDEX));
+                assertArrayEquals(manifest.getBytes(StandardCharsets.UTF_8),input.readAllBytes());
+            }
+        }
+        try(BufferedInputStream list=new BufferedInputStream(body(IptvParserTest.LIST))) {
+            assertFalse(IptvHealth.singleChannel(list,INDEX));
+            assertEquals(2,IptvParser.playlist(list,INDEX).size());
+        }
+    }
+
+    @Test public void incompleteHlsCannotBeAddedAsAChannel() {
+        for(String manifest:new String[]{MASTER,MEDIA,MEDIA+"#EXTINF:5,\n"}) {
+            assertThrows(IOException.class,()->IptvHealth.singleChannel(
+                    new BufferedInputStream(body(manifest)),INDEX));
+        }
+    }
+
     @Test public void httpAndTransportErrorsRetainSafeDetails() {
         for (int[] pair:new int[][]{{302,R.string.iptv_redirect},{403,R.string.iptv_denied},
-                {410,R.string.iptv_gone},{503,R.string.iptv_http}}) {
+                {410,R.string.iptv_gone},{503,R.string.iptv_http},{429,R.string.iptv_http},
+                {204,R.string.iptv_format},{206,R.string.iptv_format},{408,R.string.iptv_http},
+                {504,R.string.iptv_http},{451,R.string.iptv_denied},{404,R.string.iptv_gone}}) {
             IptvDataSource.HttpFailure status=new IptvDataSource.HttpFailure(pair[0]);
             IptvHealth.Result r=IptvHealth.failure(new PlaybackException(INDEX+"?secret",status,
                     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS));
@@ -44,7 +67,7 @@ public class IptvHealthTest {
             assertEquals(pair[0],r.http);
             String text=r.text(RuntimeEnvironment.getApplication());
             assertFalse(text.contains("secret"));
-            if (pair[0]!=302) assertTrue(text.contains(Integer.toString(pair[0])));
+            assertTrue(text.contains(Integer.toString(pair[0])));
         }
         assertEquals(R.string.iptv_dns,IptvHealth.failure(new IOException(new UnknownHostException())).reason);
         assertEquals(R.string.iptv_tls,IptvHealth.failure(new SSLHandshakeException("secret")).reason);
@@ -54,6 +77,26 @@ public class IptvHealthTest {
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)).reason);
         assertEquals(R.string.iptv_drm,IptvHealth.failure(new PlaybackException("x",null,
                 PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED)).reason);
+    }
+
+    @Test public void previewHintsMatchTheCauseWithoutRevealingRawErrors() {
+        Application c=RuntimeEnvironment.getApplication();
+        assertEquals(R.string.iptv_hint_refresh,IptvHealth.failure(new IptvDataSource.HttpFailure(404)).hint());
+        assertEquals(R.string.iptv_hint_access,IptvHealth.failure(new IptvDataSource.HttpFailure(403)).hint());
+        assertEquals(R.string.iptv_hint_clock,IptvHealth.failure(new SSLHandshakeException("secret")).hint());
+        assertEquals(R.string.iptv_hint_later,IptvHealth.failure(new SocketTimeoutException()).hint());
+        assertEquals(R.string.iptv_hint_source,IptvHealth.failure(new PlaybackException("secret",null,
+                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)).hint());
+        IptvHealth.Result dns=IptvHealth.failure(new PlaybackException("secret",new IOException(
+                new UnknownHostException("secret")),PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED));
+        assertEquals(R.string.iptv_hint_network,dns.hint());
+        assertEquals(c.getString(R.string.iptv_dns),dns.text(c));
+        assertEquals(c.getString(R.string.iptv_rate_limited,429),
+                IptvHealth.failure(new IptvDataSource.HttpFailure(429)).text(c));
+        assertEquals(c.getString(R.string.iptv_server_error,503),
+                IptvHealth.failure(new IptvDataSource.HttpFailure(503)).text(c));
+        assertEquals(c.getString(R.string.iptv_play_error),IptvHealth.failure(new IllegalStateException("secret")).text(c));
+        assertEquals(c.getString(R.string.iptv_network),IptvHealth.failure(new IptvDataSource.HttpFailure(-1)).text(c));
     }
 
     @Test public void checksRelativeHlsAndOneByteWithoutRequestingKeys() {

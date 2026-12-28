@@ -84,7 +84,7 @@ public class UiLanguageTest {
             }
             assertEquals(captions[i],UiLanguage.text(R.string.ui_apps,"Приложения"));
             assertEquals("Приложения",base.getString(R.string.ui_apps));
-            assertTrue(local.getString(R.string.quick_hdmi_count,4).contains("4"));
+            assertFalse(local.getString(R.string.quick_hdmi_input).isEmpty());
             assertTrue(local.getString(R.string.stats_policy_position,1,5).contains("5"));
             assertEquals("Ростов",home.getString("weather_city",""));
         }

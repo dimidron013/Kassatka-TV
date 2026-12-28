@@ -79,7 +79,6 @@
     <string name="ui_remote">Uzaktan kumanda</string>
     <string name="ui_buttons">Tuşlar</string>
     <string name="ui_settings">Ayarlar</string>
-    <string name="ui_volume">Ses düzeyi</string>
     <string name="ui_wallpaper_dimming">Arka plan karartma</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · Ayarlar</string>
     <string name="ui_adjust">← → Ayarla</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">Bit test testi</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Girişler · %1$d</string>
+    <string name="quick_hdmi_input">Giriş</string>
     <string name="stats_summary">Statistics are on by default. From Home, when online, Kassatka sends technical data and a random installation ID to logs.kassatka.online daily and after an update.\n\nNo logs, city or viewing history are sent. Turning it off deletes the local ID and counters.</string>
     <string name="stats_policy">Gizlilik politikası</string>
     <string name="stats_policy_position">İstatistikler · %1$d / %2$d · ← →</string>

@@ -79,7 +79,6 @@
     <string name="ui_remote">Pilot</string>
     <string name="ui_buttons">Przyciski</string>
     <string name="ui_settings">Ustawienia</string>
-    <string name="ui_volume">Głośność</string>
     <string name="ui_wallpaper_dimming">Przyciemnienie tła</string>
     <string name="ui_all_kassatka_tv_settings">Kassatka TV · Ustawienia</string>
     <string name="ui_adjust">← → Zmień</string>
@@ -654,7 +653,7 @@
     <string name="volume_filter_stop">Badanie końcowe</string>
     <string name="setup_home_status">%1$s · %2$s</string>
     <string name="setup_weather_status">%1$s　%2$s</string>
-    <string name="quick_hdmi_count">Wejście · %1$d</string>
+    <string name="quick_hdmi_input">Wejście</string>
     <string name="stats_summary">Statystyki są na default . Z Home , kiedy on line , Kassatka wysyła dane techniczne i identyfikator instalacji losowej do logs.kassatka.online codziennie i po aktualizacji .\n\nBrak logów , miasta lub historii przeglądania sent. Wyłączenie go usuwa lokalny identyfikator i kontrast .</string>
     <string name="stats_policy">Polityka prywatności</string>
     <string name="stats_policy_position">Statystyki · %1$d / %2$d · ← →</string>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rate_limited">Çok fazla istek · %1$d</string>
+    <string name="iptv_server_error">Sunucu hatası · %1$d</string>
+    <string name="iptv_play_error">Oynatma başarısız</string>
+    <string name="iptv_stream_ended">Yayın sona erdi</string>
+    <string name="iptv_hint_network">Ağ bağlantısını kontrol edin</string>
+    <string name="iptv_hint_clock">TV tarih ve saatini kontrol edin</string>
+    <string name="iptv_hint_refresh">Oynatma listesini yenileyin</string>
+    <string name="iptv_hint_access">Erişim için sağlayıcıya danışın</string>
+    <string name="iptv_hint_source">Başka bir kaynak deneyin</string>
+    <string name="iptv_hint_later">Daha sonra tekrar deneyin</string>
+</resources>

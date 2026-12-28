@@ -709,7 +709,8 @@ public class CatalogTest {
         View gear=root.findFocus();
         for(int i=0;i<7;i++) {
             ViewGroup row=(ViewGroup)root.findFocus();
-            ViewGroup holder=i<5?row:(ViewGroup)row.getChildAt(0);
+            if (i==5) assertEquals("IPTV",row.getContentDescription().toString());
+            ViewGroup holder=row.getChildAt(0) instanceof ViewGroup?(ViewGroup)row.getChildAt(0):row;
             View icon=holder.getChildAt(0);
             assertEquals(1.38f,icon.getScaleX(),.01f);
             assertFalse(holder.getClipChildren());
@@ -1021,6 +1022,54 @@ public class CatalogTest {
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
     }
 
+    @Test public void centerOpensIptvSettingsWithoutFavoritesAndBackRestoresItsShortcut() {
+        home.onBackPressed(); tick();
+        View origin=root.findFocus();
+        press(KEYCODE_DPAD_UP);
+        View trigger=root.findFocus();
+        press(KEYCODE_DPAD_CENTER);
+        assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
+        assertEquals("IPTV",root.findFocus().getContentDescription());
+        press(KEYCODE_DPAD_CENTER);
+        assertEquals(IptvSettingsActivity.class.getName(),
+                shadowOf(home).getNextStartedActivity().getComponent().getClassName());
+        assertEquals(View.INVISIBLE,chrome.getVisibility());
+        controller.pause().resume();
+        tick();
+        assertEquals(View.VISIBLE,chrome.getVisibility());
+        assertEquals("IPTV",root.findFocus().getContentDescription());
+        press(KEYCODE_DPAD_DOWN);
+        assertTrue(root.findFocus().getContentDescription().toString().startsWith("Затемнение"));
+        press(KEYCODE_DPAD_UP);
+        assertEquals("IPTV",root.findFocus().getContentDescription());
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_UP);
+        assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals("Wi-Fi",root.findFocus().getContentDescription());
+        press(KEYCODE_BACK);
+        assertSame(trigger,root.findFocus());
+        press(KEYCODE_DPAD_DOWN);
+        assertSame(origin,root.findFocus());
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void explicitHomeAfterIptvSettingsDoesNotReopenControlCenter() {
+        home.onBackPressed(); tick();
+        press(KEYCODE_MENU);
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_CENTER);
+        assertEquals(IptvSettingsActivity.class.getName(),
+                shadowOf(home).getNextStartedActivity().getComponent().getClassName());
+        controller.pause();
+        home.onNewIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+        controller.resume();
+        tick();
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"controls"));
+        press(KEYCODE_MENU);
+        assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
+    }
+
     @Test public void centerAdjustmentsAndBack() {
         home.onBackPressed(); tick();
         View tile=shelf74().getChildAt(2);
@@ -1038,13 +1087,15 @@ public class CatalogTest {
         press(20);assertEquals("Заставки",root.findFocus().getContentDescription());
         press(20);assertEquals("Android TV",root.findFocus().getContentDescription());
         press(20);
-        assertTrue(root.findFocus().getContentDescription().toString().startsWith("Громкость"));
+        assertEquals("IPTV",root.findFocus().getContentDescription());
         android.media.AudioManager audio=home.getSystemService(android.media.AudioManager.class);
         int music=android.media.AudioManager.STREAM_MUSIC;
         audio.setStreamVolume(music,3,0);
         shadowOf(Looper.getMainLooper()).idleFor(2100,TimeUnit.MILLISECONDS);
-        press(22);assertEquals(4,audio.getStreamVolume(music));
+        press(22);assertEquals(3,audio.getStreamVolume(music));
         press(21);assertEquals(3,audio.getStreamVolume(music));
+        press(19);assertEquals("Android TV",root.findFocus().getContentDescription());
+        press(20);assertEquals("IPTV",root.findFocus().getContentDescription());
         press(20);press(22);
         assertEquals(40,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
         press(4);assertEquals("Центр управления",root.findFocus().getContentDescription());

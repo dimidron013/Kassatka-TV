@@ -7,6 +7,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.ParserException;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.util.UriUtil;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylist;
@@ -41,34 +42,57 @@ final class IptvHealth {
         Result(int reason,int http) {this.reason=reason;this.http=http;}
         String text(Context c) {
             if (reason==0) return c.getString(R.string.iptv_ok_source);
-            return http==0 ? c.getString(reason) : c.getString(reason,http);
+            if (http==0) return c.getString(reason);
+            if (http==408 || http==504) return c.getString(R.string.iptv_http_detail,c.getString(R.string.iptv_timeout),http);
+            if (http==429) return c.getString(R.string.iptv_rate_limited,http);
+            if (http>=500) return c.getString(R.string.iptv_server_error,http);
+            if (reason==R.string.iptv_redirect || reason==R.string.iptv_format)
+                return c.getString(R.string.iptv_http_detail,c.getString(reason),http);
+            return c.getString(reason,http);
+        }
+
+        int hint() {
+            if (reason==R.string.iptv_network || reason==R.string.iptv_dns) return R.string.iptv_hint_network;
+            if (reason==R.string.iptv_tls) return R.string.iptv_hint_clock;
+            if (reason==R.string.iptv_gone || reason==R.string.iptv_redirect) return R.string.iptv_hint_refresh;
+            if (reason==R.string.iptv_denied || reason==R.string.iptv_drm) return R.string.iptv_hint_access;
+            if (reason==R.string.iptv_format || reason==R.string.iptv_decoder || reason==R.string.iptv_policy)
+                return R.string.iptv_hint_source;
+            return R.string.iptv_hint_later;
         }
     }
 
+    private static Result httpFailure(int status) {
+        if (status<100 || status>599) return new Result(R.string.iptv_network,0);
+        int reason=switch(status) {
+            case 301,302,303,307,308 -> R.string.iptv_redirect;
+            case 401,403,451 -> R.string.iptv_denied;
+            case 404,410 -> R.string.iptv_gone;
+            case 200,204,206 -> R.string.iptv_format;
+            default -> R.string.iptv_http;
+        };
+        return new Result(reason,status);
+    }
+
     static Result failure(Throwable error) {
-        int reason=R.string.iptv_network;
+        int reason=R.string.iptv_play_error;
         for (int depth=0;error!=null && depth<16;depth++,error=error.getCause()) {
-            if (error instanceof IptvDataSource.HttpFailure status) {
-                int id=switch(status.status) {
-                    case 301,302,303,307,308 -> R.string.iptv_redirect;
-                    case 401,403,451 -> R.string.iptv_denied;
-                    case 404,410 -> R.string.iptv_gone;
-                    case 200,204,206 -> R.string.iptv_format;
-                    default -> R.string.iptv_http;
-                };
-                return new Result(id,status.status);
-            }
+            if (error instanceof IptvDataSource.HttpFailure status) return httpFailure(status.status);
+            if (error instanceof HttpDataSource.InvalidResponseCodeException status) return httpFailure(status.responseCode);
             if (error instanceof IptvDataSource.Blocked) return new Result(R.string.iptv_policy,0);
             if (error instanceof UnknownHostException) return new Result(R.string.iptv_dns,0);
             if (error instanceof SocketTimeoutException) return new Result(R.string.iptv_timeout,0);
             if (error instanceof SSLException || error instanceof CertificateException)
                 return new Result(R.string.iptv_tls,0);
-            if (error instanceof ParserException) return FORMAT;
+            if (error instanceof ParserException) reason=R.string.iptv_format;
+            else if (error instanceof IOException && reason==R.string.iptv_play_error) reason=R.string.iptv_network;
             if (error instanceof PlaybackException playback) {
                 int code=playback.errorCode;
                 if (code==PlaybackException.ERROR_CODE_TIMEOUT ||
                         code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
                     reason=R.string.iptv_timeout;
+                else if (code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                    reason=R.string.iptv_network;
                 else if (code==PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ||
                         code==PlaybackException.ERROR_CODE_IO_NO_PERMISSION)
                     reason=R.string.iptv_policy;
@@ -184,6 +208,23 @@ final class IptvHealth {
             data.write(buf,0,read);
         }
         return data.toByteArray();
+    }
+
+    // Both IPTV lists and a single HLS stream use .m3u8. Inspect the document without
+    // contacting any of its renditions, keys or segments. Larger catalogs remain streaming.
+    static boolean singleChannel(java.io.BufferedInputStream input,String address) throws IOException {
+        input.mark(MAX_MANIFEST+2);
+        byte[] bytes=manifest(input,()->{
+            if(Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        });
+        input.reset();
+        if(!prefix(bytes,bytes.length).startsWith("#EXTM3U")) return false;
+        String text=new String(bytes,StandardCharsets.UTF_8);
+        if(!text.contains("#EXT-X-STREAM-INF:") && !text.contains("#EXT-X-TARGETDURATION:")) return false;
+        HlsPlaylist parsed=new HlsPlaylistParser().parse(Uri.parse(address),new ByteArrayInputStream(bytes));
+        if(parsed instanceof HlsMultivariantPlaylist master && !master.variants.isEmpty()) return true;
+        if(parsed instanceof HlsMediaPlaylist media && latest(media)!=null) return true;
+        throw new IOException();
     }
 
     private byte[] document(String url,boolean refresh) throws IOException {

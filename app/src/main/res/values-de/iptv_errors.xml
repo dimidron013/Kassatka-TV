@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_rate_limited">Zu viele Anfragen · %1$d</string>
+    <string name="iptv_server_error">Serverfehler · %1$d</string>
+    <string name="iptv_play_error">Wiedergabe fehlgeschlagen</string>
+    <string name="iptv_stream_ended">Stream beendet</string>
+    <string name="iptv_hint_network">Netzwerkverbindung prüfen</string>
+    <string name="iptv_hint_clock">Datum und Uhrzeit am TV prüfen</string>
+    <string name="iptv_hint_refresh">Playlist aktualisieren</string>
+    <string name="iptv_hint_access">Zugang beim Anbieter prüfen</string>
+    <string name="iptv_hint_source">Andere Quelle versuchen</string>
+    <string name="iptv_hint_later">Später erneut versuchen</string>
+</resources>

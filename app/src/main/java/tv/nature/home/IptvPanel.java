@@ -64,10 +64,11 @@ final class IptvPanel extends FrameLayout {
     private ExoPlayer player;
     private Player.Listener listener;
     private IptvFallback sources;
+    private IptvHealth.Result primaryFailure;
     private final boolean ratingsSupported,previewOnly;
     private IptvWarmup warmup;
     private long selectedAt;
-    private final Runnable tune=()->play(isHls(sources.url()),null,null);
+    private final Runnable tune=()->play(current().id.startsWith("hls:") || isHls(sources.url()),null,null);
     private final Runnable timeout=()->error(new IptvHealth.Result(R.string.iptv_timeout,0));
     private final Runnable hideInfo=()->{if(full&&ready)info(false);};
     private final Runnable tick=new Runnable() {
@@ -226,7 +227,7 @@ final class IptvPanel extends FrameLayout {
     private TextView videoStatus(float size){
         TextView label=text(video,"",size,WHITE,true);
         label.setSingleLine(false);
-        label.setMaxLines(3);
+        label.setMaxLines(previewOnly?5:3);
         int padding=px(previewOnly?.04f:.012f);
         label.setPadding(padding,0,padding,0);
         label.setGravity(Gravity.CENTER);
@@ -459,6 +460,7 @@ final class IptvPanel extends FrameLayout {
     }
     private void tuneChannel(){
         selectedAt=android.os.SystemClock.elapsedRealtime();
+        primaryFailure=null;
         sources=new IptvFallback(current(),IptvFallback.enabled(getContext()),
                 ratingsSupported && IptvRatings.enabled(getContext()));
         if(sources.rankedFirst()) android.util.Log.d("KassatkaIptv","route=rating");
@@ -537,6 +539,7 @@ final class IptvPanel extends FrameLayout {
                 }
                 @Override public void onRenderedFirstFrame(){
                     if(disposed || listener!=this || failed)return;
+                    primaryFailure=null;
                     cancelWarmup();
                     startup.frame(sources.isBackup());
                     removeCallbacks(timeout);
@@ -550,7 +553,7 @@ final class IptvPanel extends FrameLayout {
                 }
                 @Override public void onPlaybackStateChanged(int state){
                     if(disposed || listener!=this)return;
-                    if(state==Player.STATE_ENDED)error(new IptvHealth.Result(R.string.iptv_network,0));
+                    if(state==Player.STATE_ENDED)error(new IptvHealth.Result(R.string.iptv_stream_ended,0));
                     if(state==Player.STATE_BUFFERING&&ready){
                         showStatus(R.string.iptv_buffering);
                         removeCallbacks(timeout);postDelayed(timeout,20000);
@@ -627,6 +630,8 @@ final class IptvPanel extends FrameLayout {
         advanceOrFail(result);
     }
     private void advanceOrFail(IptvHealth.Result result) {
+        // A remembered mirror may be tried first. Keep the actual primary's error until a frame arrives.
+        if(!sources.isBackup()) primaryFailure=result;
         if(sources.advance(!ready && result.reason==R.string.iptv_timeout)){
             startSource(80);
             return;
@@ -636,9 +641,15 @@ final class IptvPanel extends FrameLayout {
         stopSource(true);
         setKeepScreenOn(false);
         texture.setAlpha(0);
-        String prefix=sources.isBackup()?getContext().getString(R.string.iptv_backup)+" · ":"";
-        String message=prefix+result.text(getContext());
-        if(!previewOnly) message+="\n"+getContext().getString(R.string.iptv_retry_short);
+        Context context=getContext();
+        IptvHealth.Result cause=primaryFailure!=null?primaryFailure:result;
+        String message=cause.text(context);
+        if(sources.isBackup()){
+            String backup=context.getString(R.string.iptv_backup_badge,
+                    context.getString(R.string.iptv_backup),result.text(context));
+            message=primaryFailure==null?backup:message+"\n"+backup;
+        }
+        message+="\n"+context.getString(previewOnly?cause.hint():R.string.iptv_retry_short);
         status.setVisibility(VISIBLE);
         status.setText(message);
         info(true);
