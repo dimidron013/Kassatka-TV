@@ -77,6 +77,30 @@ public class WallpaperOutputTest {
         assertTrue(home.isBuiltinVisible(0));
     }
     @Test @Config(sdk=28) public void xiaomiVideo(){ run("MiTV-MSSP1",6,true); }
+    @Test @Config(sdk=28) public void xiaomiSettingsPreviewUsesPosterUntilHomeResumes() {
+        ShadowBuild.setModel("MiTV-MSSP1");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at",System.currentTimeMillis()).commit();
+        var c=Robolectric.buildActivity(MainActivity.class).setup();
+        var a=c.get();
+        android.view.View poster=getField(a,"wallpaper");
+        android.view.View surface=getField(a,"videoWallpaper");
+        surface.setVisibility(android.view.View.VISIBLE);
+        poster.setVisibility(android.view.View.INVISIBLE);
+        MainActivity.prepareIptvPreview();
+        assertEquals(android.view.View.VISIBLE,surface.getVisibility());
+        c.pause();
+        MainActivity.prepareIptvPreview();
+        MainActivity.prepareIptvPreview();
+        assertEquals(android.view.View.VISIBLE,poster.getVisibility());
+        assertEquals(android.view.View.INVISIBLE,surface.getVisibility());
+        assertFalse((boolean)getField(a,"videoStartPending"));
+        c.resume();
+        assertTrue((boolean)getField(a,"foreground"));
+        assertNotEquals(android.view.View.INVISIBLE,surface.getVisibility());
+        c.pause().stop().destroy();
+    }
     @Test @Config(sdk=28) public void xiaomiLendsVideoOutputToIptvAndCancelsStaleResume() {
         ShadowBuild.setModel("MiTV-MSSP1");
         RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()

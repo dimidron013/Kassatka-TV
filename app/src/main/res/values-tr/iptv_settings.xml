@@ -15,7 +15,11 @@
     <string name="iptv_demo">Şifresiz kanallar · demo</string>
     <string name="iptv_shelf_hint">Ana ekranda sol üstteki IPTV’ye dokunun veya kanallar görünene kadar kumandada ↑ tuşuna basın.</string>
     <string name="iptv_favorites">Favori kanallar</string>
-    <string name="iptv_keys">OK ile ★ ekle veya kaldır   ·   ← → ile 10 kanal atla</string>
+    <string name="iptv_keys">↑↓ Kanallar · ←→ Sayfalar · OK ★ · OK basılı — rehber</string>
+    <string name="iptv_programs">Rehber</string>
+    <string name="iptv_guide_now">Şimdi</string>
+    <string name="iptv_no_shows">Bu kanal için yaklaşan yayın yok.</string>
+    <string name="iptv_add_guide">Kanalın yayın akışını görmek için XMLTV rehberi ekleyin.</string>
     <string name="iptv_search">Kanal, ülke veya kategori</string>
     <string name="iptv_filters">Filtreler</string>
     <string name="iptv_country">Ülke</string>

@@ -15,7 +15,11 @@
     <string name="iptv_demo">Kanały bezpłatne · demo</string>
     <string name="iptv_shelf_hint">Na ekranie głównym dotknij IPTV u góry po lewej lub naciskaj ↑ na pilocie, aż pojawią się kanały.</string>
     <string name="iptv_favorites">Ulubione kanały</string>
-    <string name="iptv_keys">OK dodaje lub usuwa ★   ·   ← → skok o 10 kanałów</string>
+    <string name="iptv_keys">↑↓ Kanały · ←→ Strony · OK ★ · Przytrzymaj OK — program</string>
+    <string name="iptv_programs">Program</string>
+    <string name="iptv_guide_now">Teraz</string>
+    <string name="iptv_no_shows">Brak kolejnych audycji dla tego kanału.</string>
+    <string name="iptv_add_guide">Dodaj program XMLTV, aby zobaczyć ramówkę kanału.</string>
     <string name="iptv_search">Kanał, kraj lub kategoria</string>
     <string name="iptv_filters">Filtry</string>
     <string name="iptv_country">Kraj</string>

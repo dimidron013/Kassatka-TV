@@ -15,7 +15,11 @@
     <string name="iptv_demo">Chaînes en clair · démo</string>
     <string name="iptv_shelf_hint">Sur l’accueil, touchez IPTV en haut à gauche ou appuyez sur ↑ jusqu’à voir les chaînes.</string>
     <string name="iptv_favorites">Chaînes favorites</string>
-    <string name="iptv_keys">OK pour ajouter ou retirer ★   ·   ← → par 10 chaînes</string>
+    <string name="iptv_keys">↑↓ Chaînes · ←→ Pages · OK ★ · OK long — guide</string>
+    <string name="iptv_programs">Guide</string>
+    <string name="iptv_guide_now">En direct</string>
+    <string name="iptv_no_shows">Aucune émission à venir pour cette chaîne.</string>
+    <string name="iptv_add_guide">Ajoutez un guide XMLTV pour voir les horaires de cette chaîne.</string>
     <string name="iptv_search">Chaîne, pays ou catégorie</string>
     <string name="iptv_filters">Filtres</string>
     <string name="iptv_country">Pays</string>

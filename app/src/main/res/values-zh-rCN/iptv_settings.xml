@@ -15,7 +15,11 @@
     <string name="iptv_demo">免费频道 · 演示</string>
     <string name="iptv_shelf_hint">在主屏幕左上角点按 IPTV，或按遥控器上的 ↑ 直到出现频道。</string>
     <string name="iptv_favorites">收藏的频道</string>
-    <string name="iptv_keys">按 OK 添加或移除 ★   ·   按 ← → 跳过 10 个频道</string>
+    <string name="iptv_keys">↑↓ 选频道 · ←→ 翻页 · OK ★ · 长按 OK 查看节目单</string>
+    <string name="iptv_programs">节目单</string>
+    <string name="iptv_guide_now">正在播出</string>
+    <string name="iptv_no_shows">此频道暂无后续节目。</string>
+    <string name="iptv_add_guide">添加 XMLTV 节目单即可查看此频道的节目安排。</string>
     <string name="iptv_search">频道、国家或类别</string>
     <string name="iptv_filters">筛选</string>
     <string name="iptv_country">国家</string>

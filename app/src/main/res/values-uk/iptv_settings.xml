@@ -15,7 +15,11 @@
     <string name="iptv_demo">Відкриті канали · демо</string>
     <string name="iptv_shelf_hint">На головному екрані натисніть IPTV вгорі ліворуч або натискайте ↑ на пульті, доки не з’являться канали.</string>
     <string name="iptv_favorites">Улюблені канали</string>
-    <string name="iptv_keys">OK — додати або зняти ★   ·   ← → — по 10 каналів</string>
+    <string name="iptv_keys">↑↓ Канали · ←→ Сторінки · OK ★ · Утримуйте OK — програма</string>
+    <string name="iptv_programs">Програма</string>
+    <string name="iptv_guide_now">Зараз</string>
+    <string name="iptv_no_shows">Для цього каналу немає наступних передач.</string>
+    <string name="iptv_add_guide">Підключіть телепрограму XMLTV, щоб побачити розклад каналу.</string>
     <string name="iptv_search">Канал, країна або категорія</string>
     <string name="iptv_filters">Фільтри</string>
     <string name="iptv_country">Країна</string>

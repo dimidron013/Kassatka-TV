@@ -1,6 +1,6 @@
-# IPTV in Kassatka TV 4.13
+# IPTV in Kassatka TV 4.14
 
-[Video guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
+[Video guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
 ## Two ways to open IPTV
 
@@ -18,10 +18,24 @@ If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. Af
 
 ## Manage favorites
 
-1. Open **Favorite channels** to see the catalog. Search by name or use **Filters → Country** or **Category**. Press <kbd>←</kbd> or <kbd>→</kbd> to skip ten rows.
-2. Highlight a channel and wait for a muted preview on the right. Press <kbd>OK</kbd> to add or remove a star.
-3. To review all your stars, select **★ Favorites** by the search field. Narrow screens show only ★. This clears your search and filters. Press <kbd>OK</kbd> on any channel you want to unstar. Choose **All** to return to the full list.
+1. Open **Favorite channels**. The first page shows five channels. Press <kbd>↑</kbd> or <kbd>↓</kbd> to select a row. A muted preview appears on the right when the stream is available.
+2. Press <kbd>←</kbd> or <kbd>→</kbd> to turn a page. The selection stays on the same row. If the last page is shorter, it moves to the closest available channel. Shorter screens fit two or four rows per page.
+3. Press <kbd>OK</kbd> briefly to add or remove a star. To review all your stars, select **★ Favorites** by the search field. Narrow screens show only ★. This clears your search and filters. Press <kbd>OK</kbd> on any channel you want to unstar. Choose **All** to return to the full list.
 4. To narrow favorites by country or category, combine **Filters → Favorites only** with other filters. If a channel is missing, clear the search field and choose **Reset filters**. **Hide unavailable channels** hides channels that failed to play on your TV.
+
+Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favorites** and **Filters** by country or category. Press <kbd>↓</kbd> on the last row to reach **Guide**. Press the opposite arrow to return to the list. <kbd>Back</kbd> takes you straight to IPTV settings from any page of the list.
+
+## See what’s on
+
+1. In IPTV settings, open **XMLTV guide**. Enter a provider URL or select a file on USB. Import the schedule separately from the playlist. A new import replaces the previous schedule.
+2. In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel to see the current and upcoming shows in your TV’s time zone. The date changes after midnight.
+3. Press <kbd>Back</kbd> to return to that channel. Its star stays unchanged.
+
+If no programs appear, check the TV’s date and time zone and make sure the channel ID or name matches the guide. Holding <kbd>OK</kbd> on an individually added M3U8 stream opens a removal confirmation.
+
+![Example schedule for a sample channel on the Android TV emulator](../media/guide-4.14.png)
+
+*The recording uses sample guide data. Your channel lineup and schedule depend on your source.*
 
 ## Add a single M3U8 channel
 

@@ -15,7 +15,11 @@
     <string name="iptv_demo">Canali in chiaro · demo</string>
     <string name="iptv_shelf_hint">Nella schermata iniziale tocca IPTV in alto a sinistra o premi ↑ sul telecomando finché compaiono i canali.</string>
     <string name="iptv_favorites">Canali preferiti</string>
-    <string name="iptv_keys">OK per aggiungere o rimuovere ★   ·   ← → di 10 in 10</string>
+    <string name="iptv_keys">↑↓ Canali · ←→ Pagine · OK ★ · Tieni premuto OK per la guida</string>
+    <string name="iptv_programs">Guida</string>
+    <string name="iptv_guide_now">Ora</string>
+    <string name="iptv_no_shows">Nessun programma in arrivo per questo canale.</string>
+    <string name="iptv_add_guide">Aggiungi una guida XMLTV per vedere il palinsesto del canale.</string>
     <string name="iptv_search">Canale, paese o categoria</string>
     <string name="iptv_filters">Filtri</string>
     <string name="iptv_country">Paese</string>

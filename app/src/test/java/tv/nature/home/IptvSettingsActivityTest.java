@@ -166,7 +166,8 @@ public class IptvSettingsActivityTest {
             choose(3);
             choose(0);
             settle();
-            assertEquals(32,list.getCount());
+            assertEquals(32,(int)getField(activity,"total"));
+            assertEquals(5,list.getCount());
             list.setSelection(1);
             choose(1);
             settle();
@@ -176,7 +177,8 @@ public class IptvSettingsActivityTest {
         } finally {release.countDown();}
         awaitRefresh();
         assertEquals(1,hits.get());
-        assertEquals(33,list.getCount());
+        assertEquals(33,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
         assertEquals(1,list.getSelectedItemPosition());
         assertEquals("TV 1",IptvStore.readChecked(activity).favorites.get(0).name);
         activity.onBackPressed();
@@ -250,7 +252,11 @@ public class IptvSettingsActivityTest {
         assertEquals("Вечерний эфир",rowName(4));
         assertEquals(link,IptvStore.readChecked(activity).favorites.get(4).url);
         assertTrue((boolean)getField(activity,"favoritesOnly"));
-        assertFalse(list.getOnItemLongClickListener().onItemLongClick(list,null,0,0));
+        assertTrue(list.getOnItemLongClickListener().onItemLongClick(list,null,0,0));
+        settle();
+        assertEquals(activity.getString(R.string.iptv_guide),rowName(0));
+        activity.onBackPressed();
+        settle();
         for(int i=0;i<2;i++) {
             assertTrue(list.getOnItemLongClickListener().onItemLongClick(list,null,4,4));
             assertEquals(activity.getString(R.string.ui_cancel),rowName(0));
@@ -275,7 +281,8 @@ public class IptvSettingsActivityTest {
         ((EditText)getField(activity,"field")).setText("https://example.test/tv.m3u8");
         choose(0);
         settle();
-        assertEquals(32,list.getCount());
+        assertEquals(32,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
         assertTrue(IptvStore.readChecked(activity).canRefresh);
     }
 
@@ -309,7 +316,8 @@ public class IptvSettingsActivityTest {
     @Test public void firstVisitLoadsDropTvOnlyOnceAndDailyCanBeDisabled() throws Exception {
         reopen(this::sampleDrop,true);
         settle();
-        assertEquals(32,list.getCount());
+        assertEquals(32,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
         assertTrue(IptvStore.read(activity).ratingsSupported);
         assertTrue(IptvStore.read(activity).autoRefresh);
         activity.onBackPressed();
@@ -406,7 +414,8 @@ public class IptvSettingsActivityTest {
         choose(2);
         choose(1);
         settle();
-        assertEquals(32,list.getCount());
+        assertEquals(32,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
         assertTrue(IptvStore.read(activity).autoRefresh);
     }
 
@@ -451,9 +460,11 @@ public class IptvSettingsActivityTest {
         choose(1);
         settle();
         document(1,playlist());
-        assertEquals(32,list.getCount());
+        assertEquals(32,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
         assertTrue(list.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT)));
-        assertEquals(10,list.getSelectedItemPosition());
+        assertEquals("TV 5",rowName(0));
+        assertEquals(0,list.getSelectedItemPosition());
         EditText search=getField(activity,"field");
         search.setText("sPORT");
         settle();
@@ -492,37 +503,151 @@ public class IptvSettingsActivityTest {
         assertTrue(button.performClick());
     }
 
+    private void dpad(int code) {
+        View target=list.getRootView().findFocus();
+        assertNotNull(target);
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
+
+    private void holdOk() {
+        int key=KeyEvent.KEYCODE_DPAD_CENTER;
+        list.dispatchKeyEvent(new KeyEvent(100,100,KeyEvent.ACTION_DOWN,key,0));
+        list.dispatchKeyEvent(new KeyEvent(100,1200,KeyEvent.ACTION_UP,key,0));
+    }
+
+    @Test public void screenKeysReachBothBarsAndKeepTheSelectedChannel() throws Exception {
+        document(1,playlist());
+        assertEquals("+5",((TextView)getField(activity,"nextPage")).getText().toString());
+        assertEquals("−5",((TextView)getField(activity,"previousPage")).getText().toString());
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals("TV 5",rowName(0));
+        dpad(KeyEvent.KEYCODE_DPAD_UP);
+        assertSame(getField(activity,"field"),list.getRootView().findFocus());
+        dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        assertTrue(list.hasFocus());
+        for(int i=1;i<5;i++) {
+            dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+            assertEquals(i,list.getSelectedItemPosition());
+        }
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals("TV 10",rowName(0));
+        assertEquals(4,list.getSelectedItemPosition());
+        dpad(KeyEvent.KEYCODE_DPAD_LEFT);
+        assertEquals("TV 5",rowName(0));
+        assertEquals(4,list.getSelectedItemPosition());
+        dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        assertSame(getField(activity,"guideButton"),list.getRootView().findFocus());
+        dpad(KeyEvent.KEYCODE_DPAD_UP);
+        assertEquals(4,list.getSelectedItemPosition());
+        for(int i=3;i>=0;i--) {
+            dpad(KeyEvent.KEYCODE_DPAD_UP);
+            assertEquals(i,list.getSelectedItemPosition());
+        }
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+        dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals(1,list.getSelectedItemPosition());
+        holdOk();
+        settle();
+        assertEquals("TV 6",((TextView)getField(activity,"heading")).getText().toString());
+        activity.onBackPressed();
+        settle();
+        assertEquals(1,list.getSelectedItemPosition());
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+        dpad(KeyEvent.KEYCODE_DPAD_CENTER);
+        settle();
+        assertEquals("TV 6",IptvStore.readChecked(activity).favorites.get(0).name);
+        assertEquals(1,list.getSelectedItemPosition());
+        dpad(KeyEvent.KEYCODE_DPAD_LEFT);
+        assertEquals("TV 0",rowName(0));
+        for(int i=0;i<4;i++) dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        assertSame(getField(activity,"guideButton"),list.getRootView().findFocus());
+        click("guideButton");
+        settle();
+        assertEquals(activity.getString(R.string.iptv_add_guide),((TextView)getField(activity,"hint")).getText().toString());
+        assertEquals(activity.getString(R.string.iptv_guide),rowName(0));
+        activity.onBackPressed();
+        settle();
+        assertEquals("TV 0",rowName(0));
+        assertTrue(list.hasFocus());
+    }
+
+    @Test public void scheduleIncludesCurrentAndNextRowsWithoutHistoryOrStarEdits() throws Exception {
+        document(1,playlist());
+        activity.onBackPressed();
+        choose(2);
+        StringBuilder xml=new StringBuilder("<tv>");
+        java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("yyyyMMddHHmmss Z",java.util.Locale.ROOT);
+        long now=System.currentTimeMillis();
+        for(int i=-1;i<4;i++) {
+            long start=now-300000L+3600000L*i;
+            xml.append("<programme channel='5' start='").append(date.format(new java.util.Date(start)))
+                .append("' stop='").append(date.format(new java.util.Date(start+3600000L)))
+                .append("'><title>Title ").append(i).append("</title></programme>");
+        }
+        document(2,xml.append("</tv>").toString());
+        choose(0);
+        settle();
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        holdOk();
+        settle();
+        assertEquals(4,list.getCount());
+        assertTrue(rowName(0).contains("Title 0"));
+        assertTrue(rowName(1).contains("Title 1"));
+        assertTrue(rowName(3).contains("Title 3"));
+        assertTrue(rowValue(0).contains("–"));
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+        activity.onBackPressed();
+        settle();
+        assertEquals("TV 5",rowName(0));
+        dpad(KeyEvent.KEYCODE_DPAD_LEFT);
+        holdOk();
+        settle();
+        assertEquals(activity.getString(R.string.iptv_no_shows),((TextView)getField(activity,"hint")).getText().toString());
+    }
+
     @Test @Config(qualifiers="ru-w533dp-h853dp-port-hdpi")
     public void pagingAcrossBoundaryAndReturningFromFiltersKeepsFocus() throws Exception {
         StringBuilder input=new StringBuilder("#EXTM3U\n");
         for (int i=0;i<207;i++) input.append("#EXTINF:-1,Station ").append(i)
                 .append("\nhttps://example.test/").append(i).append(".m3u8\n");
         document(1,input.toString());
-        assertEquals(100,list.getCount());
+        assertEquals(207,(int)getField(activity,"total"));
+        assertEquals(5,list.getCount());
+        for(int i=0;i<19;i++) dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals(95,(int)getField(activity,"offset"));
         click("nextPage");
         settle();
         assertEquals(100,(int)getField(activity,"offset"));
         assertTrue(list.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_LEFT)));
         settle();
-        assertEquals(90,list.getSelectedItemPosition());
+        assertEquals("Station 95",rowName(0));
+        assertEquals(0,list.getSelectedItemPosition());
         assertTrue(list.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT)));
         settle();
         assertEquals(100,(int)getField(activity,"offset"));
+        for(int i=0;i<19;i++) dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
         click("nextPage");
         settle();
-        assertEquals(7,list.getCount());
-        assertEquals("201–207 / 207",((TextView)getField(activity,"range")).getText().toString());
-        list.setSelection(6);
+        assertEquals(5,list.getCount());
+        assertEquals("Station 200",rowName(0));
+        for(int i=0;i<4;i++) dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals(4,list.getSelectedItemPosition());
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals(2,list.getCount());
+        assertEquals(1,list.getSelectedItemPosition());
+        assertEquals("206–207 / 207",((TextView)getField(activity,"range")).getText().toString());
+        list.setSelection(1);
         click("filterButton");
         activity.onBackPressed();
         settle();
-        assertEquals(6,list.getSelectedItemPosition());
-        choose(6);
+        assertEquals(1,list.getSelectedItemPosition());
+        choose(1);
         settle();
         assertEquals("Station 206",IptvStore.read(activity).favorites.get(0).name);
         click("previousPage");
         settle();
-        assertEquals(100,(int)getField(activity,"offset"));
+        assertEquals(200,(int)getField(activity,"offset"));
         EditText search=getField(activity,"field");
         search.setText("Station 2");
         search.setText("Station 206");
@@ -544,16 +669,16 @@ public class IptvSettingsActivityTest {
         settle();
         click("nextPage");
         settle();
-        assertEquals("Station 200",rowName(0));
+        assertEquals("Station 10",rowName(0));
         list.setSelection(3);
         choose(3);
-        click("channelBack");
+        activity.onBackPressed();
         settle();
         assertEquals("1 / 205",rowValue(0));
-        assertEquals("https://tv.example/203.m3u8",IptvStore.readChecked(activity).favorites.get(0).url);
+        assertEquals("https://tv.example/13.m3u8",IptvStore.readChecked(activity).favorites.get(0).url);
         choose(0);
         settle();
-        assertEquals(200,(int)getField(activity,"offset"));
+        assertEquals(10,(int)getField(activity,"offset"));
         assertEquals(3,list.getSelectedItemPosition());
         activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_BACK));
         activity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_BACK));

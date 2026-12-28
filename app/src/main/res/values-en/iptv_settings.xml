@@ -15,7 +15,11 @@
     <string name="iptv_demo">Free channels · demo</string>
     <string name="iptv_shelf_hint">Tap IPTV at the top left of Home or press ↑ on the remote until the channels appear.</string>
     <string name="iptv_favorites">Favorite channels</string>
-    <string name="iptv_keys">OK to add or remove ★   ·   ← → to skip 10 channels</string>
+    <string name="iptv_keys">↑↓ Channels · ←→ Pages · OK ★ · Hold OK for guide</string>
+    <string name="iptv_programs">Guide</string>
+    <string name="iptv_guide_now">Now</string>
+    <string name="iptv_no_shows">No upcoming shows for this channel.</string>
+    <string name="iptv_add_guide">Add an XMLTV guide to see the schedule for this channel.</string>
     <string name="iptv_search">Channel, country or category</string>
     <string name="iptv_filters">Filters</string>
     <string name="iptv_country">Country</string>

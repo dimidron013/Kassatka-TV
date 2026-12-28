@@ -5,34 +5,35 @@
 <p align="center">
   <a href="media/home.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.13 for Android TV and Google TV. Six favorites against a Rivendell backdrop.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.14 for Android TV and Google TV. Six favorites against a Rivendell backdrop.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-4.13.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.13 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-4.14.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.14 for Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.13">Kassatka TV 4.13</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.14">Kassatka TV 4.14</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
-  <sub>The home screen tour has English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video for 4.13</a></sub>
+  <sub>The home screen tour has English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video for 4.14</a></sub>
 </p>
 
 ## IPTV on the home screen
 
-**New in 4.13.** Add a single channel from an M3U8 link and keep your current playlist. You can preview and star channels while the list updates.
+**New in 4.14** · Browse channels immediately with <kbd>↑</kbd> and <kbd>↓</kbd>. Press <kbd>←</kbd> or <kbd>→</kbd> to turn a page of five channels. If channel 5 is selected, one press of <kbd>→</kbd> takes you to channel 10.
 
 | What you want to do | Where to go |
 | --- | --- |
-| Watch live TV | Select **IPTV** at the top left of Home → choose a channel → press <kbd>OK</kbd> for full screen with sound |
-| Set up channels | Open the switches by the clock → press <kbd>↓</kbd> five times from the gear → select **IPTV** → press <kbd>OK</kbd> |
-| Remove stars quickly | Open **Favorite channels → ★ Favorites** → press <kbd>OK</kbd> on a channel |
+| Set up IPTV | Open the switches by the clock → press <kbd>↓</kbd> five times from the gear → **IPTV → Favorite channels** |
+| Add or remove a star | Press <kbd>OK</kbd> on a channel. **★ Favorites** shows just your starred channels |
+| See what’s on | Connect an **XMLTV guide**, then hold <kbd>OK</kbd> on a playlist channel |
+| Watch with sound | Select **IPTV** at the top left of Home → choose a channel → press <kbd>OK</kbd> |
 
-[![Choosing a channel, previewing the stream and changing favorites](media/iptv-4.13.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4)
+[![Choosing a channel, previewing the stream and changing favorites](media/iptv-4.14.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4)
 
-[Watch the IPTV guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-IPTV-4.13.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
+[Watch the 4.14 IPTV guide · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
 
 **First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
 
@@ -52,7 +53,7 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or pre
 
 **Choose your view.** Load a photo from a USB drive, download a moving landscape or let your background change with the weather.
 
-**Control center.** Select the switches by the clock to open settings, change HDMI inputs or set a sleep timer. The **IPTV** button replaces the volume slider below **Remote** and **Android TV**. The HDMI tile now reads **Input**. Use the volume buttons on your remote to adjust the sound.
+**Control center.** Select the switches by the clock to open settings, change HDMI inputs or set a sleep timer. The **IPTV** button is below **Remote** and **Android TV**. Use the volume buttons on your remote to adjust the sound.
 
 **[Wake up in Rivendell](#wake-up-with-rivendell).** On compatible Haier TVs, your TV wakes on schedule and the sound of your chosen scene fades in.
 
@@ -73,9 +74,9 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to move a tile or pre
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.13**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+To **update to 4.14**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.13 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/Kassatka-TV-4.13.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.14 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-4.14.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
@@ -149,7 +150,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.13/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

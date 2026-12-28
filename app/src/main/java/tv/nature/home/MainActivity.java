@@ -2961,6 +2961,15 @@ public class MainActivity extends LocalizedActivity {
         return WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT) && usesVideo();
     }
 
+    static void prepareIptvPreview() {
+        MainActivity home=currentHome.get();
+        // The translucent settings window only pauses Home. On MiTV the paused
+        // decoder loses its surface to IPTV. onResume starts it again over the poster.
+        if (home!=null && home.homeVisible && !home.foreground && home.iptvNeedsVideoOutput()) {
+            home.stopVideoWallpaper();
+        }
+    }
+
     private void startVideoWallpaper() {
         startVideoWallpaper(false);
     }

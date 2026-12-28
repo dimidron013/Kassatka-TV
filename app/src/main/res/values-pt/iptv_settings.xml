@@ -15,7 +15,11 @@
     <string name="iptv_demo">Canais abertos · demo</string>
     <string name="iptv_shelf_hint">Na tela inicial, toque em IPTV no canto superior esquerdo ou pressione ↑ no controle até ver os canais.</string>
     <string name="iptv_favorites">Canais favoritos</string>
-    <string name="iptv_keys">OK para adicionar ou remover ★   ·   ← → de 10 em 10</string>
+    <string name="iptv_keys">↑↓ Canais · ←→ Páginas · OK ★ · Segure OK para ver o guia</string>
+    <string name="iptv_programs">Guia</string>
+    <string name="iptv_guide_now">Agora</string>
+    <string name="iptv_no_shows">Não há programas futuros neste canal.</string>
+    <string name="iptv_add_guide">Adicione um guia XMLTV para ver a programação do canal.</string>
     <string name="iptv_search">Canal, país ou categoria</string>
     <string name="iptv_filters">Filtros</string>
     <string name="iptv_country">País</string>

@@ -89,6 +89,11 @@ final class IptvStore {
             int i=after(nowMs);
             return i<schedule.size()?schedule.get(i):null;
         }
+        List<Program> upcoming(long nowMs) {
+            int first=after(nowMs);
+            if(first>0 && schedule.get(first-1).end>nowMs) first--;
+            return Collections.unmodifiableList(schedule.subList(first,schedule.size()));
+        }
     }
 
     static final class Snapshot {

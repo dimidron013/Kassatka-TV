@@ -15,7 +15,11 @@
     <string name="iptv_demo">Freie Sender · Demo</string>
     <string name="iptv_shelf_hint">Auf der Startseite oben links IPTV antippen oder auf der Fernbedienung ↑ drücken, bis die Sender erscheinen.</string>
     <string name="iptv_favorites">Lieblingssender</string>
-    <string name="iptv_keys">OK zum Hinzufügen oder Entfernen von ★   ·   ← → für 10 Sender</string>
+    <string name="iptv_keys">↑↓ Sender · ←→ Seiten · OK ★ · OK halten — Programm</string>
+    <string name="iptv_programs">Programm</string>
+    <string name="iptv_guide_now">Jetzt</string>
+    <string name="iptv_no_shows">Keine weiteren Sendungen für diesen Sender.</string>
+    <string name="iptv_add_guide">Für die Sendezeiten einen XMLTV-Programmführer hinzufügen.</string>
     <string name="iptv_search">Sender, Land oder Kategorie</string>
     <string name="iptv_filters">Filter</string>
     <string name="iptv_country">Land</string>

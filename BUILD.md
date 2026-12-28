@@ -1,6 +1,6 @@
 # Building Kassatka TV
 
-This tree contains the Android launcher, version 4.13 (versionCode 194). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
+This tree contains the Android launcher, version 4.14 (versionCode 195). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
 
 ## Prerequisites
 
