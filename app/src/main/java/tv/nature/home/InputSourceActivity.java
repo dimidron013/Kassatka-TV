@@ -38,7 +38,7 @@ public final class InputSourceActivity extends LocalizedActivity {
 
     @Override protected void onStop() {
         visibleCount--;
-        MainActivity.setInputSourcesVisible(false);
+        MainActivity.setInputSourcesVisible(showing());
         super.onStop();
     }
 

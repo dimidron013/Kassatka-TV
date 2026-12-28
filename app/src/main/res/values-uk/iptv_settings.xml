@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">Країна або код (UA)</string>
+    <string name="iptv_no_countries">Країн не знайдено</string>
+    <string name="iptv_category_search">Пошук за категоріями</string>
+    <string name="iptv_clear_search">Очистити пошук</string>
+    <string name="iptv_no_categories">Категорій не знайдено</string>
+    <string name="iptv_mark_hint">Позначте канали зірочкою, щоб показати їх на головному екрані.</string>
+    <string name="iptv_playlist">Плейлист M3U</string>
+    <string name="iptv_guide">Телепрограма XMLTV</string>
+    <string name="iptv_intro">Виберіть DropTV, власний плейлист M3U або демо.</string>
+    <string name="iptv_drop_loading">Завантажуємо DropTV з GitVerse… Щоденне оновлення можна вимкнути.</string>
+    <string name="iptv_drop_confirm">Замінити плейлист на DropTV зі щоденним оновленням джерел? У вибраному залишаться лише канали, що збігаються.</string>
+    <string name="iptv_drop_replace">Замінити</string>
+    <string name="iptv_demo">Відкриті канали · демо</string>
+    <string name="iptv_shelf_hint">На головному екрані натисніть IPTV вгорі ліворуч або натискайте ↑ на пульті, доки не з’являться канали.</string>
+    <string name="iptv_favorites">Улюблені канали</string>
+    <string name="iptv_keys">OK — додати або зняти ★   ·   ← → — по 10 каналів</string>
+    <string name="iptv_search">Канал, країна або категорія</string>
+    <string name="iptv_filters">Фільтри</string>
+    <string name="iptv_country">Країна</string>
+    <string name="iptv_category">Категорія</string>
+    <string name="iptv_all">Усі</string>
+    <string name="iptv_unknown">Не вказано</string>
+    <string name="iptv_hide_failed">Приховувати недоступні</string>
+    <string name="iptv_starred_only">Лише улюблені</string>
+    <string name="iptv_reset">Скинути фільтри</string>
+    <string name="iptv_daily">Оновлювати раз на добу</string>
+    <string name="iptv_failed_hint">Фільтр приховує канали, які не вдалося відтворити.</string>
+    <string name="iptv_prev_page">Попередня сторінка</string>
+    <string name="iptv_next_page">Наступна сторінка</string>
+    <string name="iptv_no_matches">Каналів не знайдено</string>
+    <string name="iptv_address_hint">Введіть HTTPS-посилання. HTTP доступний лише для локальних IP-адрес.</string>
+    <string name="iptv_replace">Нове джерело замінить поточне після успішного завантаження.</string>
+    <string name="iptv_remove">Видалити дані IPTV</string>
+    <string name="iptv_confirm">Видалити плейлист, улюблені канали й телепрограму із цього пристрою?</string>
+    <string name="iptv_storage">Пам’ять телевізора</string>
+    <string name="iptv_storage_error">Папка недоступна. Виберіть файл через Android або додайте за посиланням.</string>
+    <string name="iptv_read_error">Не вдалося прочитати дані IPTV.</string>
+    <string name="iptv_refresh_error">Не вдалося оновити IPTV. Перевірте з’єднання й адресу джерела.</string>
+    <string name="iptv_import_error">Не вдалося завантажити дані. Перевірте джерело та формат файлу.</string>
+    <string name="iptv_updated">Дані IPTV оновлено</string>
+</resources>

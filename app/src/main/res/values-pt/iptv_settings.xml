@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">País ou código (BR)</string>
+    <string name="iptv_no_countries">Nenhum país encontrado</string>
+    <string name="iptv_category_search">Buscar categorias</string>
+    <string name="iptv_clear_search">Limpar pesquisa</string>
+    <string name="iptv_no_categories">Nenhuma categoria encontrada</string>
+    <string name="iptv_mark_hint">Marque os canais com uma estrela para exibi-los na tela inicial.</string>
+    <string name="iptv_playlist">Lista de reprodução M3U</string>
+    <string name="iptv_guide">Guia de TV XMLTV</string>
+    <string name="iptv_intro">Escolha DropTV, sua lista M3U ou a demonstração.</string>
+    <string name="iptv_drop_loading">Carregando DropTV do GitVerse… Você pode desativar as atualizações diárias.</string>
+    <string name="iptv_drop_confirm">Substituir a lista por DropTV e atualizar as fontes diariamente? Só os favoritos correspondentes serão mantidos.</string>
+    <string name="iptv_drop_replace">Substituir</string>
+    <string name="iptv_demo">Canais abertos · demo</string>
+    <string name="iptv_shelf_hint">Na tela inicial, toque em IPTV no canto superior esquerdo ou pressione ↑ no controle até ver os canais.</string>
+    <string name="iptv_favorites">Canais favoritos</string>
+    <string name="iptv_keys">OK para adicionar ou remover ★   ·   ← → de 10 em 10</string>
+    <string name="iptv_search">Canal, país ou categoria</string>
+    <string name="iptv_filters">Filtros</string>
+    <string name="iptv_country">País</string>
+    <string name="iptv_category">Categoria</string>
+    <string name="iptv_all">Todos</string>
+    <string name="iptv_unknown">Sem informação</string>
+    <string name="iptv_hide_failed">Ocultar canais indisponíveis</string>
+    <string name="iptv_starred_only">Só favoritos</string>
+    <string name="iptv_reset">Redefinir filtros</string>
+    <string name="iptv_daily">Atualizar diariamente</string>
+    <string name="iptv_failed_hint">O filtro oculta os canais que não puderam ser reproduzidos.</string>
+    <string name="iptv_prev_page">Página anterior</string>
+    <string name="iptv_next_page">Próxima página</string>
+    <string name="iptv_no_matches">Nenhum canal encontrado</string>
+    <string name="iptv_address_hint">Digite um URL HTTPS. HTTP só está disponível para endereços IP locais.</string>
+    <string name="iptv_replace">A nova fonte substituirá a atual após o carregamento bem-sucedido.</string>
+    <string name="iptv_remove">Excluir dados de IPTV</string>
+    <string name="iptv_confirm">Excluir a lista, os canais favoritos e o guia de TV deste dispositivo?</string>
+    <string name="iptv_storage">Armazenamento da TV</string>
+    <string name="iptv_storage_error">Pasta indisponível. Use o seletor de arquivos do Android ou digite um URL.</string>
+    <string name="iptv_read_error">Não foi possível ler os dados de IPTV.</string>
+    <string name="iptv_refresh_error">Falha ao atualizar IPTV. Confira a conexão e o endereço da fonte.</string>
+    <string name="iptv_import_error">Falha ao carregar os dados. Confira a fonte e o formato do arquivo.</string>
+    <string name="iptv_updated">Dados de IPTV atualizados</string>
+</resources>

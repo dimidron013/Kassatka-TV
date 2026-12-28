@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">Sınırlı erişim</string>
+    <string name="photo_access_selection">Seçilen fotoğraflar ve videolar</string>
+    <string name="photo_access_change">Erişimi değiştir</string>
+    <string name="photo_access_images">Yalnızca fotoğraflar</string>
+    <string name="photo_access_videos">Yalnızca videolar</string>
+    <string name="photo_access_denied">Fotoğraflara ve videolara erişim yok. Uygulama izinlerini kontrol edin.</string>
+    <string name="photo_import_error">%1$s %2$s</string>
+</resources>

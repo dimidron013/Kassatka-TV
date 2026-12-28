@@ -77,6 +77,36 @@ public class WallpaperOutputTest {
         assertTrue(home.isBuiltinVisible(0));
     }
     @Test @Config(sdk=28) public void xiaomiVideo(){ run("MiTV-MSSP1",6,true); }
+    @Test @Config(sdk=28) public void xiaomiLendsVideoOutputToIptvAndCancelsStaleResume() {
+        ShadowBuild.setModel("MiTV-MSSP1");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at", System.currentTimeMillis()).commit();
+        var c=Robolectric.buildActivity(MainActivity.class).setup();
+        var a=c.get();
+        android.view.View poster=getField(a,"wallpaper");
+        android.view.View surface=getField(a,"videoWallpaper");
+        android.view.View live=getField(a,"liveShortcut");
+        var channel=new IptvStore.Channel("one","TV","https://example.invalid/one.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.setField(a,"liveChannels",java.util.Collections.singletonList(channel));
+        for(int i=0;i<2;i++){
+            surface.setVisibility(android.view.View.VISIBLE);
+            poster.setVisibility(android.view.View.INVISIBLE);
+            assertTrue(live.performClick());
+            assertNotNull(getField(a,"iptv"));
+            assertEquals(android.view.View.VISIBLE,poster.getVisibility());
+            assertNotEquals(android.view.View.VISIBLE,surface.getVisibility());
+            assertFalse((boolean)getField(a,"videoStartPending"));
+            a.onBackPressed();
+            assertTrue((boolean)getField(a,"videoStartPending"));
+        }
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(300,TimeUnit.MILLISECONDS);
+        assertFalse((boolean)getField(a,"videoStartPending"));
+        assertTrue(live.performClick());
+        c.pause().stop();
+        assertFalse((boolean)getField(a,"videoStartPending"));
+        c.destroy();
+    }
     @Test public void sameModelDifferentSdk(){ run("MiTV-MSSP1",6,false); }
 
     @Test public void xiaomiRecoversOnlyFromSteadyFiftyHertz() {

@@ -80,7 +80,7 @@ final class TvMotion {
 
     // The catalog and the shortcut share the root. Resolve the pivot before the dock
     // becomes invisible, including when Down opens the grid directly from a favorite.
-    static void catalog(ViewGroup root, View panel, View shortcut) {
+    static void catalog(ViewGroup root, View panel, View shortcut,CatalogScrollView scroll) {
         if (!ValueAnimator.areAnimatorsEnabled() || !shortcut.isLaidOut()
                 || !shortcut.isAttachedToWindow()) { enter(panel); return; }
         android.graphics.Rect bounds=new android.graphics.Rect();
@@ -90,19 +90,25 @@ final class TvMotion {
         panel.setPivotY(bounds.exactCenterY());
         panel.setScaleX(.12f);
         panel.setScaleY(.12f);
-        panel.setAlpha(0f);
+        panel.setAlpha(.01f);
         // A temporary texture avoids rerasterizing all the rounded cards at
         // every scale. Bound the allocation on UHD windows and low-RAM boxes.
+        boolean xiaomi=WallpaperCadence.isXiaomi(android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT);
         android.view.ViewPropertyAnimator opening=panel.animate().scaleX(1).scaleY(1).alpha(1)
-                .setDuration(390).setInterpolator(FLOW);
+                .setDuration(390).setInterpolator(xiaomi ? SOFT : FLOW);
+        if (scroll.beginOpening()) {
+            opening.withEndAction(scroll::finishOpening).start();
+            return;
+        }
         android.app.ActivityManager am=root.getContext().getSystemService(android.app.ActivityManager.class);
         if (root.isHardwareAccelerated() && (long)root.getWidth()*root.getHeight()<=1920L*1080
                 && am!=null && !am.isLowRamDevice()) {
-            // On MiTV keep the texture until Back. Recreating it as the entire
-            // grid starts shrinking costs several frames on the Android 9 GPU.
-            if (WallpaperCadence.isXiaomi(android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT))
-                panel.setLayerType(View.LAYER_TYPE_HARDWARE,null);
-            else opening.withLayer();
+            // withLayer() synchronously builds the texture on the opening frame.
+            // Let the renderer populate it during normal drawing instead. MiTV
+            // also needs this texture for the return animation.
+            panel.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+            if (!xiaomi)
+                opening.withEndAction(()->panel.setLayerType(View.LAYER_TYPE_NONE,null));
         }
         opening.start();
     }
@@ -233,10 +239,20 @@ final class TvMotion {
         // The middle of Home is mostly empty. Fade just the two visible strips.
         status.animate().cancel();
         dock.animate().cancel();
-        status.animate().alpha(0).setDuration(105).setInterpolator(OUT).start();
-        dock.animate().alpha(0).setDuration(105).setInterpolator(OUT).start();
+        boolean slide=WallpaperCadence.isXiaomi(android.os.Build.MODEL,android.os.Build.VERSION.SDK_INT);
+        int duration=slide?160:105;
+        if (slide) {
+            // Avoid two translucent offscreen layers while the catalog texture is built.
+            status.animate().translationY(-status.getBottom()-view.getPaddingTop())
+                    .setDuration(duration).setInterpolator(SOFT).start();
+            dock.animate().translationY(view.getHeight()-dock.getTop())
+                    .setDuration(duration).setInterpolator(SOFT).start();
+        } else {
+            status.animate().alpha(0).setDuration(duration).setInterpolator(OUT).start();
+            dock.animate().alpha(0).setDuration(duration).setInterpolator(OUT).start();
+        }
         view.animate().translationY(8*view.getResources().getDisplayMetrics().density)
-                .setDuration(105).setInterpolator(OUT).withEndAction(()->{
+                .setDuration(duration).setInterpolator(OUT).withEndAction(()->{
                     view.setVisibility(View.INVISIBLE);
                     reset(status);
                     reset(dock);
@@ -281,6 +297,7 @@ final class TvMotion {
         panel.animate().cancel();
         if (!ValueAnimator.areAnimatorsEnabled() || !root.isShown() || panel.getAlpha()==0f) {
             if (panel.getParent()==root) root.removeView(panel);
+            if (catalog) panel.setLayerType(View.LAYER_TYPE_NONE,null);
             return;
         }
         leaving=panel;

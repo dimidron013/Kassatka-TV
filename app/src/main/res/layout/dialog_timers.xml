@@ -45,7 +45,7 @@
                 <TextView android:id="@+id/networkStatus" style="@style/TimerGlassValue" />
             </LinearLayout>
             <LinearLayout android:id="@+id/bluetoothRow" style="@style/TimerGlassItem">
-                <TextView style="@style/TimerGlassLabel" android:text="Bluetooth" />
+                <TextView style="@style/TimerGlassLabel" android:text="@string/timers_bluetooth" />
                 <TextView style="@style/TimerGlassValue" android:text="@string/ui_connect_a_device" />
             </LinearLayout>
             <LinearLayout android:id="@+id/soundRow" style="@style/TimerGlassItem">
@@ -54,7 +54,7 @@
             </LinearLayout>
             <LinearLayout android:id="@+id/androidRow" style="@style/TimerGlassItem">
                 <TextView style="@style/TimerGlassLabel" android:text="@string/ui_all_android_settings" />
-                <TextView style="@style/TimerGlassValue" android:text="→" />
+                <TextView style="@style/TimerGlassValue" android:text="@string/timers_arrow" />
             </LinearLayout>
         </LinearLayout>
 

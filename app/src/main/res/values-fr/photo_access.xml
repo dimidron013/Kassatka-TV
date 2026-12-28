@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">Accès limité</string>
+    <string name="photo_access_selection">Photos et vidéos sélectionnées</string>
+    <string name="photo_access_change">Modifier l’accès</string>
+    <string name="photo_access_images">Photos uniquement</string>
+    <string name="photo_access_videos">Vidéos uniquement</string>
+    <string name="photo_access_denied">Aucun accès aux photos ni aux vidéos. Vérifiez les autorisations de l’application.</string>
+    <string name="photo_import_error">%1$s %2$s</string>
+</resources>

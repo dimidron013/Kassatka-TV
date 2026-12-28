@@ -12,6 +12,9 @@ final class SceneStore {
     static String[] modes() { return new String[]{UiLanguage.text(R.string.ui_one_screensaver,"Одна заставка"),UiLanguage.text(R.string.ui_in_order,"По порядку"),UiLanguage.text(R.string.ui_shuffle,"Случайно"),UiLanguage.text(R.string.ui_time_of_day,"По времени суток"),UiLanguage.text(R.string.ui_weather,"По погоде")}; }
     private final Context app;
     final SharedPreferences prefs;
+    // Key by the entire stored value. A replacement must never inherit the old file or tags.
+    private static final android.util.LruCache<String,Scene> metadata=
+            new android.util.LruCache<>(SceneCatalog.MAX_ITEMS);
 
     SceneStore(Context c) {
         app=c.getApplicationContext();
@@ -25,7 +28,12 @@ final class SceneStore {
         String raw=prefs.getString("installed."+id,null);
         if (raw==null) return null;
         try {
-            Scene s=SceneCatalog.fromMetadata(raw);
+            Scene s=metadata.get(raw);
+            if (s==null) {
+                s=SceneCatalog.fromMetadata(raw);
+                metadata.put(raw,s);
+            }
+            // A valid record alone does not mean the media is still present.
             return id.equals(s.id) && s.ready(app) ? s : null;
         } catch (IOException | RuntimeException e) { return null; }
     }
@@ -47,6 +55,12 @@ final class SceneStore {
     }
 
     void register(Scene s) throws IOException {
+        synchronized (SceneStore.class) {
+            registerReady(s);
+        }
+    }
+
+    private void registerReady(Scene s) throws IOException {
         if (!s.ready(app)) throw new IOException("Incomplete video");
         Scene old=installed(s.id);
         String order=prefs.getString("order","");
@@ -58,14 +72,20 @@ final class SceneStore {
     }
 
     boolean remove(Scene s) {
-        File file=s.file(app);
-        if (file.exists() && !file.delete()) return false;
-        SharedPreferences.Editor change=prefs.edit().remove("installed."+s.id)
-                .remove("exclude."+s.id).putString("order",orderWithout(s.id));
-        for (String role : new String[]{HOME,IDLE,WAKE})
-            if (selected(role).equals(s.id)) change.remove(role);
-        change.apply();
-        return true;
+        // A confirmation can outlive a replacement in another catalog instance.
+        // Serialize only metadata changes, never wait on the network transfer.
+        synchronized (SceneStore.class) {
+            Scene current=installed(s.id);
+            if (current==null || !current.sha.equals(s.sha)) return false;
+            File file=s.file(app);
+            if (file.exists() && !file.delete()) return false;
+            SharedPreferences.Editor change=prefs.edit().remove("installed."+s.id)
+                    .remove("exclude."+s.id).putString("order",orderWithout(s.id));
+            for (String role : new String[]{HOME,IDLE,WAKE})
+                if (selected(role).equals(s.id)) change.remove(role);
+            change.apply();
+            return true;
+        }
     }
 
     String selected(String role) { return prefs.getString(role,DEFAULT); }
@@ -92,14 +112,15 @@ final class SceneStore {
         preview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         preview.setText(s==null?UiLanguage.text(R.string.ui_download_screensaver,"Скачать заставку"):(UiLanguage.text(R.string.ui_watch,"Посмотреть ·") + " ")+s.displayTitle());
     }
-    void assign(String role,Scene scene) {
-        if (!scene.ready(app)) return;
+    boolean assign(String role,Scene scene) {
+        if (!scene.ready(app)) return false;
         SharedPreferences.Editor change=prefs.edit().putString(role,scene.id);
         if (IDLE.equals(role)) change.putInt("mode",0);
         change.apply();
         if (HOME.equals(role)) app.getSharedPreferences("MainActivity",0).edit()
                 .putInt("wallpaper_index",6).putLong("wallpaper_changed_at",System.currentTimeMillis())
                 .putBoolean("auto_weather_wallpaper",false).apply();
+        return true;
     }
 
     int mode() {
@@ -111,9 +132,14 @@ final class SceneStore {
     // Keep the home choice independent of the idle playlist's cursor.
     Scene landscape(int hour,int code) {
         if (code<0) return null;
+        return landscape(hour,code,local());
+    }
+
+    private Scene landscape(int hour,int code,Collection<Scene> files) {
+        if (code<0) return null;
         String forecast=weather(code), now=period(hour);
         Scene best=null, fallback=null;
-        for (Scene s : local()) {
+        for (Scene s : files) {
             if (!included(s) || !s.weather.contains(forecast)) continue;
             // Prefer a scene tagged for this particular forecast and period.
             if (s.times.contains(now) && (best==null ||
@@ -125,15 +151,20 @@ final class SceneStore {
     }
 
     List<Scene> removable() {
+        return removable(local());
+    }
+
+    List<Scene> removable(Collection<Scene> files) {
         Set<String> keep=new HashSet<>(Arrays.asList(DEFAULT,selected(HOME),selected(IDLE),selected(WAKE)));
         SharedPreferences home=app.getSharedPreferences("MainActivity",0);
         if (home.getBoolean("auto_weather_wallpaper",false)) {
-            Scene current=landscape(Calendar.getInstance().get(Calendar.HOUR_OF_DAY),currentCode());
+            Scene current=landscape(Calendar.getInstance().get(Calendar.HOUR_OF_DAY),currentCode(),files);
             if (current!=null) keep.add(current.id);
         }
         List<Scene> result=new ArrayList<>();
-        for (Scene s : local())
-            if (!keep.contains(s.id) && (mode()==0 || !included(s))) result.add(s);
+        boolean rotating=mode()!=0;
+        for (Scene s : files)
+            if (!keep.contains(s.id) && (!rotating || !included(s))) result.add(s);
         return result;
     }
 

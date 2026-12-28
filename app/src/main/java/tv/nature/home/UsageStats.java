@@ -10,7 +10,6 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,7 +29,7 @@ final class UsageStats {
 
     static synchronized UsageStats get(Context context) {
         if (instance==null || instance.app!=context.getApplicationContext())
-            instance=new UsageStats(context,Executors.newSingleThreadExecutor(),
+            instance=new UsageStats(context,IdleWorkers.pool(1),
                     () -> (HttpsURLConnection)new URL(ENDPOINT).openConnection());
         return instance;
     }

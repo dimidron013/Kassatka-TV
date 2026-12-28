@@ -2,7 +2,6 @@ package tv.nature.home;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.AtomicFile;
@@ -128,12 +127,16 @@ final class EmbyServer implements EmbyResume.Source {
 
     static class Rejected extends IOException { }
 
-    private byte[] fetch(String path, byte[] body, int limit) throws IOException {
+    private MediaResponse request(String path,byte[] body) throws IOException {
         String auth="MediaBrowser Client=\"Kassatka TV\", Device=\"Android TV\", DeviceId=\""
                 +clientId+"\", Version=\""+BuildConfig.VERSION_NAME+"\"";
         String[] headers=token==null ? new String[]{"X-Emby-Authorization",auth}
                 : new String[]{"X-Emby-Authorization",auth,"X-Emby-Token",token};
-        try (MediaResponse c=MediaResponse.open(origin,origin+"/emby"+path,body,3500,5500,headers)) {
+        return MediaResponse.open(origin,origin+"/emby"+path,body,3500,5500,headers);
+    }
+
+    private byte[] fetch(String path, byte[] body, int limit) throws IOException {
+        try (MediaResponse c=request(path,body)) {
             if (c.status==401 || c.status==403) throw new Rejected();
             if (c.status<200 || c.status>=300 || c.length>limit) throw new IOException();
             if (c.stream==null) return new byte[0];
@@ -169,14 +172,9 @@ final class EmbyServer implements EmbyResume.Source {
     }
 
     private Bitmap image(String id,String type) {
-        try {
-            byte[] data=fetch("/Items/"+id+"/Images/"+type+"?MaxWidth=500&MaxHeight=300&Quality=88&Format=jpg",
-                    null,524288);
-            BitmapFactory.Options size=new BitmapFactory.Options();
-            size.inJustDecodeBounds=true;
-            BitmapFactory.decodeByteArray(data,0,data.length,size);
-            if (size.outWidth<=0 || size.outHeight<=0 || size.outWidth>1024 || size.outHeight>800) return null;
-            return BitmapFactory.decodeByteArray(data,0,data.length);
+        try (MediaResponse response=request("/Items/"+id+"/Images/"+type+
+                "?MaxWidth=500&MaxHeight=300&Quality=88&Format=jpg",null)) {
+            return ShelfArtwork.decode(response,524288,1024,800,500,300,true);
         } catch (IOException ignored) { return null; }
     }
 }

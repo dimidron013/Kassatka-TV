@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">La source répond</string>
+    <string name="iptv_http">Erreur HTTP %1$d</string>
+    <string name="iptv_denied">Accès refusé · %1$d</string>
+    <string name="iptv_gone">URL indisponible · %1$d</string>
+    <string name="iptv_redirect">Redirection</string>
+    <string name="iptv_tls">Erreur TLS</string>
+    <string name="iptv_timeout">Délai dépassé</string>
+    <string name="iptv_dns">Serveur introuvable</string>
+    <string name="iptv_network">Échec de connexion</string>
+    <string name="iptv_policy">URL non autorisée</string>
+    <string name="iptv_format">Format inconnu</string>
+    <string name="iptv_decoder">Codec non pris en charge</string>
+    <string name="iptv_drm">Flux protégé</string>
+    <string name="iptv_check_favorites">Vérifier les chaînes favorites</string>
+    <string name="iptv_check_hint">Vérification des sources sans lecture. Appuyez sur Retour pour arrêter.</string>
+    <string name="iptv_check_summary">%1$d sur %2$d répondent · %3$d via une source de secours</string>
+    <string name="iptv_check_again">Vérifier à nouveau</string>
+    <string name="iptv_check_progress">Vérification de %1$d sur %2$d</string>
+    <string name="iptv_backup">Secours</string>
+    <string name="iptv_backup_loading">Essai de la source de secours</string>
+    <string name="iptv_retry_short">OK pour réessayer</string>
+    <string name="iptv_sources_count">Sources de secours · %1$d</string>
+    <string name="iptv_use_backup">Passer à une source de secours</string>
+    <string name="iptv_no_backups">Aucune source de secours</string>
+    <string name="iptv_use_ratings">Utiliser les notes des sources</string>
+    <string name="iptv_ratings_available">Notes disponibles</string>
+    <string name="iptv_ratings_local">Choix local</string>
+</resources>

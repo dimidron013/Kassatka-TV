@@ -117,6 +117,17 @@ public class CatalogTest {
         }
     }
     void tick(){ shadowOf(Looper.getMainLooper()).idleFor(80,TimeUnit.MILLISECONDS); }
+    private void awaitCatalog() {
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
+        try {
+            // A package broadcast can supersede an in-flight scan. Flush its UI response as well.
+            for(int i=0;i<2;i++) {
+                worker.submit(()->{}).get(10,TimeUnit.SECONDS);
+                shadowOf(Looper.getMainLooper()).idle();
+            }
+        } catch (Exception failure) { throw new AssertionError(failure); }
+    }
     void press(int code) {
         boolean handled=home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,code));
         if(!handled && code>=19 && code<=22){
@@ -173,6 +184,7 @@ public class CatalogTest {
         assertEquals("Все приложения",allApps.getContentDescription());
         assertSame(allApps,home.getCurrentFocus());
         press(KEYCODE_DPAD_CENTER);
+        awaitCatalog();
         shadowOf(Looper.getMainLooper()).idleFor(180,TimeUnit.MILLISECONDS);
         checkBackground(false);
         ViewGroup panel=(ViewGroup)root.getChildAt(root.getChildCount()-1);
@@ -395,6 +407,115 @@ public class CatalogTest {
         assertTrue(root.findFocus() instanceof CatalogTile);
         press(KEYCODE_BACK);
         assertSame(apps,root.findFocus());
+    }
+
+    @Test public void emptyAppShelfOpensFavoriteChannelsAndRestoresAppsFocus() {
+        home.onBackPressed();tick();
+        controller.pause();
+        prefs.edit().putString("favorite_packages","").commit();
+        controller.resume();tick();
+        assertEquals(0,shelf74().getChildCount());
+        View apps=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(apps.requestFocusFromTouch());
+        IptvStore.Channel channel=new IptvStore.Channel("one","TV","https://example.invalid/live.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.setField(home,"liveChannels",java.util.Collections.singletonList(channel));
+
+        press(KEYCODE_DPAD_UP);
+        assertTrue(root.findFocus() instanceof IptvPanel);
+        press(KEYCODE_BACK);
+        assertSame(apps,root.findFocus());
+        assertNull(root.findViewWithTag("iptvPanel"));
+
+        assertTrue(apps.performLongClick());
+        assertTrue(root.findFocus() instanceof IptvPanel);
+        press(KEYCODE_BACK);
+        assertSame(apps,root.findFocus());
+        assertNull(root.findViewWithTag("iptvPanel"));
+    }
+
+    @Test public void firstHomeDropTvDownloadSurvivesPauseAndBindsShortcutOnlyOnce() throws Exception {
+        home.onBackPressed();tick();
+        View live=org.robolectric.util.ReflectionHelpers.getField(home,"liveShortcut");
+        assertEquals(View.GONE,live.getVisibility());
+        var started=new java.util.concurrent.CountDownLatch(1);
+        var finish=new java.util.concurrent.CountDownLatch(1);
+        var calls=new java.util.concurrent.atomic.AtomicInteger();
+        IptvStore.Download source=url->{
+            calls.incrementAndGet();
+            started.countDown();
+            try {
+                if(!finish.await(10,TimeUnit.SECONDS)) throw new IOException();
+            } catch(InterruptedException stopped){throw new IOException(stopped);}
+            return IptvParserTest.text(IptvStoreTest.STARTER);
+        };
+        org.robolectric.util.ReflectionHelpers.setField(home,"liveSource",source);
+        Runnable check=org.robolectric.util.ReflectionHelpers.getField(home,"checkLiveRefresh");
+        org.robolectric.util.ReflectionHelpers.setField(home,"networkWasConnected",false);
+        check.run();
+        assertEquals(0,calls.get());
+        org.robolectric.util.ReflectionHelpers.setField(home,"networkWasConnected",true);
+        check.run();
+        try {
+            assertTrue(started.await(5,TimeUnit.SECONDS));
+            controller.pause().resume();
+            assertEquals(View.GONE,live.getVisibility());
+        } finally { finish.countDown(); }
+        for(int i=0;i<3;i++){
+            assertTrue(java.util.concurrent.ForkJoinPool.commonPool().awaitQuiescence(5,TimeUnit.SECONDS));
+            tick();
+        }
+        assertTrue(live.isShown());
+        assertTrue(live.performClick());
+        assertTrue(root.findFocus() instanceof IptvPanel);
+        press(KEYCODE_BACK);
+        check.run();
+        assertTrue(java.util.concurrent.ForkJoinPool.commonPool().awaitQuiescence(5,TimeUnit.SECONDS));
+        assertEquals(1,calls.get());
+        IptvStore.clear(context);
+        controller.pause().resume();
+        assertTrue(java.util.concurrent.ForkJoinPool.commonPool().awaitQuiescence(5,TimeUnit.SECONDS));
+        tick();
+        assertEquals(View.GONE,live.getVisibility());
+    }
+
+    @Test public void iptvShortcutWorksAfterIdleAndOnlyWithFavorites() {
+        home.onBackPressed();tick();
+        View live=org.robolectric.util.ReflectionHelpers.getField(home,"liveShortcut");
+        View center=org.robolectric.util.ReflectionHelpers.getField(home,"centerButton");
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        assertEquals(View.GONE,live.getVisibility());
+        IptvStore.Channel channel=new IptvStore.Channel("one","TV","https://example.invalid/live.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.singletonList(channel)));
+        tick();
+        assertTrue(live.isShown());
+        View origin=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(origin.requestFocusFromTouch());
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"hideDockForIdle");
+        shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
+        assertTrue(org.robolectric.util.ReflectionHelpers.<Boolean>getField(home,"dockAutoHidden"));
+        assertTrue(live.isShown());
+        assertTrue(live.performClick());
+        assertTrue(root.findFocus() instanceof IptvPanel);
+        press(KEYCODE_BACK);
+        assertTrue(dock.isShown());
+        assertSame(origin,root.findFocus());
+        press(KEYCODE_DPAD_UP);
+        assertSame(center,root.findFocus());
+        press(KEYCODE_DPAD_LEFT);
+        assertSame(live,root.findFocus());
+        press(KEYCODE_DPAD_RIGHT);
+        assertSame(center,root.findFocus());
+        press(KEYCODE_DPAD_LEFT);
+        press(KEYCODE_DPAD_CENTER);
+        assertTrue(root.findFocus() instanceof IptvPanel);
+        press(KEYCODE_BACK);
+        assertSame(origin,root.findFocus());
+        assertTrue(live.requestFocusFromTouch());
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.emptyList()));
+        assertEquals(View.GONE,live.getVisibility());
+        assertSame(center,root.findFocus());
     }
 
     @Test public void centerExitOnlyAnimatesCardAndReopenCancelsExit() {
@@ -624,7 +745,7 @@ public class CatalogTest {
         visibility.setHidden(pkg(2),true);
         AppIconLoader loader=new AppIconLoader(context);
         try {
-            loader.preloadCatalog(visibility);
+            loader.preloadCatalog(visibility,CatalogIndex.read(context));
             java.util.concurrent.ExecutorService worker=org.robolectric.util.ReflectionHelpers.getField(loader,"worker");
             worker.submit(()->{}).get(10,TimeUnit.SECONDS);
             android.util.LruCache<String,?> cache=org.robolectric.util.ReflectionHelpers.getField(loader,"catalog");
@@ -679,6 +800,151 @@ public class CatalogTest {
         press(4);
         frames(30);
         assertEquals(View.LAYER_TYPE_NONE,reopened.getLayerType());
+    }
+
+    @Test public void preparedCatalogNeverStealsFocusAndReopensAtStart() {
+        enableAnimations();
+        press(KEYCODE_BACK);
+        frames(30);
+        home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"preparedCatalog"));
+        View shortcut=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(shortcut.requestFocusFromTouch());
+        int count=root.getChildCount();
+        shadowOf(Looper.getMainLooper()).idleFor(600,TimeUnit.MILLISECONDS);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"prepareCatalog");
+        awaitCatalog();
+        Object menu=org.robolectric.util.ReflectionHelpers.getField(home,"preparedCatalog");
+        assertNotNull(menu);
+        View panel=org.robolectric.util.ReflectionHelpers.getField(menu,"panel");
+        assertTrue(panel.getMeasuredWidth()>0);
+        assertNull(panel.getParent());
+        assertEquals(count,root.getChildCount());
+        assertSame(shortcut,root.findFocus());
+        press(KEYCODE_DPAD_CENTER);
+        frames(30);
+        assertSame(panel,org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel"));
+        scroll=org.robolectric.util.ReflectionHelpers.getField(menu,"scroll");
+        grid=scroll.grid;
+        at(0);
+        for (int i=0;i<4;i++) press(KEYCODE_DPAD_DOWN);
+        assertTrue(scroll.getScrollY()>0);
+        press(KEYCODE_BACK);
+        frames(30);
+        press(KEYCODE_DPAD_CENTER);
+        frames(30);
+        assertSame(panel,org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel"));
+        at(0);
+        assertEquals(0,scroll.getScrollY());
+        assertEquals(1f,panel.getScaleX(),.001f);
+        press(KEYCODE_BACK);
+        frames(30);
+        assertSame(shortcut,root.findFocus());
+        home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"preparedCatalog"));
+    }
+
+    @Test public void downOpenerRepeatsAndReleaseDoNotDiscardThePageButNavigationDoes() {
+        enableAnimations();
+        press(KEYCODE_BACK); frames(30);
+        home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        assertTrue(shelf74().getChildAt(1).requestFocusFromTouch());
+        shadowOf(Looper.getMainLooper()).idleFor(600,TimeUnit.MILLISECONDS);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"prepareCatalog");
+        awaitCatalog();
+        Object menu=org.robolectric.util.ReflectionHelpers.getField(home,"preparedCatalog");
+        assertNotNull(menu);
+        scroll=org.robolectric.util.ReflectionHelpers.getField(menu,"scroll");
+        grid=scroll.grid;
+        scroll.setPage(Bitmap.createBitmap(grid.getWidth(),scroll.getHeight(),Bitmap.Config.ARGB_8888));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_DOWN));
+        frames(5);
+        assertSame(menu,org.robolectric.util.ReflectionHelpers.getField(home,"catalogVisibility"));
+        assertEquals(Boolean.TRUE,org.robolectric.util.ReflectionHelpers.getField(scroll,"opening"));
+        home.dispatchKeyEvent(new KeyEvent(0,0,ACTION_DOWN,KEYCODE_DPAD_DOWN,1));
+        home.dispatchKeyEvent(new KeyEvent(ACTION_UP,KEYCODE_DPAD_DOWN));
+        assertEquals(Boolean.TRUE,org.robolectric.util.ReflectionHelpers.getField(scroll,"opening"));
+        at(0);
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(scroll,"opening"));
+        at(1);
+    }
+
+    @Test public void largeCatalogAndLowMemoryDevicesFallBackToInteractiveGrid() {
+        press(KEYCODE_BACK); frames(30);
+        home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        CatalogIndex index=org.robolectric.util.ReflectionHelpers.getField(home,"catalogIndex");
+        var entries=index.entries();
+        assertNotNull(entries);
+        var manager=shadowOf(home.getSystemService(android.app.ActivityManager.class));
+        manager.setIsLowRamDevice(false);
+        // The size gate only needs metadata, no package installation.
+        org.robolectric.util.ReflectionHelpers.setField(index,"current",
+                java.util.Collections.nCopies(64,entries.get(0)));
+        assertEquals(Boolean.TRUE,org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"canKeepCatalog"));
+        org.robolectric.util.ReflectionHelpers.setField(index,"current",
+                java.util.Collections.nCopies(65,entries.get(0)));
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"canKeepCatalog"));
+        org.robolectric.util.ReflectionHelpers.setField(index,"current",entries);
+        manager.setIsLowRamDevice(true);
+        try {
+            assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"canKeepCatalog"));
+            assertTrue(shelf74().getChildAt(0).requestFocusFromTouch());
+            press(KEYCODE_DPAD_DOWN);
+            Object menu=org.robolectric.util.ReflectionHelpers.getField(home,"catalogVisibility");
+            scroll=org.robolectric.util.ReflectionHelpers.getField(menu,"scroll");
+            grid=scroll.grid;
+            at(0);
+            press(KEYCODE_DPAD_RIGHT);
+            at(1);
+            press(KEYCODE_BACK);
+            assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"preparedCatalog"));
+        } finally { manager.setIsLowRamDevice(false); }
+    }
+
+    @Test public void openingPageReleasesOnInputAndMembershipChanges() {
+        enableAnimations();
+        Bitmap sample=Bitmap.createBitmap(20,20,Bitmap.Config.ARGB_8888);
+        scroll.setPage(sample);
+        assertTrue(scroll.beginOpening());
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(scroll,"opening"));
+        at(1);
+        assertTrue(scroll.beginOpening());
+        home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW);
+        assertFalse(scroll.beginOpening());
+        scroll.setPage(sample);
+        assertTrue(scroll.beginOpening());
+        scroll.addTile(CatalogTile.settings(home));
+        assertFalse(scroll.beginOpening());
+    }
+
+    @Test @Config(sdk=28) public void xiaomiCatalogFocusIsStableDuringZoomAndCanBeInterrupted() {
+        org.robolectric.shadows.ShadowBuild.setModel("MiTV-MSSP1");
+        enableAnimations();
+        press(KEYCODE_BACK); frames(30);
+        View shortcut=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(shortcut.requestFocusFromTouch());
+        press(KEYCODE_DPAD_CENTER); frames(3);
+        View panel=org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel");
+        assertEquals(1.022f,panel.findFocus().getScaleX(),.001f);
+        View dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        View status=org.robolectric.util.ReflectionHelpers.getField(home,"homeStatus");
+        assertEquals(1f,dock.getAlpha(),.001f);
+        assertEquals(1f,status.getAlpha(),.001f);
+        frames(9);
+        assertEquals(1.022f,panel.findFocus().getScaleX(),.001f);
+        assertTrue(panel.getAlpha()>0f && panel.getAlpha()<1f);
+        assertTrue(panel.getScaleX()<1f);
+        press(KEYCODE_BACK); frames(30);
+        assertSame(shortcut,root.findFocus());
+        press(KEYCODE_DPAD_CENTER); frames(3);
+        press(KEYCODE_BACK); frames(30);
+        assertSame(shortcut,root.findFocus());
+        assertEquals(0f,dock.getTranslationY(),.001f);
+        assertEquals(0f,status.getTranslationY(),.001f);
+        assertTrue(chrome.isShown());
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"appsPanel"));
     }
 
     @Test public void catalogFoldsToBottomShortcutAndRapidReopenKeepsFocus() {
@@ -897,17 +1163,18 @@ public class CatalogTest {
                 assertTrue(names[i],surface.getChildAt(0) instanceof ImageView);
                 assertEquals(2,card.getChildCount());
             } else {
-                ViewGroup row=(ViewGroup)surface.getChildAt(0);
-                TextView label=(TextView)row.getChildAt(1);
+                TextView label=(TextView)surface.getChildAt(0);
                 assertTrue(label.getLineCount()<=2);
                 if(i==1 || i==12 || i==18) {
                     assertEquals(1,label.getLineCount());
                     assertEquals(0,label.getLayout().getEllipsisCount(0));
                 }
                 assertEquals(names[i],label.getText().toString());
-                ImageView image=(ImageView)row.getChildAt(0);
-                assertNotNull(image.getDrawable());
-                if(i==14 || i==19) assertFalse(image.getDrawable() instanceof BitmapDrawable);
+                android.graphics.drawable.Drawable icon=label.getCompoundDrawablesRelative()[0];
+                assertNotNull(icon);
+                assertEquals(icon.getBounds().height(),icon.getBounds().width());
+                assertTrue(icon.getBounds().width()>0);
+                if(i==14 || i==19) assertFalse(icon instanceof BitmapDrawable);
             }
         }
         press(21);press(21);press(21);
@@ -1198,6 +1465,28 @@ public class CatalogTest {
         press(19);press(23);
         assertEquals(pkg(5),home.getCurrentFocus().getTag());
         press(23);press(22);press(23);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void movingFavoritesReusesArtworkAndMaintainsFocusLinks() {
+        press(KEYCODE_DPAD_UP);
+        press(KEYCODE_DPAD_CENTER);
+        View first=root.findFocus();
+        ViewGroup strip=(ViewGroup)first.getParent();
+        assertEquals(pkg(6),first.getTag());
+        View second=strip.getChildAt(1);
+        press(KEYCODE_DPAD_CENTER);
+        press(KEYCODE_DPAD_RIGHT);
+        assertSame(first,root.findFocus());
+        assertSame(second,strip.getChildAt(0));
+        assertSame(first,strip.getChildAt(1));
+        assertEquals(second.getId(),first.getNextFocusLeftId());
+        assertEquals(View.NO_ID,second.getNextFocusLeftId());
+        press(KEYCODE_DPAD_LEFT);
+        press(KEYCODE_DPAD_CENTER);
+        assertSame(first,strip.getChildAt(0));
+        assertSame(second,strip.getChildAt(1));
+        assertEquals(View.NO_ID,first.getNextFocusLeftId());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
     }
 
@@ -1653,6 +1942,7 @@ public class CatalogTest {
         at(4);
         pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,0);
         press(23);
+        awaitCatalog();
         assertNull(shadowOf(home).getNextStartedActivity());
         assertTrue(org.robolectric.shadows.ShadowToast.getTextOfLatestToast().contains("недоступно"));
         assertNull(((ViewGroup)root.getChildAt(root.getChildCount()-1)).findViewWithTag(pkg(3)));
@@ -1660,6 +1950,7 @@ public class CatalogTest {
         controller.pause();
         pm.setApplicationEnabledSetting(pkg(3),PackageManager.COMPONENT_ENABLED_STATE_ENABLED,0);
         controller.resume();tick();
+        awaitCatalog();
         assertEquals(pkg(4),root.findFocus().getTag());
         assertNotNull(((ViewGroup)root.getChildAt(root.getChildCount()-1)).findViewWithTag(pkg(3)));
         assertEquals(favorites,prefs.getString("favorite_packages",""));

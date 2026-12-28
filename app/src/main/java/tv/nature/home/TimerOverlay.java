@@ -48,6 +48,7 @@ final class TimerOverlay {
     private Bundle state = new Bundle();
     private boolean showing;
     private boolean busy;
+    private int stateRequest;
 
     TimerOverlay(RemoteKeyService service, boolean hasCompanion) {
         this.service = service;
@@ -100,8 +101,8 @@ final class TimerOverlay {
         try {
             windows.addView(root, params);
         } catch (RuntimeException error) {
-            root = null;
-            panel = null;
+            removeImmediately();
+            notifyHome(false);
             Toast.makeText(service, UiLanguage.text(R.string.ui_cannot_open_timers,"Не удалось открыть таймеры"), Toast.LENGTH_SHORT).show();
             return;
         }
@@ -131,11 +132,13 @@ final class TimerOverlay {
 
     void destroy() {
         showing = false;
+        ui.removeCallbacksAndMessages(null);
         removeImmediately();
         notifyHome(false);
     }
 
     private void removeImmediately() {
+        stateRequest++;
         if (root != null) {
             root.animate().cancel();
             if (panel != null) panel.animate().cancel();
@@ -143,9 +146,10 @@ final class TimerOverlay {
         }
         root = null;
         panel = null;
-        choiceCard = null;
-        choiceRows = null;
-        choiceAction = null;
+        controls = null;
+        java.util.Arrays.fill(mainRows, null);
+        java.util.Arrays.fill(values, null);
+        closeChoices();
     }
 
     private void notifyHome(boolean visible) {
@@ -207,6 +211,7 @@ final class TimerOverlay {
     }
 
     private void selectMain(int index) {
+        if (!showing) return;
         selectedMain = index;
         updateMainFocus();
         if (busy) return;
@@ -221,7 +226,7 @@ final class TimerOverlay {
                 break;
             case 6:
                 hide();
-                service.startActivity(new Intent(service, InputSourceActivity.class)
+                service.openTimerItem(new Intent(service, InputSourceActivity.class)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
                                 | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS));
                 break;
@@ -252,10 +257,12 @@ final class TimerOverlay {
             renderState();
             return;
         }
+        // A late provider read must never overwrite a save or a reopened panel.
+        int request = ++stateRequest;
         new Thread(() -> {
             Bundle result = bridge("state", null);
             ui.post(() -> {
-                if (!showing) return;
+                if (!showing || request != stateRequest || busy) return;
                 if (result.containsKey("error")) {
                     Toast.makeText(service, result.getString("error"), Toast.LENGTH_LONG).show();
                     return;
@@ -292,10 +299,16 @@ final class TimerOverlay {
     private void submit(String method, Bundle extras) {
         busy = true;
         closeChoices();
+        int request = ++stateRequest;
         new Thread(() -> {
             Bundle result = bridge(method, extras);
             ui.post(() -> {
                 busy = false;
+                if (!showing) return;
+                if (request != stateRequest) {
+                    loadState();
+                    return;
+                }
                 if (result.containsKey("error"))
                     Toast.makeText(service, result.getString("error"), Toast.LENGTH_LONG).show();
                 else {
@@ -368,7 +381,7 @@ final class TimerOverlay {
         hide();
         Intent preview = SceneStore.wakePreview(service,volume);
         preview.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        service.startActivity(preview);
+        service.openTimerItem(preview);
     }
 
     private void chooseSleep() {
@@ -457,10 +470,11 @@ final class TimerOverlay {
             choiceRows[i].setBackgroundResource(i == selectedChoice
                     ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle);
         if (selectedChoice < choiceRows.length - 1) {
-            int target = selectedChoice;
-            choiceScroll.post(() -> {
-                if (choiceScroll != null && choiceRows != null)
-                    choiceScroll.smoothScrollTo(0, Math.max(0, choiceRows[target].getTop() - dp(100)));
+            View target = choiceRows[selectedChoice];
+            ScrollView scroll = choiceScroll;
+            scroll.post(() -> {
+                if (scroll == choiceScroll)
+                    scroll.smoothScrollTo(0, Math.max(0, target.getTop() - dp(100)));
             });
         }
     }

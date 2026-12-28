@@ -32,8 +32,15 @@ final class MediaResponse implements Closeable {
         this.connection=connection;
     }
 
+    static MediaResponse buffered(byte[] data) {
+        java.io.ByteArrayInputStream in=new java.io.ByteArrayInputStream(data);
+        return new MediaResponse(200,data.length,in,in);
+    }
+
     static MediaResponse open(String origin,String address,byte[] body,int connectMs,int readMs,
                               String... headers) throws IOException {
+        // A cancelled shelf or channel can still reach a fallback after the previous read.
+        if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
         URI uri;
         try { uri=URI.create(address); }
         catch (IllegalArgumentException malformed) { throw new IOException(); }

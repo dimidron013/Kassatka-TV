@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scene_storage_summary">Загружено %1$s · Свободно %2$s</string>
+    <string name="scene_details_summary" translatable="false">%1$s · %2$s · %3$s\n%4$s</string>
+    <string name="timers_bluetooth" translatable="false">Bluetooth</string>
+    <string name="timers_arrow" translatable="false">→</string>
+</resources>

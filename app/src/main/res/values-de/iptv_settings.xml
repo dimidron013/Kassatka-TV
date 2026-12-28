@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">Land oder Kürzel (DE)</string>
+    <string name="iptv_no_countries">Keine Länder gefunden</string>
+    <string name="iptv_category_search">Kategorien durchsuchen</string>
+    <string name="iptv_clear_search">Suche löschen</string>
+    <string name="iptv_no_categories">Keine Kategorien gefunden</string>
+    <string name="iptv_mark_hint">Markieren Sie Sender mit einem Stern, um sie auf dem Startbildschirm anzuzeigen.</string>
+    <string name="iptv_playlist">M3U-Wiedergabeliste</string>
+    <string name="iptv_guide">XMLTV-Programmführer</string>
+    <string name="iptv_intro">DropTV, eigene M3U-Playlist oder Demo auswählen.</string>
+    <string name="iptv_drop_loading">DropTV wird von GitVerse geladen… Tägliche Updates sind abschaltbar.</string>
+    <string name="iptv_drop_confirm">Playlist durch DropTV ersetzen und Quellen täglich aktualisieren? Nur passende Favoriten bleiben erhalten.</string>
+    <string name="iptv_drop_replace">Ersetzen</string>
+    <string name="iptv_demo">Freie Sender · Demo</string>
+    <string name="iptv_shelf_hint">Auf der Startseite oben links IPTV antippen oder auf der Fernbedienung ↑ drücken, bis die Sender erscheinen.</string>
+    <string name="iptv_favorites">Lieblingssender</string>
+    <string name="iptv_keys">OK zum Hinzufügen oder Entfernen von ★   ·   ← → für 10 Sender</string>
+    <string name="iptv_search">Sender, Land oder Kategorie</string>
+    <string name="iptv_filters">Filter</string>
+    <string name="iptv_country">Land</string>
+    <string name="iptv_category">Kategorie</string>
+    <string name="iptv_all">Alle</string>
+    <string name="iptv_unknown">Keine Angabe</string>
+    <string name="iptv_hide_failed">Nicht verfügbare Sender ausblenden</string>
+    <string name="iptv_starred_only">Nur Favoriten</string>
+    <string name="iptv_reset">Filter zurücksetzen</string>
+    <string name="iptv_daily">Täglich aktualisieren</string>
+    <string name="iptv_failed_hint">Der Filter blendet Sender aus, bei denen die Wiedergabe fehlgeschlagen ist.</string>
+    <string name="iptv_prev_page">Vorherige Seite</string>
+    <string name="iptv_next_page">Nächste Seite</string>
+    <string name="iptv_no_matches">Keine Sender gefunden</string>
+    <string name="iptv_address_hint">Geben Sie eine HTTPS-URL ein. HTTP ist nur für lokale IP-Adressen verfügbar.</string>
+    <string name="iptv_replace">Die neue Quelle ersetzt die bisherige erst nach erfolgreichem Laden.</string>
+    <string name="iptv_remove">IPTV-Daten löschen</string>
+    <string name="iptv_confirm">Wiedergabeliste, Lieblingssender und Programmführer von diesem Gerät löschen?</string>
+    <string name="iptv_storage">TV-Speicher</string>
+    <string name="iptv_storage_error">Ordner nicht verfügbar. Verwenden Sie die Android-Dateiauswahl oder geben Sie eine URL ein.</string>
+    <string name="iptv_read_error">IPTV-Daten konnten nicht gelesen werden.</string>
+    <string name="iptv_refresh_error">IPTV konnte nicht aktualisiert werden. Prüfen Sie Verbindung und Quelladresse.</string>
+    <string name="iptv_import_error">Laden fehlgeschlagen. Prüfen Sie Quelle und Dateiformat.</string>
+    <string name="iptv_updated">IPTV-Daten aktualisiert</string>
+</resources>

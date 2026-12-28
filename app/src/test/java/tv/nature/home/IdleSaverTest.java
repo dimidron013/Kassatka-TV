@@ -88,6 +88,25 @@ public class IdleSaverTest {
         assertNull(IdleSaver.blockReason(app,null,true));
     }
 
+    @Test public void overlappingHdmiWindowsKeepHomeHiddenUntilLastStop() {
+        fixture.addApps();
+        app.getSharedPreferences("MainActivity",0).edit().putBoolean("ocean_introduced",true)
+                .putBoolean("watch_permission_introduced",true).commit();
+        var home=Robolectric.buildActivity(MainActivity.class).setup();
+        try {
+            var first=Robolectric.buildActivity(InputSourceActivity.class).setup();
+            first.pause();
+            var second=Robolectric.buildActivity(InputSourceActivity.class).setup();
+            first.stop().destroy();
+            try {
+                assertEquals("hdmi",IdleSaver.blockReason(app,null,true));
+                assertEquals(Boolean.TRUE,getField(home.get(),"inputSourcesVisible"));
+            } finally { second.pause().stop().destroy(); }
+            assertNull(IdleSaver.blockReason(app,null,true));
+            assertEquals(Boolean.FALSE,getField(home.get(),"inputSourcesVisible"));
+        } finally { home.pause().stop().destroy(); }
+    }
+
     @Test public void exclusionsAndBack() throws Exception {
         fixture.addApps();
         var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();

@@ -1,8 +1,6 @@
 package tv.nature.home;
 
-import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.SurfaceTexture;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Bundle;
@@ -11,8 +9,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.Surface;
-import android.view.TextureView;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -29,7 +27,8 @@ public final class WakeVideoActivity extends LocalizedActivity {
             new java.lang.ref.WeakReference<>(null);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
-    private TextureView video;
+    private SurfaceView video;
+    private ImageView poster;
     private int volumePercent;
     private boolean screensaver;
     private SceneCatalog.Scene scene;
@@ -74,32 +73,59 @@ public final class WakeVideoActivity extends LocalizedActivity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        ImageView poster = new ImageView(this);
-        poster.setImageResource(scene==null || SceneStore.DEFAULT.equals(scene.id)
-                ? R.drawable.rivendell_poster : R.drawable.nature_1);
+        if (scene!=null) {
+            video = new SurfaceView(this);
+            video.getHolder().addCallback(new SurfaceHolder.Callback() {
+                @Override public void surfaceCreated(SurfaceHolder holder) {
+                    if (isFinishing() || chime || video.getVisibility()!=View.VISIBLE) return;
+                    showPoster();
+                    startVideo(holder);
+                }
+                @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) { }
+                @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                    if (!chime) releasePlayer();
+                }
+            });
+            root.addView(video, new FrameLayout.LayoutParams(-1, -1));
+        }
+        // Cover the decoder surface until the first frame, keeping wake controls above both.
+        poster = new ImageView(this);
+        showPoster();
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(poster, new FrameLayout.LayoutParams(-1, -1));
-        video = new TextureView(this);
-        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
-                startVideo(surface);
-            }
-            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) { }
-            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
-                if (!chime) releasePlayer();
-                return true;
-            }
-            @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) { }
-        });
-        root.addView(video, new FrameLayout.LayoutParams(-1, -1));
+        TextView stop=!screensaver && !preview?addWakeControls(root):null;
+        setContentView(root);
+        if (stop!=null) {
+            stop.requestFocus();
+            handler.postDelayed(this::finish, 10L * 60L * 1000L);
+        }
+        if (preview) handler.postDelayed(this::finish,60000);
+        if (scene==null) fallbackSound();
+    }
 
+    private void showPoster() {
+        if (poster.getDrawable()==null)
+            poster.setImageResource(scene==null || SceneStore.DEFAULT.equals(scene.id)
+                    ? R.drawable.rivendell_poster : R.drawable.nature_1);
+        poster.setVisibility(View.VISIBLE);
+    }
+
+    private boolean videoInfo(MediaPlayer source,int what,int extra) {
+        if (source!=null && source==player && !chime && what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+            poster.setVisibility(View.GONE);
+            poster.setImageDrawable(null);
+        }
+        return false;
+    }
+
+    private TextView addWakeControls(FrameLayout root) {
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(dp(27), dp(12), dp(27), dp(12));
         controls.setBackgroundResource(R.drawable.bg_glass_card);
         TextView title = new TextView(this);
         title.setText(scene==null?UiLanguage.text(R.string.ui_download_a_video_in_screensaver,"Загрузите видео в разделе «Заставка»")
-                :preview || volumePercent==0?scene.title+(" " + UiLanguage.text(R.string.ui_preview_568,"· просмотр")):(UiLanguage.text(R.string.ui_good_morning,"Доброе утро ·") + " ")+scene.title);
+                :volumePercent==0?scene.title+(" " + UiLanguage.text(R.string.ui_preview_568,"· просмотр")):(UiLanguage.text(R.string.ui_good_morning,"Доброе утро ·") + " ")+scene.title);
         title.setTextSize(18);
         title.setTextColor(Color.WHITE);
         controls.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -117,21 +143,11 @@ public final class WakeVideoActivity extends LocalizedActivity {
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.BOTTOM);
         controlsParams.setMargins(dp(50), 0, dp(50), dp(35));
-        if (!screensaver && !preview) root.addView(controls, controlsParams);
-        setContentView(root);
-        if (!screensaver && !preview) {
-            stop.requestFocus();
-            handler.postDelayed(this::finish, 10L * 60L * 1000L);
-        }
-        if (preview) handler.postDelayed(this::finish,60000);
-        if (scene==null) {
-            video.setVisibility(View.GONE);
-            fallbackSound();
-        }
+        root.addView(controls, controlsParams);
+        return stop;
     }
 
-    private void startVideo(SurfaceTexture texture) {
-        if (scene==null) return;
+    private void startVideo(SurfaceHolder holder) {
         releasePlayer();
         MediaPlayer next = new MediaPlayer();
         try {
@@ -139,14 +155,14 @@ public final class WakeVideoActivity extends LocalizedActivity {
             next.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-            Surface surface = new Surface(texture);
-            next.setSurface(surface);
-            surface.release();
+            next.setDisplay(holder);
+            next.setOnInfoListener(this::videoInfo);
             next.setLooping(true);
             next.setVolume(0f, 0f);
             next.setOnPreparedListener(ready -> {
                 if (player != ready || isFinishing()) return;
                 ready.start();
+                if (volumePercent==0) return;
                 for (int step = 1; step <= 10; step++) {
                     final float level = volumePercent / 100f * step / 10f;
                     handler.postDelayed(() -> {
@@ -174,7 +190,10 @@ public final class WakeVideoActivity extends LocalizedActivity {
         if (preview) {
             android.widget.Toast.makeText(this,UiLanguage.text(R.string.ui_cannot_play_screensaver,"Не удалось воспроизвести заставку"),android.widget.Toast.LENGTH_LONG).show();
             finish();
-        } else fallbackSound();
+        } else {
+            showPoster();
+            fallbackSound();
+        }
     }
 
     // A scheduled wake with sound must still work before the first download and offline.
@@ -205,6 +224,7 @@ public final class WakeVideoActivity extends LocalizedActivity {
 
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        releasePlayer();
         if (activeScreensaver.get() == this) activeScreensaver.clear();
         super.onDestroy();
     }

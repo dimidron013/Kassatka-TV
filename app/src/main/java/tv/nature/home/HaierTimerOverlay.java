@@ -95,6 +95,11 @@ final class HaierTimerOverlay {
             windows.addView(root, params);
         } catch (RuntimeException error) {
             removeImmediately();
+            // Opening from Settings or a library has already hidden Home.
+            MainActivity.setTimerOverlayPending(false);
+            DiagnosticLog.add(service, "Haier timer window rejected: " + error.getClass().getSimpleName());
+            Toast.makeText(service, UiLanguage.text(R.string.ui_cannot_open_timers,"Не удалось открыть таймеры"),
+                    Toast.LENGTH_SHORT).show();
             return;
         }
         showing = true;
@@ -123,6 +128,7 @@ final class HaierTimerOverlay {
 
     void destroy() {
         showing = false;
+        ui.removeCallbacksAndMessages(null);
         removeImmediately();
         MainActivity.setTimerOverlayPending(false);
     }
@@ -150,6 +156,7 @@ final class HaierTimerOverlay {
     }
 
     private void select(int index) {
+        if (!showing) return;
         selected = index;
         updateFocus();
         if (index == 1) showVolumeChoices();
@@ -261,7 +268,7 @@ final class HaierTimerOverlay {
         }
         String inputId = hdmiInputs.get(selectedInput).id;
         hide();
-        ui.postDelayed(() -> service.startActivity(new Intent(service, InputSourceActivity.class)
+        ui.postDelayed(() -> service.openTimerItem(new Intent(service, InputSourceActivity.class)
                 .putExtra(InputSourceActivity.EXTRA_INPUT_ID, inputId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
                         | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)), 210);
@@ -293,7 +300,7 @@ final class HaierTimerOverlay {
         ui.postDelayed(() -> {
             Intent preview = SceneStore.wakePreview(service,volume);
             preview.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            service.startActivity(preview);
+            service.openTimerItem(preview);
         }, 210);
     }
 
@@ -439,6 +446,8 @@ final class HaierTimerOverlay {
         }
         root = null;
         panel = null;
+        controls = null;
+        java.util.Arrays.fill(rows, null);
     }
 
     private int dp(float value) {

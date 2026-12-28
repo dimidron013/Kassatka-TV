@@ -10,6 +10,16 @@
 
 **Журнал отправляется отдельно.** Перед подтверждением посмотрите отчёт на экране. Он может содержать модель, версию, коды клавиш, ошибки, замеры производительности и состояние главного экрана и службы кнопок при запуске, засыпании и пробуждении. При подтверждении отчёт уходит через `logs.kassatka.online/v1/tv-logs` в поддержку. Контакт — log_tv@kassatka.online.
 
+### IPTV
+
+На главном экране при наличии сети новый пустой каталог по умолчанию загружает плейлист DropTV с GitVerse. При выборе собственного источника телевизор запрашивает плейлист M3U и программу XMLTV по указанным адресам. Настройка **Обновлять раз в сутки** управляет повторными запросами к источникам по ссылке.
+
+Выделение канала в избранном может открыть сетевой поток ещё до нажатия **OK**. Превью без звука, просмотр, проверка доступности и переход на резервный источник обращаются к серверам поставщиков. Эти серверы видят IP подключения и запрошенный адрес, который может содержать данные доступа. Предпочитайте HTTPS. Локальный HTTP передаёт запрос без шифрования.
+
+Для DropTV с резервными источниками Кассатка может загрузить общий файл рейтингов с `download.kassatka.online`. Телевизор сопоставляет адреса локально. Сервис рейтингов не получает от приложения выбранные каналы, адреса потоков и их хеши. Эту функцию можно отключить в разделе IPTV.
+
+Плейлист, адреса источников, избранные каналы и программа хранятся на телевизоре. Выберите **Настройки → Главный экран → IPTV → Удалить данные IPTV** и подтвердите удаление. Исходные файлы на флешке и у поставщика сохранятся. Не публикуйте личные ссылки, токены и снимки с данными доступа.
+
 ### Остальные функции
 
 - Служба специальных возможностей для пульта включается в Android вручную. Она получает события смены окон и клавиш для назначений, вызова панелей и контроля простоя. Настройка службы не запрашивает чтение содержимого окон.
@@ -37,3 +47,13 @@ Disable reporting in Settings → System → Usage statistics to erase the local
 - Wallpapers and screensavers can use local files, Unsplash and `download.kassatka.online`. Personal files may require photo or video access. The download host also serves app updates. From 3.133, manual and automatic checks request release metadata from both the download host and GitHub Releases. Downloads require user action. Both sources and GitHub asset servers receive the connecting IP address when contacted. Automatic checks have a separate switch.
 - Optional Emby and TorrServer integrations connect to the servers you configure. Prefer HTTPS. Local HTTP transmits credentials and session data in clear text.
 - The Android package installer handles confirmed updates. Keep exported settings in a trusted location.
+
+### IPTV
+
+When Home is online, an empty new catalog downloads the DropTV playlist from GitVerse by default. If you enter custom M3U or XMLTV URLs, the TV contacts those providers. **Refresh daily** controls recurring requests for linked sources.
+
+Highlighting a channel in Favorite channels can start a network stream before you press **OK**. Muted previews, playback, availability checks and fallback streams contact provider servers. These servers see your IP address and the requested URL, which may contain access credentials. Prefer HTTPS. Local HTTP sends requests in clear text.
+
+For DropTV with backup sources, Kassatka TV can download a common ratings file from `download.kassatka.online`. The TV matches addresses locally. The app does not send channel selections, stream URLs or their hashes to the ratings service. You can turn ratings off in IPTV settings.
+
+The TV stores the playlist, source URLs, favorite channels and guide. To remove them from this TV, choose **Settings → Home screen → IPTV → Delete IPTV data** and confirm. Original files on USB drives or provider servers remain in place. Keep private links, tokens and screenshots containing access details out of public reports.

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">Источник отвечает</string>
+    <string name="iptv_http">Ошибка HTTP %1$d</string>
+    <string name="iptv_denied">Доступ закрыт · %1$d</string>
+    <string name="iptv_gone">Адрес недоступен · %1$d</string>
+    <string name="iptv_redirect">Перенаправление</string>
+    <string name="iptv_tls">Ошибка TLS</string>
+    <string name="iptv_timeout">Время ожидания истекло</string>
+    <string name="iptv_dns">Сервер не найден</string>
+    <string name="iptv_network">Сбой соединения</string>
+    <string name="iptv_policy">Адрес не разрешён</string>
+    <string name="iptv_format">Неизвестный формат</string>
+    <string name="iptv_decoder">Кодек не поддерживается</string>
+    <string name="iptv_drm">Защищённый эфир</string>
+    <string name="iptv_check_favorites">Проверить избранные каналы</string>
+    <string name="iptv_check_hint">Проверяем источники без воспроизведения. Чтобы остановить, нажмите «Назад».</string>
+    <string name="iptv_check_summary">Ответили %1$d из %2$d · через резерв %3$d</string>
+    <string name="iptv_check_again">Проверить снова</string>
+    <string name="iptv_check_progress">Проверка %1$d из %2$d</string>
+    <string name="iptv_backup">Резерв</string>
+    <string name="iptv_backup_loading">Пробуем резервный источник</string>
+    <string name="iptv_retry_short">OK — повторить</string>
+    <string name="iptv_sources_count">Резерв · %1$d</string>
+    <string name="iptv_use_backup">Переходить на резервный источник</string>
+    <string name="iptv_no_backups">Нет резервных источников</string>
+    <string name="iptv_use_ratings">Учитывать рейтинг источников</string>
+    <string name="iptv_ratings_available">Есть рейтинг</string>
+    <string name="iptv_ratings_local">Выбор на ТВ</string>
+</resources>

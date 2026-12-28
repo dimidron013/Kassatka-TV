@@ -3,6 +3,7 @@ package tv.nature.home;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Application;
+import android.content.ContentUris;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -10,17 +11,24 @@ import android.content.pm.ResolveInfo;
 import android.os.Environment;
 import android.os.Looper;
 import android.os.storage.StorageManager;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import android.graphics.Bitmap;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.*;
 import org.junit.rules.TemporaryFolder;
@@ -28,6 +36,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.*;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.fakes.RoboCursor;
 import org.robolectric.shadows.StorageVolumeBuilder;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
@@ -79,6 +88,156 @@ public class WallpaperBrowserTest {
                 android.os.Process.myUserHandle(), Environment.MEDIA_MOUNTED_READ_ONLY)
                 .setIsEmulated(false).setIsRemovable(true).setIsPrimary(false)
                 .setFsUuid("BEAF-1234").build());
+    }
+
+    @Test @Config(sdk=26) public void android8RequestsOnlyLegacyReadPermission() throws Exception {
+        openSources();
+        find(activity.getString(R.string.ui_tv_pictures)).performClick();
+        assertArrayEquals(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},
+                shadowOf(activity).getLastRequestedPermission().requestedPermissions);
+    }
+
+    private void selectedMedia(String name) {
+        var images = new RoboCursor();
+        images.setResults(new Object[][]{{7L, name}, {8L, "ignored.txt"}});
+        var videos = new RoboCursor();
+        videos.setResults(new Object[][]{{11L, "clip.mp4"}});
+        var resolver = shadowOf(activity.getContentResolver());
+        resolver.setCursor(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, images);
+        resolver.setCursor(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videos);
+    }
+
+    private void selectOnly(String name) throws Exception {
+        openSources();
+        find(activity.getString(R.string.ui_tv_pictures)).performClick();
+        String[] permissions = {Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED};
+        assertArrayEquals(permissions, shadowOf(activity).getLastRequestedPermission().requestedPermissions);
+        shadowOf(activity).getNextStartedActivityForResult();
+        shadowOf(activity.getApplication()).grantPermissions(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED);
+        selectedMedia(name);
+        activity.onRequestPermissionsResult(10, permissions, new int[]{-1, -1, 0});
+        waitForBrowser();
+        assertNotNull(find(name));
+        assertNotNull(find("clip.mp4"));
+        assertNull(find("ignored.txt"));
+    }
+
+    @Test @Config(sdk=34) public void selectedMediaCanBeReselectedAndRevoked() throws Exception {
+        shadowOf(activity.getApplication()).grantPermissions(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED);
+        openSources();
+        selectedMedia("first.jpg");
+        find(activity.getString(R.string.photo_access_selection)).performClick();
+        waitForBrowser();
+        assertNotNull(find("first.jpg"));
+        find(activity.getString(R.string.photo_access_change)).performClick();
+        assertEquals(10, shadowOf(activity).getNextStartedActivityForResult().requestCode);
+        selectedMedia("second.jpg");
+        activity.onRequestPermissionsResult(10, new String[0], new int[0]);
+        waitForBrowser();
+        assertNull(find("first.jpg"));
+        assertNotNull(find("second.jpg"));
+        panel.pause();
+        selectedMedia("third.webp");
+        panel.resume();
+        waitForBrowser();
+        assertNull(find("second.jpg"));
+        assertNotNull(find("third.webp"));
+        panel.pause();
+        shadowOf(activity.getApplication()).denyPermissions(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED);
+        panel.resume();
+        waitForBrowser();
+        assertNull(find("third.webp"));
+        assertNotNull(find(activity.getString(R.string.ui_tv_pictures)));
+        assertEquals(activity.getString(R.string.photo_access_denied),
+                ((TextView) getField(activity, "subtitle")).getText());
+        assertNull(shadowOf(activity).getNextStartedActivityForResult());
+    }
+
+    @Test @Config(sdk=34) public void deniedSelectionKeepsBrowserAndDoesNotPromptAgainOnReturn() throws Exception {
+        mount(temp.getRoot());
+        openSources();
+        find("USB · TEST").performClick();
+        assertEquals(10, shadowOf(activity).getNextStartedActivityForResult().requestCode);
+        activity.onRequestPermissionsResult(10, new String[0], new int[0]);
+        waitForBrowser();
+        assertEquals(activity.getString(R.string.photo_access_denied),
+                ((TextView) getField(activity, "subtitle")).getText());
+        assertTrue(find("USB · TEST").hasFocus());
+        panel.pause().resume();
+        waitForBrowser();
+        assertNotNull(find("USB · TEST"));
+        assertNull(shadowOf(activity).getNextStartedActivityForResult());
+        assertTrue(new WallpaperLibrary(activity).list().isEmpty());
+    }
+
+    @Test @Config(sdk=34) public void selectedImageImportsByContentUri() throws Exception {
+        selectOnly("selected.jpg");
+        byte[] image = Files.readAllBytes(photo("selected.jpg").toPath());
+        var uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, 7L);
+        var metadata = new RoboCursor();
+        metadata.setColumnNames(List.of(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE));
+        metadata.setResults(new Object[][]{{"selected.jpg", (long) image.length}});
+        var resolver = shadowOf(activity.getContentResolver());
+        resolver.setCursor(uri, metadata);
+        resolver.registerInputStream(uri, new ByteArrayInputStream(image));
+        find("selected.jpg").performClick();
+        waitForBrowser();
+        assertTrue(activity.isFinishing());
+        assertArrayEquals(image, Files.readAllBytes(new WallpaperLibrary(activity).list().get(0).file.toPath()));
+    }
+
+    @Test @Config(sdk=34) public void filesFollowImageVideoAndFullGrantsOnReturn() throws Exception {
+        mount(temp.getRoot());
+        temp.newFile("photo.jpg");
+        temp.newFile("video.mp4");
+        var app = shadowOf(activity.getApplication());
+        app.grantPermissions(Manifest.permission.READ_MEDIA_IMAGES);
+        openSources();
+        find("USB · TEST").performClick();
+        waitForBrowser();
+        assertNotNull(find("photo.jpg"));
+        assertNull(find("video.mp4"));
+        assertNotNull(find(activity.getString(R.string.photo_access_change)));
+        panel.pause();
+        app.denyPermissions(Manifest.permission.READ_MEDIA_IMAGES);
+        app.grantPermissions(Manifest.permission.READ_MEDIA_VIDEO);
+        panel.resume();
+        waitForBrowser();
+        assertNull(find("photo.jpg"));
+        assertNotNull(find("video.mp4"));
+        panel.pause();
+        app.grantPermissions(Manifest.permission.READ_MEDIA_IMAGES);
+        panel.resume();
+        waitForBrowser();
+        assertNotNull(find("photo.jpg"));
+        assertNotNull(find("video.mp4"));
+        assertNull(find(activity.getString(R.string.photo_access_change)));
+        assertNull(shadowOf(activity).getNextStartedActivityForResult());
+    }
+
+    @Test public void copyingBudgetsSpaceAndPreservesReserveForUnknownSizes() throws Exception {
+        int mib = 1024 * 1024;
+        long reserve = 128L * mib;
+        byte[] data = new byte[8 * mib + 1];
+        var checks = new AtomicInteger();
+        assertEquals(data.length, WallpaperLibrary.copyLimited(new ByteArrayInputStream(data),
+                OutputStream.nullOutputStream(), -1, () -> {
+                    checks.incrementAndGet();
+                    return reserve + 10L * mib;
+                }));
+        assertEquals(4, checks.get());
+        var copied = new ByteArrayOutputStream();
+        assertThrows(IOException.class, () -> WallpaperLibrary.copyLimited(new ByteArrayInputStream(data),
+                copied, -1, () -> reserve + mib - copied.size()));
+        assertEquals(mib, copied.size());
+        copied.reset();
+        assertThrows(IOException.class, () -> WallpaperLibrary.copyLimited(new ByteArrayInputStream(data),
+                copied, data.length, () -> reserve + data.length - 1));
+        assertEquals(0, copied.size());
+        assertThrows(IOException.class, () -> WallpaperLibrary.copyLimited(new ByteArrayInputStream(new byte[64]),
+                copied, -1, () -> copied.size() == 0 ? reserve + 64 : reserve - 1));
+        assertEquals(64, copied.size());
     }
 
     @Test public void android9ListsReadOnlyUsbAndDenialKeepsSourcesOpen() throws Exception {
@@ -168,6 +327,43 @@ public class WallpaperBrowserTest {
         find("…").performClick();
         find("…").performClick();
         assertTrue(find("z-last.webp").hasFocus());
+    }
+
+    private File photo(String name) throws Exception {
+        File image = temp.newFile(name);
+        try (FileOutputStream stream = new FileOutputStream(image)) {
+            assertTrue(Bitmap.createBitmap(800, 450, Bitmap.Config.ARGB_8888)
+                    .compress(Bitmap.CompressFormat.JPEG, 90, stream));
+        }
+        return image;
+    }
+
+    @Test @Config(sdk=34) public void incompleteUsbImageDoesNotEnterLibrary() throws Exception {
+        WallpaperLibrary library = new WallpaperLibrary(activity);
+        var saved = library.importFile(photo("saved.jpg"));
+        File part = new File(photo("partial.jpg").getPath()) {
+            @Override public long length() { return super.length()+4096; }
+        };
+        assertThrows(java.io.IOException.class,()->library.importFile(part));
+        var entries = new WallpaperLibrary(activity).list();
+        assertEquals(1,entries.size());
+        assertEquals(saved.id,entries.get(0).id);
+        assertEquals(1,saved.file.getParentFile().listFiles().length);
+        assertTrue(part.exists());
+    }
+
+    @Test @Config(sdk=34) public void reopenedLibraryPreservesConcurrentImportAndRemoval() throws Exception {
+        WallpaperLibrary first = new WallpaperLibrary(activity);
+        WallpaperLibrary second = new WallpaperLibrary(activity);
+        var a = first.importFile(photo("first.jpg"));
+        var b = second.importFile(photo("next.jpg"));
+        assertEquals(2,new WallpaperLibrary(activity).list().size());
+        first.remove(a.id);
+        var entries = new WallpaperLibrary(activity).list();
+        assertEquals(1,entries.size());
+        assertEquals(b.id,entries.get(0).id);
+        assertTrue(b.file.isFile());
+        assertFalse(a.file.exists());
     }
 
     @Test @Config(sdk=34) public void importFromUsbCopiesImageAndSelectsIt() throws Exception {

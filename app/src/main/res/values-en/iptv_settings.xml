@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">Country or code (US)</string>
+    <string name="iptv_no_countries">No countries found</string>
+    <string name="iptv_category_search">Search categories</string>
+    <string name="iptv_clear_search">Clear search</string>
+    <string name="iptv_no_categories">No categories found</string>
+    <string name="iptv_mark_hint">Star your favorite channels to show them on the home screen.</string>
+    <string name="iptv_playlist">M3U playlist</string>
+    <string name="iptv_guide">XMLTV guide</string>
+    <string name="iptv_intro">Choose DropTV, your own M3U playlist or the demo.</string>
+    <string name="iptv_drop_loading">Loading DropTV from GitVerse… You can turn off daily updates.</string>
+    <string name="iptv_drop_confirm">Replace the playlist with DropTV and update sources daily? Only matching favorites will be kept.</string>
+    <string name="iptv_drop_replace">Replace</string>
+    <string name="iptv_demo">Free channels · demo</string>
+    <string name="iptv_shelf_hint">Tap IPTV at the top left of Home or press ↑ on the remote until the channels appear.</string>
+    <string name="iptv_favorites">Favorite channels</string>
+    <string name="iptv_keys">OK to add or remove ★   ·   ← → to skip 10 channels</string>
+    <string name="iptv_search">Channel, country or category</string>
+    <string name="iptv_filters">Filters</string>
+    <string name="iptv_country">Country</string>
+    <string name="iptv_category">Category</string>
+    <string name="iptv_all">All</string>
+    <string name="iptv_unknown">Unspecified</string>
+    <string name="iptv_hide_failed">Hide unavailable channels</string>
+    <string name="iptv_starred_only">Favorites only</string>
+    <string name="iptv_reset">Reset filters</string>
+    <string name="iptv_daily">Refresh daily</string>
+    <string name="iptv_failed_hint">This filter hides channels that failed to play.</string>
+    <string name="iptv_prev_page">Previous page</string>
+    <string name="iptv_next_page">Next page</string>
+    <string name="iptv_no_matches">No channels found</string>
+    <string name="iptv_address_hint">Enter an HTTPS URL. HTTP is available only for local IP addresses.</string>
+    <string name="iptv_replace">The new source will replace the current one once it loads successfully.</string>
+    <string name="iptv_remove">Delete IPTV data</string>
+    <string name="iptv_confirm">Delete the playlist, favorite channels and TV guide from this device?</string>
+    <string name="iptv_storage">TV storage</string>
+    <string name="iptv_storage_error">Folder unavailable. Use the Android file picker or enter a URL.</string>
+    <string name="iptv_read_error">Could not read IPTV data.</string>
+    <string name="iptv_refresh_error">Could not refresh IPTV. Check your connection and source URL.</string>
+    <string name="iptv_import_error">Could not load data. Check the source and file format.</string>
+    <string name="iptv_updated">IPTV data updated</string>
+</resources>

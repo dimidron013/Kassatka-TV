@@ -6,7 +6,6 @@ import android.os.*;
 import java.io.*;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** State transitions run on the main thread. Only the settings page may start an install. */
 final class Updates {
@@ -21,7 +20,7 @@ final class Updates {
     private final Context app;
     private final SharedPreferences prefs;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService worker=IdleWorkers.pool(1);
     private final UpdateFeed.Transport transport;
     private SettingsPanel screen;
     private UpdateFeed.Release available;
@@ -254,10 +253,12 @@ final class Updates {
             if (!selected.sameAs(live)) {
                 ui.post(() -> {
                     available=null;
-                    UsageStats.get(app).endUpdate("updateFailed");
+                    // The user may cancel while the mirror is still returning the index.
+                    UsageStats.get(app).endUpdate(cancelled ? "updateCancelled" : "updateFailed");
                     prefs.edit().remove("index").putString("status",UiLanguage.text(R.string.ui_check_for_updates_again,"Проверьте обновления заново")).apply();
                     downloading=false;
-                    update(UiLanguage.text(R.string.ui_release_changed_or_withdrawn_check,"Релиз изменён или отозван. Проверьте обновления заново."));
+                    update(cancelled ? UiLanguage.text(R.string.ui_download_canceled,"Загрузка отменена")
+                            : UiLanguage.text(R.string.ui_release_changed_or_withdrawn_check,"Релиз изменён или отозван. Проверьте обновления заново."));
                 });
                 return;
             }
@@ -272,6 +273,14 @@ final class Updates {
             event("verified",mirror);
             UsageStats.get(app).verifiedSource(mirror);
             int id=UpdateInstall.stage(app,file,() -> cancelled);
+            // Flush the pending install on the download worker before handing off to Android.
+            // The UI rechecks focus and cancellation and clears the marker on every refusal.
+            try {
+                if (!cancelled) UsageStats.get(app).submitted();
+            } catch (RuntimeException failed) {
+                UpdateInstall.abandon(app,id);
+                throw failed;
+            }
             ui.post(() -> {
                 downloading=false;
                 session=id;
@@ -281,7 +290,6 @@ final class Updates {
                 }
                 token="tv.nature.home.UPDATE."+UUID.randomUUID();
                 try {
-                    UsageStats.get(app).submitted();
                     UpdateInstall.commit(app,id,token);
                     update(UiLanguage.text(R.string.ui_waiting_for_android_confirmation,"Ожидаем подтверждения Android…"));
                 } catch (Exception unavailable) { finish(UiLanguage.text(R.string.ui_cannot_open_installer,"Не удалось открыть установщик Android"),true); }

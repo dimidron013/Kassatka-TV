@@ -61,7 +61,8 @@ final class UiLanguage {
             String code=CODES[i];
             boolean selected=code.equals(old);
             android.widget.TextView row=new android.widget.TextView(host);
-            row.setText((i==0?host.getString(R.string.ui_system_default):NAMES[i])+(selected?"   ✓":""));
+            String label=i==0 ? host.getString(R.string.ui_system_default) : NAMES[i];
+            row.setText(selected ? host.getString(R.string.ui_selected_label,label) : label);
             row.setTextSize(16);
             row.setTextColor(android.graphics.Color.WHITE);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);

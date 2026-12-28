@@ -1,24 +1,42 @@
 <p align="center">
-  <strong>Русский</strong>&nbsp;·&nbsp;<a href="README.md">English</a>　 <a href="#установка">Установка</a>　 <a href="#управление-с-пульта">Пульт</a>　 <a href="#поддержка">Поддержка</a>
+  <strong>Русский</strong>&nbsp;·&nbsp;<a href="README.md">English</a>　 <a href="#iptv-на-главном-экране">IPTV</a>　 <a href="#установка">Установка</a>　 <a href="#управление-с-пульта">Пульт</a>　 <a href="#поддержка">Поддержка</a>
 </p>
 
 <p align="center">
   <a href="media/home.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-ru-mobile.webp">
-    <img src="media/hero-ru.webp" width="100%" alt="Кассатка-ТВ 4.0 для Android TV и Google TV. Шесть приложений на фоне Ривенделла.">
+    <img src="media/hero-ru.webp" width="100%" alt="Кассатка-ТВ 4.12 для Android TV и Google TV. Шесть приложений на фоне Ривенделла.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.0 для Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/Kassatka-TV-4.12.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.12 для Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4?v=4.0"><img src="media/tour-ru.svg" width="155" height="46" alt="Смотреть обзор Кассатка-ТВ 4.0, 24 секунды"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.0">Кассатка-ТВ 4.0</a></strong> · Android 8.0 и новее · Один APK, 6,9 МБ<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.12">Кассатка-ТВ 4.12</a></strong> · Android 8.0 и новее · Один APK<br>
   Попробуйте без смены главного экрана.<br>
-  <sub>Обзор записан на телевизоре Haier с Android 14. Подсказки на русском и английском.</sub>
+  <sub>Обзор версии 4.0 записан на телевизоре Haier с Android 14. Подсказки на русском и английском.</sub>
 </p>
+
+## IPTV на главном экране
+
+**Новое в 4.12.** Помогите проверить IPTV на разных телевизорах и приставках. Особенно интересны запуск превью, смена канала и переход на полный экран.
+
+В новом пустом каталоге IPTV включено по умолчанию. Когда на главном экране есть подключение к сети, Кассатка загружает DropTV напрямую с GitVerse и добавляет в избранное до десяти каналов из доступного списка. При обновлении приложения ваш плейлист и выбор каналов сохраняются.
+
+1. Откройте **Настройки → Главный экран → IPTV → Избранные каналы**. Найдите канал по названию или выберите страну и категорию в **Фильтрах**.
+2. Выделите канал пультом. Справа появится беззвучное превью эфира. Нажмите <kbd>OK</kbd>, чтобы поставить или снять ★.
+3. Вернитесь на главную и выберите **IPTV** слева вверху. Выберите канал и нажмите <kbd>OK</kbd>, чтобы развернуть эфир на весь экран.
+
+[![Как выбрать канал и посмотреть эфир в Кассатке](media/iptv-4.12.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/IPTV-4.12.mp4)
+
+[Посмотреть видеоинструкцию · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/IPTV-4.12.mp4) · [Подробная инструкция по IPTV](docs/IPTV.md)
+
+В разделе **IPTV** можно заменить **Плейлист M3U**, добавить **Телепрограмму XMLTV** и отключить ежедневное обновление переключателем **Обновлять раз в сутки**. Чтобы убрать плейлист, избранные каналы и программу с телевизора, выберите **Удалить данные IPTV** и подтвердите удаление.
+
+Плейлист DropTV публикует [RUVIPIEN](https://gitverse.ru/RUVIPIEN) в открытом проекте [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) на GitVerse. [Плейлист в ветке main](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Доступность эфира зависит от региона, сети, источника и поддержки кодека телевизором.
 
 ## Любимые приложения
 
@@ -53,9 +71,9 @@
 2. Установите и откройте приложение **«Кассатка-ТВ»**. Выберите язык. Настройку погоды можно пропустить.
 3. Если хотите назначить Кассатку главным экраном, следуйте подсказкам мастера. Этот шаг можно пропустить.
 
-Чтобы **обновиться до 4.0**, откройте **Настройки → Система → Обновления → Проверить сейчас**. Подтвердите загрузку и установку.
+Чтобы **обновиться до 4.12**, откройте **Настройки → Система → Обновления → Проверить сейчас**. Подтвердите загрузку и установку.
 
-Если на Android 8.0 или 8.1 встроенная проверка не находит обновление, один раз установите [APK 4.0](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/Kassatka-TV-4.0.apk) поверх текущей версии. Удалять Кассатку не нужно.
+Если на Android 8.0 или 8.1 встроенная проверка не находит обновление, один раз установите [APK 4.12](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/Kassatka-TV-4.12.apk) поверх текущей версии. Удалять Кассатку не нужно.
 
 ### Совместимость
 
@@ -107,7 +125,7 @@
 
 ## Поддержка
 
-Нашли ошибку? [Создайте задачу на GitHub](https://github.com/dimidron013/Kassatka-TV/issues) и укажите модель ТВ, версию Android и шаги, после которых возникла проблема. Уберите из снимков личные данные.
+Нашли ошибку? [Создайте задачу на GitHub](https://github.com/dimidron013/Kassatka-TV/issues) и укажите модель ТВ, версию Android и шаги, после которых возникла проблема. Помогите проверить IPTV на разных телевизорах. Укажите версию Кассатки, источник (DropTV или свой список), страну, текст ошибки и где она возникла — в превью или на полном экране. Не публикуйте ссылки на потоки и плейлисты, токены, пароли и личные данные. Проверьте и снимки экрана.
 
 <details>
 <summary><strong>Как отправить журнал при ошибке</strong></summary>
@@ -129,7 +147,7 @@
 <details>
 <summary><strong>Разработчикам</strong></summary>
 
-[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.0/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
+[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.12/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
 
 Исходный код распространяется по лицензии [GNU GPL v3](LICENSE).
 

@@ -284,7 +284,7 @@ final class SetupGuide {
         if (cityOnly) { ui.endSetup(true,false); return; }
         show(Page.FINISH,UiLanguage.text(R.string.ui_all_set,"Всё готово"),UiLanguage.text(R.string.ui_step_3_of_3_remote,"Шаг 3 из 3   ·   Управление с пульта"));
         ui.setupText(UiLanguage.text(R.string.ui_hold_ok_on_a_tile,"Удерживайте OK на плитке, чтобы переместить её или изменить избранное."));
-        ui.setupText(UiLanguage.text(R.string.ui_press_for_apps_to_the,"Стрелка ↓ ведёт к «Приложениям» справа от избранного."));
+        ui.setupText(UiLanguage.text(R.string.ui_press_for_apps_to_the,"На полке нажмите ↓, чтобы открыть все приложения."));
         ui.setupText(UiLanguage.text(R.string.ui_press_menu_or_select_the,"Нажмите «Меню» или выберите значок у часов. В центре управления доступны HDMI, обои, заставки и все настройки."));
         ui.setupButton(UiLanguage.text(R.string.ui_get_started,"Начать пользоваться"),()->ui.endSetup(false,true)).requestFocusFromTouch();
         ui.backButton(this::back);

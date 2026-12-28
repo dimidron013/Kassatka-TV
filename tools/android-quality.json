@@ -1,0 +1,29 @@
+{
+  "min_tests": 426,
+  "coverage_percent": {
+    "LINE": 82,
+    "BRANCH": 64
+  },
+  "lint": {
+    "app": {
+      "AppBundleLocaleChanges": 1,
+      "ApplySharedPref": 2,
+      "DiscouragedApi": 1,
+      "GradleDependency": 1,
+      "InflateParams": 2,
+      "InlinedApi": 1,
+      "OldTargetApi": 1,
+      "RtlHardcoded": 6,
+      "RtlSymmetry": 1,
+      "UsableSpace": 4,
+      "ViewConstructor": 7
+    },
+    "volume-boot": {
+      "GradleDependency": 1,
+      "HardcodedText": 8,
+      "MissingApplicationIcon": 1,
+      "RtlHardcoded": 1,
+      "RtlSymmetry": 1
+    }
+  }
+}

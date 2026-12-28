@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">Страна или код (RU)</string>
+    <string name="iptv_no_countries">Страны не найдены</string>
+    <string name="iptv_category_search">Поиск по категориям</string>
+    <string name="iptv_clear_search">Очистить поиск</string>
+    <string name="iptv_no_categories">Категории не найдены</string>
+    <string name="iptv_mark_hint">Отметьте каналы звёздочкой, чтобы показать их на главной.</string>
+    <string name="iptv_playlist">Плейлист M3U</string>
+    <string name="iptv_guide">Телепрограмма XMLTV</string>
+    <string name="iptv_intro">Выберите DropTV, свой плейлист M3U или демо.</string>
+    <string name="iptv_drop_loading">Загружаем DropTV с GitVerse… Обновление раз в сутки можно отключить.</string>
+    <string name="iptv_drop_confirm">Заменить плейлист на DropTV с ежедневным обновлением источников? В избранном останутся только совпавшие каналы.</string>
+    <string name="iptv_drop_replace">Заменить</string>
+    <string name="iptv_drop_name" translatable="false">DropTV · IPTVMIR</string>
+    <string name="iptv_drop_provider" translatable="false">GitVerse</string>
+    <string name="iptv_demo">Открытые каналы · демо</string>
+    <string name="iptv_shelf_hint">Нажмите IPTV вверху слева на главной или нажимайте ↑ на пульте.</string>
+    <string name="iptv_favorites">Избранные каналы</string>
+    <string name="iptv_keys">OK — поставить или снять ★   ·   ← → — по 10 каналов</string>
+    <string name="iptv_search">Канал, страна или категория</string>
+    <string name="iptv_filters">Фильтры</string>
+    <string name="iptv_country">Страна</string>
+    <string name="iptv_category">Категория</string>
+    <string name="iptv_all">Все</string>
+    <string name="iptv_unknown">Не указано</string>
+    <string name="iptv_hide_failed">Скрывать недоступные</string>
+    <string name="iptv_starred_only">Только избранные</string>
+    <string name="iptv_reset">Сбросить фильтры</string>
+    <string name="iptv_daily">Обновлять раз в сутки</string>
+    <string name="iptv_failed_hint">Фильтр скрывает каналы, которые не удалось воспроизвести.</string>
+    <string name="iptv_prev_page">Предыдущая страница</string>
+    <string name="iptv_next_page">Следующая страница</string>
+    <string name="iptv_no_matches">Каналы не найдены</string>
+    <string name="iptv_address_hint">Введите ссылку HTTPS. HTTP доступен только для локального IP-адреса.</string>
+    <string name="iptv_replace">Новый источник заменит текущий после успешной загрузки.</string>
+    <string name="iptv_remove">Удалить данные IPTV</string>
+    <string name="iptv_confirm">Удалить плейлист, избранные каналы и телепрограмму с этого устройства?</string>
+    <string name="iptv_storage">Память ТВ</string>
+    <string name="iptv_storage_error">Папка недоступна. Выберите файл через Android или добавьте по ссылке.</string>
+    <string name="iptv_read_error">Не удалось прочитать данные IPTV.</string>
+    <string name="iptv_refresh_error">Не удалось обновить IPTV. Проверьте подключение и адрес источника.</string>
+    <string name="iptv_import_error">Не удалось загрузить данные. Проверьте источник и формат файла.</string>
+    <string name="iptv_updated">Данные IPTV обновлены</string>
+</resources>

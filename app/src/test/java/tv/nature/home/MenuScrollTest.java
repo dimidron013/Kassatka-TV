@@ -26,8 +26,8 @@ import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34, application=Application.class, qualifiers="ru-w960dp-h540dp-land-xhdpi")
 public class MenuScrollTest {
-    // Debug adds the Emby demo row, so only release stages the fixed nine-row page.
-    private static final int HOME_ROWS=BuildConfig.DEBUG ? 10 : 9;
+    // Debug adds the Emby demo row, so only release stages the fixed page.
+    private static final int HOME_ROWS=BuildConfig.DEBUG ? 11 : 10;
     private ActivityController<SettingsTestActivity> screen;
     private LinearLayout rows;
     private ScrollView scroll;
@@ -110,6 +110,7 @@ public class MenuScrollTest {
             frames(wait);
             assertSame(rows.getChildAt(0),rows.getFocusedChild());
             assertEquals(HOME_ROWS,rows.getChildCount());
+            assertSame(rows.getChildAt(6),rows.findViewWithTag("iptvSettings"));
             screen.get().onBackPressed();
             frames(wait);
             assertSame(rows.getChildAt(0),rows.getFocusedChild());
@@ -141,6 +142,8 @@ public class MenuScrollTest {
         assertSame(rows.getChildAt(0),rows.getFocusedChild());
         assertEquals(2,(int)getField(screen.get().panel,"cityRow"));
         assertEquals(5,(int)getField(screen.get().panel,"watchRow"));
+        assertSame(rows.getChildAt(6),rows.findViewWithTag("iptvSettings"));
+        assertSame(rows.getChildAt(7),rows.findViewWithTag("jumpMode"));
         for(int i=0;i<rows.getChildCount();i++) assertTrue(rows.getChildAt(i).hasOnClickListeners());
         assertEquals("Москва",((android.widget.TextView)city.getChildAt(1)).getText().toString());
         assertEquals(5,pending.size());

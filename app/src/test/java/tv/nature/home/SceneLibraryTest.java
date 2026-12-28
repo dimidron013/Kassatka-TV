@@ -171,6 +171,25 @@ public class SceneLibraryTest {
         assertEquals("london-rain",store.forRole(SceneStore.IDLE).id);
     }
 
+    @Test public void installedMetadataIsSharedButKeysAndFilesAreRechecked() throws Exception {
+        Scene original=installSample(app);
+        Scene parsed=store.installed(original.id);
+        assertSame(parsed,new SceneStore(app).forRole(SceneStore.WAKE));
+        String old=parsed.metadata;
+        Scene update=SceneCatalog.fromMetadata(old.replace(parsed.sha,"1".repeat(64)));
+        sparse(app,update);
+        assertFalse(original.file(app).exists());
+        assertEquals(update.sha,store.installed(original.id).sha);
+        assertThrows(IOException.class,()->SceneCatalog.fromMetadata(old+","+old));
+        store.prefs.edit().putString("installed."+original.id,"broken").apply();
+        assertNull(store.installed(original.id));
+        store.prefs.edit().putString("installed."+original.id,update.metadata).apply();
+        assertEquals(update.sha,store.installed(original.id).sha);
+        assertTrue(update.file(app).delete());
+        assertNull(store.installed(original.id));
+        assertTrue(store.local().isEmpty());
+    }
+
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void storageFlow() throws Exception {
         int count=seedAll().size();
@@ -263,6 +282,18 @@ public class SceneLibraryTest {
             assertThrows(IOException.class,()->SceneCatalog.parse(invalid));
         }
     }
+    @Test public void staleRemovalCannotUnregisterNewerDownload() throws Exception {
+        Scene old=installSample(app);
+        store.assign(SceneStore.HOME,old);
+        Scene replacement=SceneCatalog.fromMetadata(old.metadata.replace(old.sha,"0".repeat(64)));
+        sparse(app,replacement);
+        assertFalse(store.remove(old));
+        assertEquals(replacement.sha,store.installed(old.id).sha);
+        assertEquals(old.id,store.prefs.getString(SceneStore.HOME,null));
+        assertTrue(replacement.ready(app));
+        assertTrue(store.remove(replacement));
+    }
+
     @Test public void invalidReplacementLeavesOldUsable() throws Exception {
         Scene old=installSample(app);
         Scene s=SceneCatalog.fromMetadata(old.metadata.replace(old.sha,"0".repeat(64)).replace(Long.toString(sample().bytes),"3"));
@@ -314,7 +345,42 @@ public class SceneLibraryTest {
     }
 
     public static class Library extends SceneLibraryActivity {
+        volatile int checks;
+        volatile boolean checkedOnMain;
+        @Override long usableBytes() {
+            checkedOnMain|=Looper.myLooper()==Looper.getMainLooper();
+            checks++;
+            return super.usableBytes();
+        }
         @Override SceneTransfer newTransfer() {return transfer(this);}
+    }
+    private void awaitWrite(Library a) throws Exception {
+        for(int i=0;i<200 && (boolean)getField(a,"cleaning");i++){Thread.sleep(10);idle();}
+        assertFalse((boolean)getField(a,"cleaning"));
+    }
+
+    @Test public void storageNavigationReusesWorkerSnapshotAndRechecksSelection() throws Exception {
+        Scene s=seedAll().get(0);
+        var ctrl=Robolectric.buildActivity(Library.class,new Intent(app,Library.class)
+                .putExtra(SceneLibraryActivity.STORAGE,true)).setup();
+        Library a=ctrl.get();
+        LinearLayout rows=getField(a,"rows");
+        for(int i=0;i<200 && rows.getChildCount()==0;i++){Thread.sleep(10);idle();}
+        assertTrue(rows.getChildCount()>2);
+        rows.getChildAt(1).performClick();
+        rows.getChildAt(2).performClick();
+        awaitWrite(a);
+        assertEquals(s.id,new SceneStore(app).selected(SceneStore.IDLE));
+        a.onBackPressed();
+        rows.getChildAt(1).performClick();
+        assertEquals(1,a.checks);
+        assertTrue(s.file(app).delete());
+        rows.getChildAt(1).performClick();
+        awaitWrite(a);
+        assertEquals(2,a.checks);
+        assertFalse(a.checkedOnMain);
+        assertFalse(((Map<?,?>)getField(a,"installed")).containsKey(s.id));
+        ctrl.pause().stop().destroy();
     }
     private void idle() {
         shadowOf(Looper.getMainLooper()).idleFor(80,TimeUnit.MILLISECONDS);
@@ -346,8 +412,14 @@ public class SceneLibraryTest {
         for(int row:new int[]{1,2,3,1,2}) assertTrue(rows.getChildAt(row).requestFocusFromTouch());
         awaitSelected(a,all.get(2).previewSha);
         ImageView hero=getField(a,"hero");
+        Map<String,List<ImageView>> thumbnails=getField(a,"thumbs");
+        ImageView thumb=thumbnails.get(all.get(0).previewSha).get(0);
+        android.graphics.drawable.Drawable loaded=thumb.getDrawable();
         ctrl.pause().stop();
         assertNull(hero.getDrawable());
+        assertTrue(images.isEmpty());
+        assertNotNull(thumb.getDrawable());
+        assertNotSame(loaded,thumb.getDrawable());
         ctrl.restart().start().resume().visible();
         awaitSelected(a,all.get(2).previewSha);
         rows.getChildAt(2).performClick();
@@ -359,6 +431,41 @@ public class SceneLibraryTest {
         assertTrue(images.isEmpty());
         assertTrue(thumbs.isEmpty());
         assertNull(hero.getDrawable());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void longLibraryReleasesOffscreenThumbnailsAndReloadsOnReturn() throws Exception {
+        Scene first=sample();
+        List<Scene> all=new ArrayList<>();
+        for (int i=0;i<32;i++) {
+            Scene scene=SceneCatalog.fromMetadata(first.metadata.replace("rivendell","scene-"+i)
+                    .replace(first.previewSha,String.format(Locale.ROOT,"%064x",i)));
+            sparse(app,scene);
+            java.nio.file.Files.copy(new File(ROOT,first.preview).toPath(),SceneTransfer.previewFile(app,scene).toPath());
+            all.add(scene);
+        }
+        var ctrl=Robolectric.buildActivity(Library.class,new Intent(app,Library.class)
+                .putExtra(SceneLibraryActivity.STORAGE,true)).setup();
+        Library a=ctrl.get();
+        ctrl.windowFocusChanged(true);
+        LinearLayout rows=getField(a,"rows");
+        for(int n=0;n<200 && rows.getChildCount()<32;n++){Thread.sleep(10);idle();}
+        assertTrue(rows.getChildCount()>=32);
+        View root=a.findViewById(android.R.id.content);
+        root.measure(View.MeasureSpec.makeMeasureSpec(1920,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY));
+        root.layout(0,0,1920,1080);
+        ScrollView scroll=getField(a,"scroll");
+        Map<String,Bitmap> images=getField(a,"images");
+        for (int i:new int[]{0,31,0}) {
+            scroll.scrollTo(0,i==0?0:100000);
+            String sha=all.get(i).previewSha;
+            for (int n=0;n<200 && !images.containsKey(sha);n++) {Thread.sleep(10);idle();}
+            assertTrue(images.containsKey(sha));
+            assertFalse(images.containsKey(all.get(31-i).previewSha));
+            assertTrue(images.size()<=24);
+        }
+        ctrl.pause().stop().destroy();
     }
     private void draw(Library library,String name) throws Exception {
         View root=library.findViewById(android.R.id.content);
@@ -405,6 +512,7 @@ public class SceneLibraryTest {
         assertNotNull(store.installed("rivendell"));
         rows.getChildAt(5).performClick();
         rows.getChildAt(1).performClick();
+        awaitWrite(a);
         assertNull(store.installed("rivendell"));
         a.onBackPressed();
         assertTrue(a.isFinishing());

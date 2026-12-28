@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">存取權限受限</string>
+    <string name="photo_access_selection">所選相片和影片</string>
+    <string name="photo_access_change">變更存取權限</string>
+    <string name="photo_access_images">僅限相片</string>
+    <string name="photo_access_videos">僅限影片</string>
+    <string name="photo_access_denied">無法存取相片和影片。請檢查應用程式權限。</string>
+    <string name="photo_import_error">%1$s%2$s</string>
+</resources>

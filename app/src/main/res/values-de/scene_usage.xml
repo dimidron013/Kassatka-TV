@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scene_storage_summary">Geladen %1$s · Frei %2$s</string>
+</resources>

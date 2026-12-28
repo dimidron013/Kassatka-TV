@@ -11,6 +11,7 @@ final class SceneCatalog {
     static final int LIMIT = 128 * 1024;
     static final int MAX_ITEMS = 64;
     static final long MAX_VIDEO = 256L * 1024 * 1024;
+    private static final java.util.regex.Pattern ID=java.util.regex.Pattern.compile("[a-z0-9][a-z0-9_-]{0,47}");
 
     static final class Scene {
         String displayTitle() {
@@ -45,7 +46,7 @@ final class SceneCatalog {
     }
 
     static boolean validId(String id) {
-        return id != null && id.matches("[a-z0-9][a-z0-9_-]{0,47}");
+        return id != null && ID.matcher(id).matches();
     }
 
     private static String text(JsonReader reader) throws IOException {
@@ -73,7 +74,7 @@ final class SceneCatalog {
         return values;
     }
 
-    private static Scene readScene(JsonReader r) throws IOException {
+    private static Scene readScene(JsonReader r,String storedMetadata) throws IOException {
         Scene item = new Scene();
         Set<String> fields = new HashSet<>();
         r.beginObject();
@@ -104,6 +105,10 @@ final class SceneCatalog {
                 && item.video.equals(item.id+"/video.mp4")
                 && item.preview.equals(item.id+"/preview.webp")
                 && item.sha.matches("[0-9a-f]{64}") && item.previewSha.matches("[0-9a-f]{64}"));
+        if (storedMetadata!=null) {
+            item.metadata=storedMetadata;
+            return item;
+        }
         try {
             item.metadata = new org.json.JSONObject().put("id",item.id).put("title",item.title)
                     .put("video",item.video).put("preview",item.preview)
@@ -128,7 +133,7 @@ final class SceneCatalog {
                     r.beginArray();
                     while (r.hasNext()) {
                         require(result.size()<MAX_ITEMS);
-                        Scene scene=readScene(r);
+                        Scene scene=readScene(r,null);
                         require(ids.add(scene.id));
                         result.add(scene);
                     }
@@ -142,6 +147,10 @@ final class SceneCatalog {
     }
 
     static Scene fromMetadata(String value) throws IOException {
-        return parse("{\"schemaVersion\":1,\"items\":["+value+"]}").get(0);
+        try (JsonReader r=new JsonReader(new StringReader(value))) {
+            Scene scene=readScene(r,value);
+            require(r.peek()==JsonToken.END_DOCUMENT);
+            return scene;
+        } catch (RuntimeException e) { throw new IOException(e); }
     }
 }

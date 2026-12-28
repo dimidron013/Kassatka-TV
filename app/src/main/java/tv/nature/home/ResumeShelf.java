@@ -1,6 +1,7 @@
 package tv.nature.home;
 
 import android.content.Context;
+import android.content.ComponentCallbacks2;
 import android.content.SharedPreferences;
 import android.widget.Toast;
 import android.graphics.Bitmap;
@@ -21,18 +22,18 @@ import android.widget.TextView;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Occupies the existing space above the apps without moving the dock. */
 final class ResumeShelf extends FrameLayout {
     private static final int[] DEMO_ART = {R.drawable.weather_cloud_day, R.drawable.weather_rain_night,
             R.drawable.weather_snow, R.drawable.ocean_sunset};
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = IdleWorkers.pool(1);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable openClient;
     private List<WatchNext.Item> items = Collections.emptyList();
     private SharedPreferences watch;
-    private final ExecutorService images = Executors.newFixedThreadPool(2);
+    private final ExecutorService images = IdleWorkers.pool(2);
+    private final ShelfArtwork artwork=new ShelfArtwork();
     private String profile;
     private EmbyServer server;
     private boolean loading;
@@ -50,6 +51,12 @@ final class ResumeShelf extends FrameLayout {
     private java.util.concurrent.Future<?> pending;
     private int playbackRequest;
     private Runnable resetLabel;
+
+    void trimMemory(int level) {
+        if(level<ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
+        artwork.clear();
+        cached.clear();
+    }
 
     void cancelResume() {
         playbackRequest++;
@@ -103,6 +110,7 @@ final class ResumeShelf extends FrameLayout {
         watch=preferences;
         boolean same = next != null && next.equals(profile);
         if (same && watch==null && !(source instanceof EmbyServer) && !items.isEmpty()) return;
+        artwork.clear();
         if (!same) {
             dismiss();
             items = Collections.emptyList();
@@ -146,6 +154,7 @@ final class ResumeShelf extends FrameLayout {
         focusEpoch++;
         artEpoch++;
         cached.clear();
+        artwork.clear();
         cancelResume();
         generation++;
         worker.shutdownNow();
@@ -160,6 +169,11 @@ final class ResumeShelf extends FrameLayout {
     boolean isOpen() { return caller != null; }
 
     private Runnable above;
+    private boolean live;
+    void liveAvailable(boolean available){live=available;}
+    private String aboveLabel(){
+        return live?"↑  IPTV":UiLanguage.text(R.string.ui_control_center_163,"↑  Центр управления");
+    }
     void onTop(Runnable action) { above=action; }
     boolean hasContent(View tile) {
         return owner==tile || !items.isEmpty();
@@ -273,7 +287,7 @@ final class ResumeShelf extends FrameLayout {
         if (owner!=null && previous==owner) {
             caller=previous;
             contextRow.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
-            hint.setText(items.isEmpty() ? UiLanguage.text(R.string.ui_control_center_163,"↑  Центр управления") : UiLanguage.text(R.string.ui_main_shelf,"↑  Общая полка"));
+            hint.setText(items.isEmpty() ? aboveLabel() : UiLanguage.text(R.string.ui_main_shelf,"↑  Общая полка"));
             if (!contextRow.getChildAt(0).requestFocusFromTouch()) dismiss();
             return true;
         }
@@ -323,7 +337,7 @@ final class ResumeShelf extends FrameLayout {
         int nextSection=limit==entries.size() ? 0 : limit;
         String page=limit-start>4 ? (first-start+1)+"–"+(end-start)+(" " + UiLanguage.text(R.string.ui_of,"из") + " ")+(limit-start) : "";
         if (nextSection==0 && above!=null) {
-            page=UiLanguage.text(R.string.ui_control_center_163,"↑  Центр управления")+(page.isEmpty()?"":"     "+page);
+            page=aboveLabel()+(page.isEmpty()?"":"     "+page);
         } else if (limit-start<entries.size()) {
             String next=entries.get(nextSection).section;
             page="↑  "+(next==null ? UiLanguage.text(R.string.ui_continue_watching,"Продолжить просмотр") : next)+(page.isEmpty()?"":"     "+page);
@@ -395,25 +409,37 @@ final class ResumeShelf extends FrameLayout {
             icon.setMargins(0,dp(6),dp(6),0);
             scene.addView(badge,icon);
         }
-        (system ? images : worker).execute(() -> {
+        int epoch=artwork.epoch();
+        Bitmap icon=system ? artwork.get(item.pkg) : null;
+        if(icon!=null) badge.setImageBitmap(icon);
+        Bitmap known=artwork.get(item.artKey);
+        if(known!=null) showArtwork(art,item,known);
+        if(known==null || (system && icon==null)) (system ? images : worker).execute(() -> {
             if (request != artEpoch) return;
-            if (system) try {
-                android.graphics.drawable.Drawable logo=getContext().getPackageManager().getApplicationIcon(item.pkg);
-                ui.post(()->{if (request==artEpoch) badge.setImageDrawable(logo);});
+            if (system && icon==null) try {
+                int size=dp(23);
+                Bitmap logo=AppIconLoader.render(getContext().getPackageManager().getApplicationIcon(item.pkg),size,size);
+                ui.post(()->{
+                    if(request!=artEpoch) return;
+                    artwork.put(epoch,item.pkg,logo);
+                    badge.setImageBitmap(logo);
+                });
             } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = 4;
-            Bitmap bitmap = system ? WatchNext.cover(getContext(),item)
-                    : remote==null ? BitmapFactory.decodeResource(getResources(),DEMO_ART[index],options)
-                    : remote.cover(item.emby);
+            if(known!=null || request!=artEpoch) return;
+            Bitmap bitmap;
+            if(system) bitmap=WatchNext.cover(getContext(),item);
+            else if(remote!=null) bitmap=remote.cover(item.emby);
+            else {
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inSampleSize = 4;
+                bitmap=BitmapFactory.decodeResource(getResources(),DEMO_ART[index],options);
+            }
+            if(bitmap==null || request!=artEpoch) return;
+            bitmap.prepareToDraw();
             ui.post(() -> {
-                if (request!=artEpoch || bitmap==null) return;
-                if (WatchNext.embyDrawable(item.pkg,item.image)) {
-                    art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    art.setPadding(dp(6),dp(6),dp(6),dp(51));
-                } else if ((!system || EmbyResume.CLIENT.equals(item.pkg)) && bitmap.getWidth()<bitmap.getHeight())
-                    art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                art.setImageBitmap(bitmap);
+                if (request!=artEpoch) return;
+                artwork.put(epoch,item.artKey,bitmap);
+                showArtwork(art,item,bitmap);
             });
         });
 
@@ -524,6 +550,15 @@ final class ResumeShelf extends FrameLayout {
                     || (key == KeyEvent.KEYCODE_DPAD_RIGHT && index==items.size()-1);
         });
         return tile;
+    }
+
+    private void showArtwork(ImageView art,WatchNext.Item item,Bitmap bitmap) {
+        if (WatchNext.embyDrawable(item.pkg,item.image)) {
+            art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            art.setPadding(dp(6),dp(6),dp(6),dp(51));
+        } else if (EmbyResume.CLIENT.equals(item.pkg) && bitmap.getWidth()<bitmap.getHeight())
+            art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        art.setImageBitmap(bitmap);
     }
 
     private TextView label(String text,int size,boolean bold) {

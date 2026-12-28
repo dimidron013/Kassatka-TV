@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">A fonte responde</string>
+    <string name="iptv_http">Erro HTTP %1$d</string>
+    <string name="iptv_denied">Acesso negado · %1$d</string>
+    <string name="iptv_gone">URL indisponível · %1$d</string>
+    <string name="iptv_redirect">Redirecionamento</string>
+    <string name="iptv_tls">Erro de TLS</string>
+    <string name="iptv_timeout">Tempo esgotado</string>
+    <string name="iptv_dns">Servidor não encontrado</string>
+    <string name="iptv_network">Falha na conexão</string>
+    <string name="iptv_policy">URL não permitida</string>
+    <string name="iptv_format">Formato desconhecido</string>
+    <string name="iptv_decoder">Codec incompatível</string>
+    <string name="iptv_drm">Transmissão protegida</string>
+    <string name="iptv_check_favorites">Verificar canais favoritos</string>
+    <string name="iptv_check_hint">Verificando fontes sem reproduzir o vídeo. Pressione Voltar para parar.</string>
+    <string name="iptv_check_summary">%1$d de %2$d responderam · %3$d por fonte alternativa</string>
+    <string name="iptv_check_again">Verificar novamente</string>
+    <string name="iptv_check_progress">Verificando %1$d de %2$d</string>
+    <string name="iptv_backup">Alternativa</string>
+    <string name="iptv_backup_loading">Testando outra fonte</string>
+    <string name="iptv_retry_short">OK para tentar de novo</string>
+    <string name="iptv_sources_count">Alternativas · %1$d</string>
+    <string name="iptv_use_backup">Mudar para uma fonte alternativa</string>
+    <string name="iptv_no_backups">Sem fontes alternativas</string>
+    <string name="iptv_use_ratings">Usar avaliações das fontes</string>
+    <string name="iptv_ratings_available">Há avaliações</string>
+    <string name="iptv_ratings_local">Seleção local</string>
+</resources>

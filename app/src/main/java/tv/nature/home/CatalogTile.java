@@ -5,16 +5,17 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Keep the banner, focus outline and vertical spacing stable while navigating. */
@@ -26,10 +27,24 @@ final class CatalogTile extends FrameLayout {
     private final int stroke;
     private ColorDrawable pinShade;
     private Drawable star;
+    private CatalogIndex.Entry pending;
+    private boolean openingFocus;
 
-    CatalogTile(Context context, String pkg, String name, boolean compact, AppIconLoader loader) {
-        this(context,name,compact);
-        loader.loadCatalogTile(this,pkg,null);
+    CatalogTile(Context context,CatalogIndex.Entry item) {
+        this(context,item.name,false);
+        pending=item;
+    }
+
+    // Hidden utilities need no icon requests until their tab is actually opened.
+    void bindArtwork(AppIconLoader loader) {
+        if (pending==null) return;
+        loader.loadIndexedTile(this,pending.pkg,pending.key);
+        pending=null;
+    }
+
+    CatalogTile(Context context, String pkg, String name, String key, AppIconLoader loader) {
+        this(context,name,true);
+        loader.loadIndexedTile(this,pkg,key);
     }
 
     CatalogTile(Context context, android.content.pm.ActivityInfo activity, String name, AppIconLoader loader) {
@@ -106,18 +121,22 @@ final class CatalogTile extends FrameLayout {
     }
 
     private void showRow(Bitmap fallback,int drawable) {
-        ImageView image = new ImageView(getContext());
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout row = new LinearLayout(getContext());
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = dp(compact ? 6 : 8);
-        row.setPadding(pad, 0, pad, 0);
-        surface.addView(row, new LayoutParams(-1, -1));
-        if (fallback == null) image.setImageResource(drawable);
-        else image.setImageBitmap(fallback);
+        // A single label avoids a weighted row and an extra measure per app.
         int size = dp(compact ? 23 : 30);
-        row.addView(image, new LinearLayout.LayoutParams(size, size));
+        Drawable icon=fallback==null ? getContext().getDrawable(drawable)
+                : new BitmapDrawable(getResources(),fallback);
+        int w=icon.getIntrinsicWidth(), h=icon.getIntrinsicHeight();
+        if (w>0 && h>0 && w!=h) {
+            float fit=size/(float)Math.max(w,h);
+            int dx=size-Math.max(1,Math.round(w*fit)), dy=size-Math.max(1,Math.round(h*fit));
+            icon=new InsetDrawable(icon,dx/2,dy/2,dx-dx/2,dy-dy/2);
+        }
+        icon.setBounds(0,0,size,size);
         TextView label = new TextView(getContext());
+        int pad=dp(compact ? 6 : 8);
+        label.setPadding(pad,0,pad,0);
+        label.setCompoundDrawablesRelative(icon,null,null,null);
+        label.setCompoundDrawablePadding(dp(compact ? 5 : 7));
         label.setText(getContentDescription());
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -127,9 +146,7 @@ final class CatalogTile extends FrameLayout {
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setAutoSizeTextTypeUniformWithConfiguration(compact ? 9 : 11, compact ? 12 : 14,
                 1, TypedValue.COMPLEX_UNIT_DIP);
-        LinearLayout.LayoutParams text = new LinearLayout.LayoutParams(0, -1, 1);
-        text.leftMargin = dp(compact ? 5 : 7);
-        row.addView(label, text);
+        surface.addView(label,new LayoutParams(-1,-1));
     }
 
     void setPinned(boolean pinned) {
@@ -142,10 +159,16 @@ final class CatalogTile extends FrameLayout {
         refreshFocus();
     }
 
+    void requestOpeningFocus() {
+        openingFocus=true;
+        try { requestFocus(); }
+        finally { openingFocus=false; }
+    }
+
     void focusChanged(boolean focused) {
         refreshFocus();
         float scale = focused ? 1.022f : 1f;
-        if (isLaidOut()) {
+        if (isLaidOut() && !openingFocus) {
             TvMotion.focus(this, scale);
         } else {
             // The whole grid is already scaling in. Keep its first texture stable.

@@ -21,7 +21,7 @@ final class DiagnosticUploader {
     private static String unknown() { return UiLanguage.text(R.string.ui_delivery_unconfirmed_email_may_have,"Отправка не подтверждена. Письмо могло быть принято."); }
     private static final int TIMEOUT=35000;
     private static final Handler UI=new Handler(Looper.getMainLooper());
-    private static final ScheduledExecutorService TIMER=Executors.newSingleThreadScheduledExecutor();
+    private static final ScheduledExecutorService TIMER=IdleWorkers.timer();
     private static DiagnosticUploader active;
 
     interface Transport { Result send(byte[] body) throws IOException; }

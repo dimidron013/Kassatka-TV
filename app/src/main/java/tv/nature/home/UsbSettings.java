@@ -206,7 +206,7 @@ final class UsbSettings {
         }
     }
 
-    @android.annotation.TargetApi(29)
+    @androidx.annotation.RequiresApi(29)
     private static Copy saveDownload(Context c,Uri collection,String name,byte[] bytes) throws IOException {
         ContentResolver resolver=c.getContentResolver();
         ContentValues meta=new ContentValues();

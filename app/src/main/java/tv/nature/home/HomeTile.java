@@ -82,7 +82,7 @@ final class HomeTile extends FrameLayout {
             banner.setScaleType(ImageView.ScaleType.FIT_CENTER);
             banner.setImageBitmap(artwork);
             surface.addView(banner, new LayoutParams(-1, -1));
-            refreshReflection();
+            if (isFocused() && reflection != null) reflection.invalidate();
             return;
         }
 
@@ -93,7 +93,7 @@ final class HomeTile extends FrameLayout {
         int padding = Math.round(width * 0.06f);
         fallback.setPadding(padding, 0, padding, 0);
         surface.addView(fallback, new LayoutParams(-1, -1));
-        if (reflection != null) reflection.invalidate();
+        if (isFocused() && reflection != null) reflection.invalidate();
 
         ImageView icon = new ImageView(getContext());
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -116,7 +116,7 @@ final class HomeTile extends FrameLayout {
     }
 
     void refreshReflection() {
-        if (reflection != null) {
+        if (reflection != null && isFocused()) {
             reflection.animate().cancel();
             reflection.setAlpha(0f);
             reflection.align();

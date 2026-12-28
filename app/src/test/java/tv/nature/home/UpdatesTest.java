@@ -434,6 +434,44 @@ public class UpdatesTest {
         assertEquals(1,context.getSharedPreferences("usage_stats_v1",0).getLong("updateFailed",0));
         ctrl.pause().stop().destroy();
     }
+    @Test public void cancelledRecheckStillDropsWithdrawnOfferWithoutCountingFailure() throws Exception {
+        UsageStats.get(context).enable();
+        CountDownLatch mirrorStarted=new CountDownLatch(1);
+        CountDownLatch releaseMirror=new CountDownLatch(1);
+        AtomicInteger primary=new AtomicInteger();
+        Updates service=new Updates(context,u->{
+            if (UpdateFeed.INDEX.equals(u)) return data(primary.incrementAndGet()==1?valid:empty);
+            assertEquals(UpdateFeed.MIRROR,u);
+            if (primary.get()==2) {
+                mirrorStarted.countDown();
+                try {releaseMirror.await(5,TimeUnit.SECONDS);}
+                catch (InterruptedException stopped) {throw new InterruptedIOException();}
+            }
+            return data(valid);
+        });
+        var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        try {
+            service.attach(ctrl.get().panel);
+            service.check(true);
+            waitDone(service);
+            shadowOf(context.getPackageManager()).setCanRequestPackageInstalls(true);
+            service.install();
+            assertTrue(mirrorStarted.await(3,TimeUnit.SECONDS));
+            service.cancel();
+            releaseMirror.countDown();
+            waitDone(service);
+            assertNull(service.offer());
+            assertTrue(service.status().contains("отменена"));
+            SharedPreferences stats=context.getSharedPreferences("usage_stats_v1",0);
+            assertEquals(1,stats.getLong("updateCancelled",0));
+            assertEquals(0,stats.getLong("updateFailed",0));
+            assertTrue(context.getPackageManager().getPackageInstaller().getMySessions().isEmpty());
+        } finally {
+            releaseMirror.countDown();
+            ctrl.pause().stop().destroy();
+        }
+    }
+
     @Test @Config(sdk={26,27,34}) public void interruptedTransferAndCleanup() throws Exception {
         UsageStats.get(context).enable();
         CountDownLatch started=new CountDownLatch(1);

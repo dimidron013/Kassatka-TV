@@ -33,7 +33,9 @@ final class HomeControls extends FrameLayout {
     private final SharedPreferences prefs;
     private final AudioManager audio;
     private final LinearLayout card;
+    private final int windowWidth,windowHeight,headerBottom;
     private final View[] rows=new View[12];
+    private final ImageView[] icons=new ImageView[12];
     private final TextView[] values=new TextView[12];
     private final float scale;
     final int leftEdge;
@@ -47,7 +49,7 @@ final class HomeControls extends FrameLayout {
         public void run() {
             if (!isShown()) return;
             if(!adjusting) readVolume();
-            values[WIFI].setText(host.quickNetwork());
+            setSubtitle(WIFI,host.quickNetwork());
             postDelayed(this,2000);
         }
     };
@@ -82,9 +84,12 @@ final class HomeControls extends FrameLayout {
         return v;
     }
 
-    HomeControls(MainActivity host,int width,int height,int headerBottom,String wallpaper) {
+    HomeControls(MainActivity host,int width,int height,int headerBottom) {
         super(host);
         this.host=host;
+        windowWidth=width;
+        windowHeight=height;
+        this.headerBottom=headerBottom;
         prefs=host.getPreferences(Context.MODE_PRIVATE);
         audio=host.getSystemService(AudioManager.class);
         scale=Math.min(Math.min(width/695f,height/1080f),(height-headerBottom)/915f);
@@ -127,23 +132,56 @@ final class HomeControls extends FrameLayout {
         button(settings,SETTINGS,text.getText().toString(),gear,text,null,Color.WHITE);
         card.addView(settings,-1,px(74));
         divider();
-        pair(WIFI,"Wi-Fi",host.quickNetwork(),R.drawable.quick_wifi,0xFF69C5FF,
+        pair(WIFI,"Wi-Fi","",R.drawable.quick_wifi,0xFF69C5FF,
              "Bluetooth",UiLanguage.text(R.string.ui_devices,"Устройства"),R.drawable.quick_bt,0xFF81BEFF);
         pair(HDMI,"HDMI",UiLanguage.text(R.string.ui_inputs,"Входы"),R.drawable.quick_hdmi,0xFF87E9E3,
              UiLanguage.text(R.string.ui_sleep_timer,"Таймер сна"),UiLanguage.text(R.string.ui_set_up,"Настроить"),R.drawable.quick_sleep,0xFFC2ADFF);
-        pair(WALL,UiLanguage.text(R.string.ui_wallpapers,"Обои"),wallpaper,R.drawable.quick_pic,0xFFA0E9C2,
+        pair(WALL,UiLanguage.text(R.string.ui_wallpapers,"Обои"),"",R.drawable.quick_pic,0xFFA0E9C2,
              UiLanguage.text(R.string.ui_screensavers,"Заставки"),UiLanguage.text(R.string.ui_catalog,"Каталог"),R.drawable.quick_play,0xFFFFCC92);
         pair(REMOTE,UiLanguage.text(R.string.ui_remote,"Пульт"),UiLanguage.text(R.string.ui_buttons,"Кнопки"),R.drawable.quick_remote,0xFFA4CEFF,
              "Android TV",UiLanguage.text(R.string.ui_settings,"Настройки"),R.drawable.quick_device,0xFFC8D6E7);
         divider();
         volume=slider(VOLUME,UiLanguage.text(R.string.ui_volume,"Громкость"),R.drawable.quick_volume);
-        readVolume();
         divider();
         dim=slider(DIM,UiLanguage.text(R.string.ui_wallpaper_dimming,"Затемнение обоев"),R.drawable.quick_dim);
         dim.setMax(WallpaperOptions.LEVELS.length-1);
+    }
+
+    // During exit TvMotion owns the detached card in the window overlay.
+    // Never steal it from a running exit or from a parked settings transition.
+    boolean prepare(int width,int height,int headerBottom) {
+        if (width!=windowWidth || height!=windowHeight || headerBottom!=this.headerBottom
+                || getParent()!=null) return false;
+        if (card.getParent()==this) return true;
+        if (card.getParent()!=null) return false;
+        TvMotion.reset(card);
+        for (ImageView icon : icons) {
+            icon.animate().cancel();
+            icon.setScaleX(1f);
+            icon.setScaleY(1f);
+        }
+        addView(card);
+        setVisibility(VISIBLE);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        parked=false;
+        column=0;
+        adjusting=false;
+        return true;
+    }
+
+    private void setSubtitle(int index,String value) {
+        if (!TextUtils.equals(values[index].getText(),value)) values[index].setText(value);
+    }
+
+    private void refresh(String wallpaper) {
+        setSubtitle(WALL,wallpaper);
+        setSubtitle(WIFI,host.quickNetwork());
+        setSubtitle(HDMI,UiLanguage.text(R.string.ui_inputs,"Входы"));
+        setSubtitle(SCENES,UiLanguage.text(R.string.ui_catalog,"Каталог"));
         readDim();
-
-
+        readVolume();
+        postDelayed(poll,2000);
     }
 
     private void readDim() {
@@ -158,23 +196,24 @@ final class HomeControls extends FrameLayout {
         details=new FutureTask<>(()->{
             int count=HdmiInputs.list(host).size();
             SceneStore store=new SceneStore(host);
-            SceneCatalog.Scene scene=store.forRole(SceneStore.IDLE);
-            String name=store.mode()!=0?SceneStore.modes()[store.mode()]:scene==null?UiLanguage.text(R.string.ui_catalog,"Каталог"):scene.displayTitle();
+            int mode=store.mode();
+            SceneCatalog.Scene scene=mode==0?store.forRole(SceneStore.IDLE):null;
+            String name=mode!=0?SceneStore.modes()[mode]:scene==null?UiLanguage.text(R.string.ui_catalog,"Каталог"):scene.displayTitle();
             host.runOnUiThread(()->{
                 if(!isAttachedToWindow() || generation!=detailsGeneration) return;
-                if(count>0) values[HDMI].setText(host.getString(R.string.quick_hdmi_count,count));
-                values[SCENES].setText(name);
+                if(count>0) setSubtitle(HDMI,host.getString(R.string.quick_hdmi_count,count));
+                setSubtitle(SCENES,name);
             });
             return null;
         });
         new Thread(details,"quick-status").start();
     }
 
-    void show() {
+    void show(String wallpaper) {
+        refresh(wallpaper);
         rows[SETTINGS].requestFocusFromTouch();
         TvMotion.enter(card);
-        post(poll);
-        loadDetails();
+        post(reloadDetails);
     }
 
     View settingsButton() { return rows[SETTINGS]; }
@@ -197,8 +236,7 @@ final class HomeControls extends FrameLayout {
 
     void resumeSettings(String wallpaper) {
         TvMotion.reset(card);
-        if (!TextUtils.equals(values[WALL].getText(),wallpaper)) values[WALL].setText(wallpaper);
-        readDim();
+        refresh(wallpaper);
         setVisibility(VISIBLE);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
@@ -209,7 +247,6 @@ final class HomeControls extends FrameLayout {
             card.animate().alpha(1f).setStartDelay(0).setDuration(SettingsMorph.FOLD_MS)
                     .setInterpolator(new android.view.animation.PathInterpolator(.45f,0f,.65f,1f)).start();
         }
-        postDelayed(poll,SettingsMorph.FOLD_MS+40);
         postDelayed(reloadDetails,SettingsMorph.FOLD_MS+40);
     }
 
@@ -220,6 +257,7 @@ final class HomeControls extends FrameLayout {
         removeCallbacks(poll);
         ++detailsGeneration;
         if(details!=null) details.cancel(true);
+        details=null;
         card.animate().cancel();
     }
 
@@ -260,6 +298,7 @@ final class HomeControls extends FrameLayout {
     }
     private void button(View view,int index,String name,ImageView icon,TextView title,TextView sub,int tint){
         rows[index]=view;
+        icons[index]=icon;
         view.setContentDescription(name);
         view.setFocusable(true);
         view.setDefaultFocusHighlightEnabled(false);
@@ -367,6 +406,7 @@ final class HomeControls extends FrameLayout {
 
     private void fixedVolume(){
         volume.setEnabled(false);
+        volume.setProgress(0);
         setValue(VOLUME,UiLanguage.text(R.string.ui_tv_settings,"Настройки ТВ"));
     }
 

@@ -1,6 +1,7 @@
 package tv.nature.home;
 
 import android.content.Context;
+import android.content.ComponentCallbacks2;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -19,18 +20,61 @@ import android.util.LruCache;
 import android.widget.ImageView;
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Third-party resources and icon decoding must not block remote navigation. */
 final class AppIconLoader {
     private final Context app;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = IdleWorkers.pool(1);
     private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap bitmap) { return bitmap.getByteCount(); }
     };
     private volatile boolean closed;
-    AppIconLoader(Context context) { app = context.getApplicationContext(); }
+    private final int bannerWidth,iconSize,catalogIconSize;
+    AppIconLoader(Context context) {
+        app = context.getApplicationContext();
+        android.util.DisplayMetrics metrics=context.getResources().getDisplayMetrics();
+        int span=Math.max(metrics.widthPixels,metrics.heightPixels);
+        // Six tiles across with headroom for focus and launch transforms.
+        bannerWidth=16*Math.max(16,Math.min(30,(span+79)/80));
+        iconSize=Math.max(160,Math.min(320,span/12));
+        // The small icon occupies 30dp, even when the studio source is a full-size vector.
+        catalogIconSize=Math.max(64,Math.min(160,Math.round(60*metrics.density)));
+    }
+
+    CatalogIndex catalogIndex(Runnable changed) { return new CatalogIndex(app,worker,ui,changed); }
+
+    void afterArtwork(Runnable ready) {
+        worker.execute(()->{
+            if (!closed) ui.post(()->{ if (!closed) ready.run(); });
+        });
+    }
+
+    // The Picture is finished before it crosses threads. Keep just one GPU
+    // texture, without a second full page of pixels in the native heap.
+    @androidx.annotation.RequiresApi(28)
+    void renderPage(android.graphics.Picture drawing,java.util.function.Consumer<Bitmap> ready) {
+        worker.execute(()->{
+            if (closed) return;
+            Bitmap image;
+            try {
+                image=Bitmap.createBitmap(drawing,drawing.getWidth(),drawing.getHeight(),Bitmap.Config.HARDWARE);
+            } catch (RuntimeException | OutOfMemoryError unavailable) {
+                return; // Normal live drawing works without this optional surface.
+            }
+            if (image!=null && !closed) ui.post(()->{ if (!closed) ready.accept(image); });
+        });
+    }
+
+    void trimMemory(int level) {
+        if (level>=ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                (level<ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && level>=ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)) {
+            cache.evictAll();
+            catalog.evictAll();
+        } else if (level==ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            cache.trimToSize(2*1024*1024);
+        }
+    }
 
     void checkShelf(java.util.List<String> packages,java.util.List<String> shown,Runnable changed) {
         worker.execute(()->{
@@ -73,7 +117,7 @@ final class AppIconLoader {
             if (cached != null) return cached;
             Drawable source = packages.getDrawable(pkg, resource, appInfo);
             if (source == null || source.getIntrinsicWidth() <= source.getIntrinsicHeight()) return null;
-            Bitmap bitmap = render(source, 480, 270, true);
+            Bitmap bitmap = render(source, bannerWidth, bannerWidth*9/16, true);
             cache.put(key, bitmap);
             return bitmap;
         } catch (RuntimeException | PackageManager.NameNotFoundException failure) {
@@ -151,9 +195,9 @@ final class AppIconLoader {
         return tv == null ? packages.getLaunchIntentForPackage(pkg) : tv;
     }
 
-    private static Bitmap readIcon(PackageManager packages, ApplicationInfo info, Intent launch,
+    private Bitmap readIcon(PackageManager packages, ApplicationInfo info, Intent launch,
                                    boolean catalog) {
-        int size = catalog ? 160 : 320;
+        int size = catalog ? catalogIconSize : iconSize;
         if (launch != null && launch.getComponent() != null) {
             try {
                 ActivityInfo activity = packages.getActivityInfo(launch.getComponent(), 0);
@@ -190,22 +234,20 @@ final class AppIconLoader {
     private final LruCache<String,CatalogArt> catalog=new LruCache<>(96);
 
     // Two rows on a TV, minus the Settings tile. Use the existing bitmap budget.
-    void preloadCatalog(CatalogPreferences visibility) {
+    void preloadCatalog(CatalogPreferences visibility,java.util.List<CatalogIndex.Entry> entries) {
         worker.execute(() -> {
             if (closed) return;
             try {
                 int remaining=11;
-                for (android.content.pm.ResolveInfo item : MainActivity.installedApps(app)) {
+                for (CatalogIndex.Entry item : entries) {
                     if (closed || remaining == 0) break;
-                    ActivityInfo info=item.activityInfo;
-                    String pkg=info.packageName;
-                    if (visibility.hidden(pkg,item.loadLabel(app.getPackageManager()))) continue;
+                    if (visibility.hidden(item.pkg,item.name)) continue;
                     remaining--;
-                    String key=catalogKey(info);
+                    String key=item.key;
                     if (key==null) continue;
                     CatalogArt known=catalog.get(key);
                     if (known!=null && known.bitmap.get()!=null) continue;
-                    loadArtwork(pkg,key,null);
+                    loadArtwork(item.pkg,key,null);
                 }
             } catch (RuntimeException unavailable) {
                 // A normal catalog open will query PackageManager again.
@@ -217,11 +259,15 @@ final class AppIconLoader {
         if (activity==null || activity.applicationInfo==null) return null;
         ApplicationInfo app=activity.applicationInfo;
         if (app.sourceDir==null) return null;
-        return activity.packageName+":"+activity.name+":"+app.sourceDir+":"+activity.banner+":"+activity.icon;
+        return activity.packageName+":"+activity.name+":"+app.sourceDir+":"+activity.banner+":"+activity.icon
+                +":"+app.banner+":"+app.icon;
     }
 
     void loadCatalogTile(CatalogTile target, String pkg, ActivityInfo activity) {
-        String key=catalogKey(activity);
+        loadIndexedTile(target,pkg,catalogKey(activity));
+    }
+
+    void loadIndexedTile(CatalogTile target,String pkg,String key) {
         CatalogArt previous=key==null ? null : catalog.get(key);
         Bitmap image=previous==null ? null : previous.bitmap.get();
         if (image!=null && !image.isRecycled()) {
@@ -234,6 +280,16 @@ final class AppIconLoader {
 
     private void loadArtwork(String pkg,String key,WeakReference<CatalogTile> view) {
         if (closed) return;
+        // A preload or a previous opening may have completed while this request was queued.
+        CatalogArt known=key==null?null:catalog.get(key);
+        Bitmap cached=known==null?null:known.bitmap.get();
+        if (cached!=null && !cached.isRecycled()) {
+            if (view!=null) ui.post(()->{
+                CatalogTile tile=view.get();
+                if (!closed && tile!=null) tile.show(known.wide?cached:null,known.wide?null:cached,known.color);
+            });
+            return;
+        }
         Bitmap banner = readBanner(pkg);
         Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
         int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);

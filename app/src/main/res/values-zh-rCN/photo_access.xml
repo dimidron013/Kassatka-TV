@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">访问权限受限</string>
+    <string name="photo_access_selection">所选照片和视频</string>
+    <string name="photo_access_change">更改访问权限</string>
+    <string name="photo_access_images">仅限照片</string>
+    <string name="photo_access_videos">仅限视频</string>
+    <string name="photo_access_denied">无法访问照片和视频。请检查应用权限。</string>
+    <string name="photo_import_error">%1$s%2$s</string>
+</resources>

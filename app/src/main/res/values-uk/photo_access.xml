@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">Обмежений доступ</string>
+    <string name="photo_access_selection">Вибрані фото й відео</string>
+    <string name="photo_access_change">Змінити доступ</string>
+    <string name="photo_access_images">Лише фото</string>
+    <string name="photo_access_videos">Лише відео</string>
+    <string name="photo_access_denied">Немає доступу до фото й відео. Перевірте дозволи застосунку.</string>
+    <string name="photo_import_error">%1$s %2$s</string>
+</resources>

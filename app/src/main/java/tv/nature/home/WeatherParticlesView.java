@@ -69,6 +69,6 @@ final class WeatherParticlesView extends View {
             else canvas.drawLine(px, py, px - width * 0.003f,
                     py + height * (0.014f + size[i] * 0.004f), paint);
         }
-        if (!held) postInvalidateOnAnimation();
+        if (!held) postInvalidateDelayed(24);
     }
 }

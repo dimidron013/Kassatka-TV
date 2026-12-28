@@ -21,9 +21,8 @@ import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 
 import java.lang.ref.WeakReference;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -127,6 +126,10 @@ public class RemoteKeyService extends AccessibilityService {
         if (settings != null && settings.activityInfo != null)
             stockHomePackages.remove(settings.activityInfo.packageName);
         AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) {
+            DiagnosticLog.add(this, "Service connection lost before configuration");
+            return;
+        }
         info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         setServiceInfo(info);
         if (isHaier && !hasTimerCompanion) {
@@ -233,7 +236,9 @@ public class RemoteKeyService extends AccessibilityService {
 
     @Override public void onDestroy() {
         volumeWindow.destroy(this);
-        ui.removeCallbacks(startScreensaver);
+        // This handler belongs only to this service. A delayed Home, timer or
+        // shortcut must not outlive the connection that received the key.
+        ui.removeCallbacksAndMessages(null);
         ScreenSaverPrefs.get(this).unregisterOnSharedPreferenceChangeListener(screensaverChanged);
         if (currentService.get() == this) {
             currentService=new WeakReference<>(null);
@@ -496,23 +501,31 @@ public class RemoteKeyService extends AccessibilityService {
             String raw = Settings.Global.getString(getContentResolver(),
                     "tv_timer_power_on_timer_values");
             if (raw == null || !raw.matches("[0-9]{2}:[0-9]{2}")) return;
-            LocalTime scheduled = LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"));
-            LocalTime now = LocalTime.now().withSecond(0).withNano(0);
-            if (!now.equals(scheduled) && !now.equals(scheduled.plusMinutes(1))
-                    && !now.equals(scheduled.plusMinutes(2))) return;
-            String once = LocalDate.now() + "_" + raw;
+            String once = wakeOccurrence(raw, LocalDateTime.now());
+            if (once == null) return;
             if (once.equals(getSharedPreferences("haier_timers", 0)
                     .getString("last_wake_video", ""))) return;
-            getSharedPreferences("haier_timers", 0).edit()
-                    .putString("last_wake_video", once).apply();
             Intent play = new Intent(this, WakeVideoActivity.class);
             play.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             play.putExtra("wake_video_volume", volume);
             startActivity(play);
+            getSharedPreferences("haier_timers", 0).edit()
+                    .putString("last_wake_video", once).apply();
             Log.i("NatureTVKey", "Started Rivendell after Haier power-on timer");
         } catch (RuntimeException error) {
             Log.w("NatureTVKey", "Haier wake video unavailable", error);
         }
+    }
+
+    // The two-minute grace window belongs to the scheduled day even after midnight.
+    static String wakeOccurrence(String raw, LocalDateTime now) {
+        LocalTime scheduled = LocalTime.parse(raw);
+        for (int minutes = 0; minutes <= 2; minutes++) {
+            LocalDateTime candidate = now.minusMinutes(minutes);
+            if (candidate.getHour() == scheduled.getHour() && candidate.getMinute() == scheduled.getMinute())
+                return candidate.toLocalDate() + "_" + raw;
+        }
+        return null;
     }
 
     private boolean isHaierNetflixKey(KeyEvent event) {
@@ -560,6 +573,16 @@ public class RemoteKeyService extends AccessibilityService {
         if (SceneLibraryActivity.closeForTimer() || WallpaperLibraryActivity.closeForTimer() || MainActivity.closeSettingsForTimer())
             ui.postDelayed(() -> haierOverlay.show(), 80);
         else haierOverlay.toggle();
+    }
+
+    void openTimerItem(Intent intent) {
+        try {
+            startActivity(intent);
+        } catch (RuntimeException error) {
+            DiagnosticLog.add(this, "Timer activity failed: " + error.getClass().getSimpleName());
+            Toast.makeText(this, UiLanguage.text(R.string.ui_cannot_open_app,"Не удалось открыть приложение"),
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     void openHaierTimers() {

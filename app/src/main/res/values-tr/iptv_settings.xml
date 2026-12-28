@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">Ülke veya kod (TR)</string>
+    <string name="iptv_no_countries">Ülke bulunamadı</string>
+    <string name="iptv_category_search">Kategori ara</string>
+    <string name="iptv_clear_search">Aramayı temizle</string>
+    <string name="iptv_no_categories">Kategori bulunamadı</string>
+    <string name="iptv_mark_hint">Ana ekranda görmek istediğiniz kanalları yıldızla işaretleyin.</string>
+    <string name="iptv_playlist">M3U çalma listesi</string>
+    <string name="iptv_guide">XMLTV yayın akışı</string>
+    <string name="iptv_intro">DropTV, kendi M3U listeniz veya demoyu seçin.</string>
+    <string name="iptv_drop_loading">DropTV, GitVerse üzerinden yükleniyor… Günlük güncellemeleri kapatabilirsiniz.</string>
+    <string name="iptv_drop_confirm">Liste DropTV ile değiştirilsin ve kaynaklar her gün güncellensin mi? Yalnızca eşleşen favoriler korunur.</string>
+    <string name="iptv_drop_replace">Değiştir</string>
+    <string name="iptv_demo">Şifresiz kanallar · demo</string>
+    <string name="iptv_shelf_hint">Ana ekranda sol üstteki IPTV’ye dokunun veya kanallar görünene kadar kumandada ↑ tuşuna basın.</string>
+    <string name="iptv_favorites">Favori kanallar</string>
+    <string name="iptv_keys">OK ile ★ ekle veya kaldır   ·   ← → ile 10 kanal atla</string>
+    <string name="iptv_search">Kanal, ülke veya kategori</string>
+    <string name="iptv_filters">Filtreler</string>
+    <string name="iptv_country">Ülke</string>
+    <string name="iptv_category">Kategori</string>
+    <string name="iptv_all">Tümü</string>
+    <string name="iptv_unknown">Belirtilmemiş</string>
+    <string name="iptv_hide_failed">Kullanılamayanları gizle</string>
+    <string name="iptv_starred_only">Yalnızca favoriler</string>
+    <string name="iptv_reset">Filtreleri sıfırla</string>
+    <string name="iptv_daily">Günde bir kez güncelle</string>
+    <string name="iptv_failed_hint">Bu filtre, oynatılamayan kanalları gizler.</string>
+    <string name="iptv_prev_page">Önceki sayfa</string>
+    <string name="iptv_next_page">Sonraki sayfa</string>
+    <string name="iptv_no_matches">Kanal bulunamadı</string>
+    <string name="iptv_address_hint">HTTPS adresi girin. HTTP yalnızca yerel IP adresleri için kullanılabilir.</string>
+    <string name="iptv_replace">Yeni kaynak başarıyla yüklendiğinde mevcut kaynağın yerini alır.</string>
+    <string name="iptv_remove">IPTV verilerini sil</string>
+    <string name="iptv_confirm">Çalma listesi, favori kanallar ve yayın akışı bu cihazdan silinsin mi?</string>
+    <string name="iptv_storage">TV depolama alanı</string>
+    <string name="iptv_storage_error">Klasöre erişilemiyor. Android dosya seçicisini kullanın veya bağlantı girin.</string>
+    <string name="iptv_read_error">IPTV verileri okunamadı.</string>
+    <string name="iptv_refresh_error">IPTV güncellenemedi. Bağlantıyı ve kaynak adresini kontrol edin.</string>
+    <string name="iptv_import_error">Veriler yüklenemedi. Kaynağı ve dosya biçimini kontrol edin.</string>
+    <string name="iptv_updated">IPTV verileri güncellendi</string>
+</resources>

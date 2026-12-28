@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_selected_label" translatable="false">%1$s\u0020\u0020\u0020✓</string>
+    <string name="ui_toggle_caption" translatable="false">%1$s\u0020\u0020·\u0020\u0020%2$s</string>
+    <string name="ui_catalog_count" translatable="false">%1$s\u0020\u0020%2$d</string>
+    <string name="ui_app_version" translatable="false">%1$s %2$s</string>
+</resources>

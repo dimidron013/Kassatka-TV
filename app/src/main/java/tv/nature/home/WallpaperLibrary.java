@@ -16,6 +16,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.function.LongSupplier;
 
 final class WallpaperLibrary {
     // Keep the retired slot so existing wallpaper indices and custom wallpaper IDs stay stable.
@@ -32,8 +34,12 @@ final class WallpaperLibrary {
     private static final int RIVENDELL_INDEX = 6;
     private static final long MAX_FILE = 256L * 1024 * 1024;
     private static final long MAX_TOTAL = 768L * 1024 * 1024;
+    private static final long RESERVE = 128L * 1024 * 1024;
+    private static final long SPACE_WINDOW = 4L * 1024 * 1024;
     private static final String KEY = "custom_wallpapers";
     private static final String HIDDEN_KEY = "hidden_builtin_wallpapers";
+    // A previous activity may still be copying a large video when the library is reopened.
+    private static final Object CATALOG_WRITE = new Object();
 
     static final class Entry {
         final String id;
@@ -218,35 +224,54 @@ final class WallpaperLibrary {
         String id = UUID.randomUUID().toString();
         File destination = new File(directory, id + (video ? ".mp4" : ".jpg"));
         try {
-            long copied = 0;
+            long copied;
             try (FileOutputStream out = new FileOutputStream(destination)) {
-                byte[] buffer = new byte[64 * 1024];
-                int length;
-                while ((length = in.read(buffer)) != -1) {
-                    copied += length;
-                    if (copied > MAX_FILE || destination.getUsableSpace() < 128L * 1024 * 1024)
-                        throw new Exception(UiLanguage.text(R.string.ui_storage_full_or_file_exceeds,"Недостаточно места или файл больше 256 МБ"));
-                    out.write(buffer, 0, length);
-                }
+                copied = copyLimited(in, out, expectedBytes, destination::getUsableSpace);
             }
+            // Metadata alone can remain decodable when a USB transfer stops early.
+            if (expectedBytes > 0 && copied != expectedBytes)
+                throw new java.io.IOException(UiLanguage.text(R.string.ui_incomplete_download,"Файл загружен не полностью"));
             if (copied < 1024) throw new Exception(UiLanguage.text(R.string.ui_file_empty_or_too_small,"Файл слишком мал или пуст"));
             validate(destination, video);
             String display = name.replaceAll("(?i)\\.(jpg|jpeg|png|webp|mp4|webm)$", "");
             if (display.length() > 50) display = display.substring(0, 50);
             if (display.trim().isEmpty()) display = UiLanguage.text(R.string.ui_my_wallpapers,"Свои обои");
             Entry entry = new Entry(id, display, video, destination);
-            synchronized (this) {
-                long total = copied;
-                for (Entry old : entries) total += old.file.length();
-                if (total > MAX_TOTAL) throw new Exception(UiLanguage.text(R.string.ui_library_limit_768_mb,"Лимит библиотеки: 768 МБ"));
-                entries.add(entry);
-                persist();
-            }
+            append(entry,copied);
             return entry;
         } catch (Exception error) {
             destination.delete();
             throw error;
         }
+    }
+
+    static long copyLimited(InputStream in, OutputStream out, long expectedBytes, LongSupplier freeBytes)
+            throws java.io.IOException {
+        long copied = 0;
+        long budget = 0;
+        byte[] buffer = new byte[64 * 1024];
+        int length;
+        while ((length = in.read(buffer)) != -1) {
+            if (length == 0 || Thread.currentThread().isInterrupted())
+                throw new java.io.InterruptedIOException(UiLanguage.text(R.string.ui_incomplete_download,"Файл загружен не полностью"));
+            if (copied + length > MAX_FILE) throw storageFull();
+            if (length > budget) {
+                // Charge every block against the last measurement, including short reads from USB.
+                long available = freeBytes.getAsLong() - RESERVE;
+                if (available < length || available < expectedBytes - copied) throw storageFull();
+                budget = Math.min(SPACE_WINDOW, available);
+            }
+            out.write(buffer, 0, length);
+            copied += length;
+            budget -= length;
+        }
+        // A concurrent transfer may have used part of the reserve since the last measurement.
+        if (freeBytes.getAsLong() < RESERVE) throw storageFull();
+        return copied;
+    }
+
+    private static java.io.IOException storageFull() {
+        return new java.io.IOException(UiLanguage.text(R.string.ui_storage_full_or_file_exceeds,"Недостаточно места или файл больше 256 МБ"));
     }
 
     private void validate(File file, boolean video) throws Exception {
@@ -310,14 +335,29 @@ final class WallpaperLibrary {
         }
     }
 
+    private synchronized void append(Entry entry,long copied) throws Exception {
+        synchronized (CATALOG_WRITE) {
+            reload();
+            long total = copied;
+            for (Entry old : entries) total += old.file.length();
+            if (total > MAX_TOTAL) throw new Exception(UiLanguage.text(R.string.ui_library_limit_768_mb,"Лимит библиотеки: 768 МБ"));
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
+            entries.add(entry);
+            persist();
+        }
+    }
+
     synchronized void remove(String id) {
-        for (int i = 0; i < entries.size(); i++) {
-            Entry entry = entries.get(i);
-            if (entry.id.equals(id)) {
-                entries.remove(i);
-                persist();
-                entry.file.delete();
-                return;
+        synchronized (CATALOG_WRITE) {
+            reload();
+            for (int i = 0; i < entries.size(); i++) {
+                Entry entry = entries.get(i);
+                if (entry.id.equals(id)) {
+                    entries.remove(i);
+                    persist();
+                    entry.file.delete();
+                    return;
+                }
             }
         }
     }

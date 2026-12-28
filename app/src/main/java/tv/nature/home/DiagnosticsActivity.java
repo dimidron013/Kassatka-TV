@@ -172,13 +172,13 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
             status.setText(UiLanguage.text(R.string.ui_sending_log_leaving_this_screen,"Отправляем журнал… Выход с экрана не отменит передачу."));
             focus(back);
         } else if (confirming) {
-            status.setText((UiLanguage.text(R.string.ui_send_this_log_to,"Отправить этот журнал на") + " ")+MAILBOX+"?  ·  "+report.body.length+(" " + UiLanguage.text(R.string.ui_bytes,"байт") + "\n")
-                    +UiLanguage.text(R.string.ui_email_retained_for_10_days,"Письмо хранится 10 дней."));
+            status.setText(getString(R.string.ui_send_this_log_to, MAILBOX,
+                    getString(R.string.ui_bytes, report.body.length), getString(R.string.ui_email_retained_for_10_days)));
             focus(primary);
         } else if (result!=null) {
-            status.setText(result.text+(wait>0?("\n" + UiLanguage.text(R.string.ui_retry_in,"Повтор через") + " ")+wait+(" " + UiLanguage.text(R.string.ui_s,"с")):""));
+            status.setText(wait>0 ? getString(R.string.ui_retry_in, result.text, wait, getString(R.string.ui_s)) : result.text);
             if (wait>0) status.postDelayed(refresh,1000);
-        } else status.setText((UiLanguage.text(R.string.ui_recipient,"Получатель —") + " ")+MAILBOX+"  ·  "+report.body.length+(" " + UiLanguage.text(R.string.ui_bytes,"байт")));
+        } else status.setText(getString(R.string.ui_recipient, MAILBOX, getString(R.string.ui_bytes, report.body.length)));
     }
 
     private void primaryAction() {

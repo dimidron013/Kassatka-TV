@@ -8,8 +8,8 @@ android {
         applicationId 'tv.nature.home'
         minSdk 26
         targetSdk 34
-        versionCode 180
-        versionName '4.0'
+        versionCode 193
+        versionName '4.12'
         testInstrumentationRunner 'tv.nature.home.RegressionInstrumentation'
     }
     androidResources { noCompress 'mp4' }
@@ -44,7 +44,55 @@ android {
 }
 
 dependencies {
+    compileOnly 'androidx.annotation:annotation-jvm:1.9.1'
     implementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
+}
+
+// Only the release test JVM gets the agent. The APK never contains JaCoCo.
+apply plugin: 'jacoco'
+tasks.withType(Test).configureEach {
+    jacoco {
+        enabled = name == 'testReleaseUnitTest'
+        includeNoLocationClasses = true
+        includes = ['tv.nature.home.*']
+    }
+}
+jacoco { toolVersion = '0.8.13' }
+def coverageReport = tasks.register('releaseCoverage', JacocoReport) {
+    def releaseTests = tasks.named('testReleaseUnitTest')
+    dependsOn releaseTests
+    executionData releaseTests.get()
+    sourceDirectories.from file('src/main/java')
+    classDirectories.from tasks.named('compileReleaseJavaWithJavac').map { compiler ->
+        compiler.destinationDirectory.get().asFileTree.matching { exclude '**/BuildConfig.class' }
+    }
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+// Keep this upstream of packaging so an incomplete check cannot produce a new release APK.
+def gate = tasks.register('verifyReleaseQuality', Exec) {
+    dependsOn coverageReport, 'lintRelease', 'compileReleaseAndroidTestJavaWithJavac'
+    if (rootProject.findProject(':volume-boot') != null) {
+        dependsOn ':volume-boot:lintRelease', ':volume-boot:compileReleaseAndroidTestJavaWithJavac',
+                  ':volume-boot:assembleRelease'
+    }
+    workingDir rootProject.projectDir
+    def python = System.getenv('KTV_PYTHON') ?: (System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3')
+    commandLine python, '-B', '-X', 'utf8', 'tools/check_android.py', '--release-checks'
+}
+tasks.matching { it.name in ['packageRelease', 'bundleRelease'] }.configureEach {
+    dependsOn gate
+}
+gradle.taskGraph.whenReady { graph ->
+    if ((graph.hasTask(':app:packageRelease') || graph.hasTask(':app:bundleRelease')) &&
+            (!graph.hasTask(gate.get()) || !gradle.startParameter.excludedTaskNames.empty)) {
+        throw new IllegalStateException('Release verification is mandatory. Remove task exclusions.')
+    }
 }

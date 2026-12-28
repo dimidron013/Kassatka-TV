@@ -1,31 +1,44 @@
 # Building Kassatka TV
 
-This tree contains the Android launcher. A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
+This tree contains the Android launcher, version 4.12 (versionCode 193). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
 
 ## Prerequisites
 
-- JDK 17, Gradle 8.13 on PATH and Android SDK command-line tools.
+- JDK 17, Gradle 8.13 on PATH, Python 3.9 or later and Android SDK command-line tools.
 - Install packages with `sdkmanager "platforms;android-34" "build-tools;35.0.0"`. Set `ANDROID_HOME` to your SDK directory.
 - The first build needs access to Gradle plugins, Google Maven, Maven Central and Android platform images used by Robolectric. The checkout does not include a Gradle wrapper or vendored dependencies.
 
 ## Check and build
 
-From the repository root run
+Run the following command at the root of the public Android checkout.
 
 ```sh
-gradle --no-daemon :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+python3 tools/check_android.py --build
 ```
 
-Unit test reports are in `app/build/reports/tests/testDebugUnitTest/`. The lint report is in `app/build/reports/lint-results-release.html`. The output at `app/build/outputs/apk/release/app-release-unsigned.apk` requires signing before installation. Android instrumentation tests and physical remote checks are separate.
+On Windows you can use `python`. If Gradle is outside PATH, set `GRADLE_BIN` to the executable. For an offline build, first populate the Gradle cache and point `ROBOLECTRIC_DIR` at a local directory with the required Robolectric Android JARs.
 
-A maintainer can run the same checks from Actions using the manual Android workflow. It only creates a temporary unsigned artifact. No signing credentials, APK publication or access to the update bucket are needed.
+Before packaging, Gradle runs the release unit tests, JaCoCo coverage, lint, Android instrumentation test compilation, translation checks and host-side tests. The quality limits are in [android-quality.json](tools/android-quality.json). [Known lint warnings](tools/android-lint-known.json) are checked by location and rule. This checkout builds only `:app`.
+
+| Result | Location |
+| --- | --- |
+| Unsigned APK | `app/build/outputs/apk/release/app-release-unsigned.apk` |
+| Unit tests | `app/build/reports/tests/testReleaseUnitTest/index.html` |
+| Coverage | `app/build/reports/jacoco/releaseCoverage/html/index.html` |
+| Lint | `app/build/reports/lint-results-release.html` |
+
+After a successful build, `python3 tools/check_android.py --check-signing-input` checks the current input and APK hashes against the local build record. Rebuild if either changed. Run instrumentation tests and physical remote checks separately.
+
+The [Android workflow](.github/workflows/android-check.yml) runs the same build without signing credentials or publication access.
 
 ## Test installation
 
 Build a debug APK with `gradle :app:assembleDebug` and use a spare device or emulator without an existing copy of the official app. The debug build uses the same application ID, `tv.nature.home`, with a different signature. Keep your existing installation and its data on your main TV.
 
-Self-signed builds cannot use the official signing identity. Automatic updates and technical reporting point to the official endpoints in this tree. For experiments, disable both in Settings → System. If you distribute a fork, configure your own service endpoints, update identity and data disclosures. Keep signing keys outside the repository.
+Self-signed builds cannot use the official signing identity. Automatic updates and technical reporting point to the official endpoints in this tree. For experiments, disable both in Settings → System. An online Home screen can also download the default IPTV playlist for a new empty catalog. If you distribute a fork, configure your own service endpoints, update identity and data disclosures. Keep signing keys outside the repository.
 
 ## Сборка
 
-Установите JDK 17, Gradle 8.13 и Android SDK. Задайте `ANDROID_HOME`. Установите пакеты SDK и запустите команду проверки из раздела выше. Полученный release APK не подписан. Для проверки используйте debug-сборку на отдельном устройстве или эмуляторе. У официального APK и локальной сборки один ID приложения, но разные ключи. Для экспериментов отключите автопроверку обновлений и статистику в «Настройки → Система».
+Для публичной копии нужны JDK 17, Gradle 8.13, Python 3.9 или новее и Android SDK. Задайте `ANDROID_HOME`, установите пакеты SDK из раздела Prerequisites и выполните `python3 tools/check_android.py --build`. В Windows можно использовать `python`. Для первой сборки нужен доступ к репозиториям зависимостей.
+
+Скрипт проверяет тесты, покрытие, предупреждения lint, переводы и компиляцию инструментальных тестов. Результат — неподписанный APK. Проверки на телевизоре выполняются отдельно. Для экспериментов используйте debug-сборку на отдельном устройстве или эмуляторе. У официального APK и локальной сборки один ID приложения, но разные ключи. Ключи храните вне репозитория.

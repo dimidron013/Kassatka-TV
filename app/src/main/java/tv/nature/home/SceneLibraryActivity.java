@@ -23,6 +23,13 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private final ExecutorService videoWorker=Executors.newSingleThreadExecutor();
     private final Map<String,Bitmap> images=new HashMap<>();
     private final Map<String,List<ImageView>> thumbs=new HashMap<>();
+    private static final int THUMB_COUNT=24;
+    private final List<Scene> sceneRows=new ArrayList<>();
+    private final Set<String> wantedThumbs=new HashSet<>();
+    private int thumbStart=-1;
+    private volatile int windowVersion;
+    private final Map<String,Scene> installed=new LinkedHashMap<>();
+    private long freeable;
     private final Handler previewUi=new Handler(Looper.getMainLooper());
     private String heroKey;
     private boolean visible;
@@ -116,24 +123,28 @@ public class SceneLibraryActivity extends LocalizedActivity {
         scroll=new MenuScrollView(this);
         scroll.setFocusable(false);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->updateThumbs());
         rows=new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(dp(3),dp(12),dp(3),dp(5));
         scroll.addView(rows);
         right.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         setContentView(root);
-        try { online=SceneCatalog.parse(store.prefs.getString("catalog","")); }
-        catch (IOException ignored) { }
-        if (getIntent().getBooleanExtra(STORAGE,false)) {
-            storage(null);
-            SceneTransfer request=newTransfer();
-            feed=request;
-            catalogWorker.execute(()->loadPreviews(request,Collections.emptyList(),false,new HashSet<>()));
-        }
-        else {
-            list(null);
-            refresh();
-        }
+        heading.setText(getIntent().getBooleanExtra(STORAGE,false)?R.string.ui_downloads:R.string.ui_screensaver_catalog);
+        message.setText(R.string.ui_checking_catalog);
+        videoWorker.execute(()->{
+            List<Scene> cached=new ArrayList<>();
+            try { cached.addAll(SceneCatalog.parse(store.prefs.getString("catalog",""))); }
+            catch (IOException ignored) { }
+            readStorage(()->{
+                online=cached;
+                if (getIntent().getBooleanExtra(STORAGE,false)) storage(null);
+                else {
+                    list(null);
+                    refresh();
+                }
+            });
+        });
     }
 
     private LinearLayout panel() {
@@ -155,16 +166,73 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private String size(long n) {
         return android.text.format.Formatter.formatFileSize(this,n);
     }
-    private void usage() {
-        long bytes=0;
-        for (Scene s : store.local()) bytes+=s.bytes;
-        space.setText((UiLanguage.text(R.string.ui_downloaded,"Загружено") + " ")+size(bytes)+("   " + UiLanguage.text(R.string.ui_free,"·   Свободно") + " ")+size(getFilesDir().getUsableSpace()));
+    long usableBytes() { return getFilesDir().getUsableSpace(); }
+
+    // Serialized on videoWorker with file writes. Navigation reuses the last complete snapshot.
+    private void readStorage(Runnable ready) {
+        List<Scene> files=store.local();
+        long free=usableBytes();
+        runOnUiThread(()->{
+            if (isFinishing() || isDestroyed()) return;
+            installed.clear();
+            for (Scene s:files) installed.put(s.id,s);
+            space.setText(getString(R.string.scene_storage_summary,size(total(files)),size(free)));
+            ready.run();
+        });
+    }
+
+    private boolean downloaded(Scene s) {
+        Scene local=installed.get(s.id);
+        return local!=null && local.sha.equals(s.sha) && local.bytes==s.bytes;
     }
 
     private void image(ImageView target,Scene s) {
         Bitmap bitmap=images.get(s.previewSha);
         if (bitmap!=null) target.setImageDrawable(new BitmapDrawable(getResources(),bitmap));
         else target.setImageResource(android.R.drawable.ic_media_play);
+    }
+
+    // Keep at most 24 decoded 160x90 thumbnails, including the references held by row views.
+    // The compressed previews on disk are shared with the home wallpaper.
+    private void updateThumbs() {
+        if (!visible || sceneRows.isEmpty() || isFinishing() || isDestroyed()) return;
+        int first=Math.max(0,scroll.getScrollY()/(dp(74)+dp(7))-6);
+        int start=Math.min(first,Math.max(0,sceneRows.size()-THUMB_COUNT));
+        if (start==thumbStart) return;
+        thumbStart=start;
+        wantedThumbs.clear();
+        List<Scene> missing=new ArrayList<>();
+        for (int i=start;i<Math.min(start+THUMB_COUNT,sceneRows.size());i++) {
+            Scene s=sceneRows.get(i);
+            if (wantedThumbs.add(s.previewSha) && !images.containsKey(s.previewSha)) missing.add(s);
+        }
+        for (String key:new ArrayList<>(images.keySet())) {
+            if (wantedThumbs.contains(key)) continue;
+            images.remove(key);
+            List<ImageView> targets=thumbs.get(key);
+            if (targets!=null) for (ImageView t:targets) t.setImageResource(android.R.drawable.ic_media_play);
+        }
+        int version=++windowVersion;
+        if (missing.isEmpty()) return;
+        SceneTransfer cache=newTransfer();
+        videoWorker.execute(()->{
+            for (Scene s:missing) {
+                if (version!=windowVersion) return;
+                try {
+                    Bitmap bitmap=cache.preview(s,false,160);
+                    if (bitmap!=null) runOnUiThread(()->bindThumb(s,bitmap));
+                } catch (IOException ignored) { /* A missing poster does not disable offline playback. */ }
+            }
+        });
+    }
+
+    private void bindThumb(Scene s,Bitmap bitmap) {
+        if (!visible || isFinishing() || isDestroyed() || !wantedThumbs.contains(s.previewSha)
+                || images.containsKey(s.previewSha)) return;
+        images.put(s.previewSha,bitmap);
+        List<ImageView> targets=thumbs.get(s.previewSha);
+        if (targets!=null) for (ImageView t:targets) image(t,s);
+        if (active!=null && active.previewSha.equals(s.previewSha)) showSelected();
     }
 
     private void clearHero() {
@@ -178,8 +246,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
                 || active.previewSha.equals(heroKey)) return;
         clearHero();
         image(hero,active);
-        if (images.containsKey(active.previewSha) || SceneStore.DEFAULT.equals(active.id))
-            previewUi.postDelayed(decodeHero,90);
+        previewUi.postDelayed(decodeHero,90);
     }
 
     // Let fast D-pad movement settle. Only the current selection needs a large bitmap.
@@ -216,16 +283,18 @@ public class SceneLibraryActivity extends LocalizedActivity {
         title.setText(s.displayTitle());
         showSelected();
         String roles="";
-        if (s.ready(this)) {
+        boolean ready=downloaded(s);
+        if (ready) {
             if (getSharedPreferences("MainActivity",0).getInt("wallpaper_index",0)==6 &&
                     !getSharedPreferences("MainActivity",0).getBoolean("auto_weather_wallpaper",false) &&
                     s.id.equals(store.selected(SceneStore.HOME))) roles+=(UiLanguage.text(R.string.ui_wallpaper,"Фон") + "  ");
             if (s.id.equals(store.selected(SceneStore.IDLE)) && store.mode()==0) roles+=(UiLanguage.text(R.string.ui_screensaver,"Заставка") + "  ");
             if (s.id.equals(store.selected(SceneStore.WAKE))) roles+=UiLanguage.text(R.string.ui_alarm,"Будильник");
         }
-        info.setText(String.format(Locale.ROOT,"%d:%02d",s.seconds/60,s.seconds%60)
-                +"   ·   "+size(s.bytes)+"   ·   "+(s.audio?UiLanguage.text(R.string.ui_with_sound,"Со звуком"):UiLanguage.text(R.string.ui_muted,"Без звука"))
-                +"\n"+(roles.isEmpty()?(s.ready(this)?UiLanguage.text(R.string.ui_downloaded_to_tv,"Скачано на ТВ"):UiLanguage.text(R.string.ui_available_to_download,"Доступно для загрузки")):roles));
+        info.setText(getString(R.string.scene_details_summary,
+                String.format(Locale.ROOT,"%d:%02d",s.seconds/60,s.seconds%60),size(s.bytes),
+                getString(s.audio?R.string.ui_with_sound:R.string.ui_muted),
+                roles.isEmpty()?getString(ready?R.string.ui_downloaded_to_tv:R.string.ui_available_to_download):roles));
     }
     private int pageDepth=-1;
     private void clear(String caption) {
@@ -241,6 +310,8 @@ public class SceneLibraryActivity extends LocalizedActivity {
         heading.setText(caption);
         rows.removeAllViews();
         thumbs.clear();
+        sceneRows.clear();
+        thumbStart=-1;
         scroll.scrollTo(0,0);
     }
     private LinearLayout backRow(Runnable action) {
@@ -258,8 +329,9 @@ public class SceneLibraryActivity extends LocalizedActivity {
             if (focus && scene!=null) select(scene);
             else if (focus && storage && !details && !confirmBulk) storageSummary();
         });
-        r.setOnClickListener(v -> action.run());
+        r.setOnClickListener(v -> { if (!cleaning) action.run(); });
         if (scene!=null) {
+            sceneRows.add(scene);
             ImageView thumb=new ImageView(this);
             thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image(thumb,scene);
@@ -292,16 +364,15 @@ public class SceneLibraryActivity extends LocalizedActivity {
         storage=false;
         details=confirm=false;
         clear(UiLanguage.text(R.string.ui_screensaver_catalog,"Каталог заставок"));
-        usage();
         Map<String,Scene> all=new LinkedHashMap<>();
         for (Scene s:online) all.put(s.id,s);
-        for (Scene s:store.local()) if (!all.containsKey(s.id)) all.put(s.id,s);
+        for (Scene s:installed.values()) all.putIfAbsent(s.id,s);
         newIds.addAll(SceneNews.unread(store.prefs));
         SceneNews.seen(store.prefs,all.keySet());
         View initial=null;
         active=null;
         for (Scene s:all.values()) {
-            String state=s.ready(this)?UiLanguage.text(R.string.ui_on_tv,"На ТВ"):store.installed(s.id)!=null?UiLanguage.text(R.string.ui_update,"Обновить"):
+            String state=downloaded(s)?UiLanguage.text(R.string.ui_on_tv,"На ТВ"):installed.containsKey(s.id)?UiLanguage.text(R.string.ui_update,"Обновить"):
                     (newIds.contains(s.id)?(UiLanguage.text(R.string.ui_new,"Новинка ·") + " "):"")+size(s.bytes);
             View v=row(s.displayTitle(),state,s,()->actions(s));
             v.setTag(s.id);
@@ -319,9 +390,10 @@ public class SceneLibraryActivity extends LocalizedActivity {
         View back=backRow(this::finish);
         focus("@back".equals(wanted)?back:"@memory".equals(wanted)?memory:
                 "@refresh".equals(wanted)||initial==null?reload:initial);
+        updateThumbs();
     }
 
-    private static long total(List<Scene> scenes) {
+    private static long total(Collection<Scene> scenes) {
         long n=0;
         for (Scene s:scenes) n+=s.bytes;
         return n;
@@ -339,8 +411,8 @@ public class SceneLibraryActivity extends LocalizedActivity {
         clearHero();
         hero.setVisibility(View.GONE);
         title.setText(UiLanguage.text(R.string.ui_screensaver_storage,"Память заставок"));
-        List<Scene> files=store.local();
-        long used=total(files), freeable=total(store.removable());
+        Collection<Scene> files=installed.values();
+        long used=total(files);
         occupied.setText(size(used));
         meter.removeAllViews();
         segment(used-freeable,retained.getCurrentTextColor());
@@ -358,15 +430,16 @@ public class SceneLibraryActivity extends LocalizedActivity {
         storage=true;
         details=confirm=confirmBulk=false;
         clear(UiLanguage.text(R.string.ui_downloads,"Скачанные заставки"));
-        usage();
+        freeable=total(store.removable(installed.values()));
         storageSummary();
-        View target=row(UiLanguage.text(R.string.ui_clear_unused_videos,"Очистить неиспользуемые"),size(total(store.removable())),null,this::askClear);
-        for (Scene s:store.local()) {
+        View target=row(UiLanguage.text(R.string.ui_clear_unused_videos,"Очистить неиспользуемые"),size(freeable),null,this::askClear);
+        for (Scene s:installed.values()) {
             View item=row(s.displayTitle(),size(s.bytes),s,()->actions(s));
             if (s.id.equals(wanted)) target=item;
         }
         backRow(this::leaveStorage);
         focus(target);
+        updateThumbs();
     }
 
     private void leaveStorage() {
@@ -375,7 +448,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
     }
 
     private void askClear() {
-        List<Scene> approved=store.removable();
+        List<Scene> approved=store.removable(installed.values());
         if (approved.isEmpty()) {
             message.setText(UiLanguage.text(R.string.ui_no_unused_screensavers,"Нет неиспользуемых заставок."));
             return;
@@ -399,8 +472,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
             hero.setVisibility(View.GONE);
             videoWorker.execute(()->{
                 long freed=store.clearUnused(approved);
-                runOnUiThread(()->{
-                    if (isFinishing() || isDestroyed()) return;
+                readStorage(()->{
                     cleaning=false;
                     storage(null);
                     message.setText(getString(freed==total(approved)
@@ -421,11 +493,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         SceneTransfer request=newTransfer();
         if (feed!=null) feed.cancelled=true;
         feed=request;
-        List<Scene> cached=new ArrayList<>(online);
-        Set<String> loaded=new HashSet<>(images.keySet());
         catalogWorker.execute(()->{
-            loadPreviews(request,cached,false,loaded);
-            if (request.cancelled) return;
             List<Scene> fetched=null;
             try { fetched=request.catalog(); }
             catch (Exception e) { DiagnosticLog.add(this,"Scene catalog "+e.getClass().getSimpleName()); }
@@ -445,30 +513,19 @@ public class SceneLibraryActivity extends LocalizedActivity {
                             ?UiLanguage.text(R.string.ui_no_new_videos,"Новых роликов в каталоге нет"):UiLanguage.text(R.string.ui_ok_for_actions,"OK — открыть действия"));
                 }
             });
-            if (fresh!=null) loadPreviews(request,fresh,true,loaded);
+            if (fresh!=null) loadPreviews(request,fresh);
         });
     }
 
-    private void loadPreviews(SceneTransfer request,List<Scene> scenes,boolean download,Set<String> loaded) {
-        Map<String,Scene> files=new LinkedHashMap<>();
-        for (Scene s : scenes) files.put(s.previewSha,s);
-        for (Scene s : store.local()) files.putIfAbsent(s.previewSha,s);
-        if (download) runOnUiThread(()->{
-            if (request==feed && !isFinishing() && !isDestroyed()) images.keySet().retainAll(files.keySet());
-        });
-        for (Scene s : files.values()) {
+    private void loadPreviews(SceneTransfer request,List<Scene> scenes) {
+        for (Scene s : scenes) {
             if (request.cancelled) return;
-            if (loaded.contains(s.previewSha)) continue;
+            if (SceneTransfer.previewFile(this,s).isFile()) continue;
             try {
-                Bitmap b=request.preview(s,download && scenes.contains(s),160);
+                Bitmap b=request.preview(s,true,160);
                 if (b==null) continue;
-                loaded.add(s.previewSha);
                 runOnUiThread(()->{
-                    if (isFinishing() || isDestroyed() || request!=feed) return;
-                    images.put(s.previewSha,b);
-                    List<ImageView> targets=thumbs.get(s.previewSha);
-                    if (targets!=null) for (ImageView thumb:targets) image(thumb,s);
-                    if (active!=null && active.previewSha.equals(s.previewSha)) showSelected();
+                    if (request==feed) bindThumb(s,b);
                 });
             } catch (Exception ignored) { /* A missing poster does not disable offline playback. */ }
         }
@@ -479,10 +536,9 @@ public class SceneLibraryActivity extends LocalizedActivity {
         confirm=false;
         clear(UiLanguage.text(R.string.ui_actions,"Действия"));
         select(s);
-        usage();
         message.setText("");
-        Scene local=store.installed(s.id);
-        if (!s.ready(this)) {
+        Scene local=installed.get(s.id);
+        if (!downloaded(s)) {
             row(local==null?UiLanguage.text(R.string.ui_download,"Скачать"):UiLanguage.text(R.string.ui_update_video,"Обновить видео"),size(s.bytes),null,()->download(s,false));
             if (local==null) row(UiLanguage.text(R.string.ui_download_and_watch,"Скачать и посмотреть"),size(s.bytes),null,()->download(s,true));
         }
@@ -502,9 +558,22 @@ public class SceneLibraryActivity extends LocalizedActivity {
         focus(rows.getChildAt(0));
     }
     private void assign(Scene s,String role) {
-        if (!s.ready(this)) {returnToList(s.id);return;}
-        store.assign(role,s);
-        if (SceneStore.HOME.equals(role)) MainActivity.wallpaperSelectionChanged();
+        cleaning=true;
+        videoWorker.execute(()->{
+            boolean assigned=store.assign(role,s);
+            if (assigned && SceneStore.HOME.equals(role)) runOnUiThread(MainActivity::wallpaperSelectionChanged);
+            if (!assigned) {
+                readStorage(()->{cleaning=false;returnToList(s.id);});
+                return;
+            }
+            runOnUiThread(()->{
+                if (isFinishing() || isDestroyed()) return;
+                cleaning=false;
+                showAssignment(role);
+            });
+        });
+    }
+    private void showAssignment(String role) {
         select(active);
         message.setText(SceneStore.HOME.equals(role)?UiLanguage.text(R.string.ui_wallpaper_selected_weather_scenes_off,"Фон выбран. Погодный пейзаж выключен.")
                 :SceneStore.IDLE.equals(role)?(ScreenSaverPrefs.minutes(this)==0?
@@ -517,11 +586,17 @@ public class SceneLibraryActivity extends LocalizedActivity {
         message.setText(UiLanguage.text(R.string.ui_selected_video_will_be_replaced,"Если ролик выбран, его заменит Ривенделл или статичный пейзаж."));
         View no=row(UiLanguage.text(R.string.ui_keep,"Оставить"),"",null,()->actions(listed));
         row(UiLanguage.text(R.string.ui_delete,"Удалить"),size(local.bytes),null,()->{
-            boolean currentBackground = local.id.equals(store.selected(SceneStore.HOME));
-            boolean ok=store.remove(local);
-            if (ok && currentBackground) MainActivity.wallpaperSelectionChanged();
-            returnToList(local.id);
-            message.setText(ok?UiLanguage.text(R.string.ui_video_removed,"Ролик удалён с ТВ"):UiLanguage.text(R.string.ui_cannot_delete_video,"Не удалось удалить ролик"));
+            cleaning=true;
+            videoWorker.execute(()->{
+                boolean currentBackground=local.id.equals(store.selected(SceneStore.HOME));
+                boolean ok=store.remove(local);
+                if (ok && currentBackground) runOnUiThread(MainActivity::wallpaperSelectionChanged);
+                readStorage(()->{
+                    cleaning=false;
+                    returnToList(local.id);
+                    message.setText(ok?R.string.ui_video_removed:R.string.ui_cannot_delete_video);
+                });
+            });
         });
         focus(no);
     }
@@ -543,8 +618,8 @@ public class SceneLibraryActivity extends LocalizedActivity {
                 if (!job.cancelled) DiagnosticLog.add(this,"Scene download "+e.getClass().getSimpleName());
             }
             String error=problem;
-            runOnUiThread(()->{
-                if (job!=transfer || isFinishing() || isDestroyed()) return;
+            readStorage(()->{
+                if (job!=transfer) return;
                 transfer=null;
                 actions(s);
                 if (error!=null) message.setText(error);
@@ -568,6 +643,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
     @Override protected void onStart() {
         super.onStart();
         visible=true;
+        updateThumbs();
         showSelected();
         current=new WeakReference<>(this);
         MainActivity.setSceneLibraryVisible(true);
@@ -575,6 +651,14 @@ public class SceneLibraryActivity extends LocalizedActivity {
     @Override protected void onStop() {
         visible=false;
         clearHero();
+        windowVersion++;
+        thumbStart=-1;
+        for (String key:images.keySet()) {
+            List<ImageView> targets=thumbs.get(key);
+            if (targets!=null) for (ImageView thumb:targets)
+                thumb.setImageResource(android.R.drawable.ic_media_play);
+        }
+        images.clear();
         if (current.get()==this) {
             current.clear();
             MainActivity.setSceneLibraryVisible(false);

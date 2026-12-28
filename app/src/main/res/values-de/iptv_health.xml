@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">Quelle antwortet</string>
+    <string name="iptv_http">HTTP-Fehler %1$d</string>
+    <string name="iptv_denied">Zugriff verweigert · %1$d</string>
+    <string name="iptv_gone">URL nicht verfügbar · %1$d</string>
+    <string name="iptv_redirect">Weiterleitung</string>
+    <string name="iptv_tls">TLS-Fehler</string>
+    <string name="iptv_timeout">Zeitüberschreitung</string>
+    <string name="iptv_dns">Server nicht gefunden</string>
+    <string name="iptv_network">Verbindungsfehler</string>
+    <string name="iptv_policy">URL nicht zulässig</string>
+    <string name="iptv_format">Unbekanntes Format</string>
+    <string name="iptv_decoder">Codec nicht unterstützt</string>
+    <string name="iptv_drm">Geschützter Stream</string>
+    <string name="iptv_check_favorites">Lieblingssender prüfen</string>
+    <string name="iptv_check_hint">Quellen werden ohne Wiedergabe geprüft. Mit Zurück abbrechen.</string>
+    <string name="iptv_check_summary">%1$d von %2$d antworten · %3$d über Ersatzquelle</string>
+    <string name="iptv_check_again">Erneut prüfen</string>
+    <string name="iptv_check_progress">Prüfe %1$d von %2$d</string>
+    <string name="iptv_backup">Ersatzquelle</string>
+    <string name="iptv_backup_loading">Teste Ersatzquelle</string>
+    <string name="iptv_retry_short">OK für neuen Versuch</string>
+    <string name="iptv_sources_count">Ersatzquellen · %1$d</string>
+    <string name="iptv_use_backup">Zur Ersatzquelle wechseln</string>
+    <string name="iptv_no_backups">Keine Ersatzquellen</string>
+    <string name="iptv_use_ratings">Quellenbewertungen nutzen</string>
+    <string name="iptv_ratings_available">Daten verfügbar</string>
+    <string name="iptv_ratings_local">Lokale Auswahl</string>
+</resources>

@@ -7,10 +7,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -64,6 +61,9 @@ final class WatchNext {
     }
 
     static final class Item {
+        // The same item is reused by both rows. A refreshed provider record, even with
+        // the same numeric ID, must not inherit stale art or retain URLs as cache keys.
+        final Object artKey=new Object();
         final String id, pkg, name, source, image;
         final String section;
         final String alternateImage;
@@ -222,26 +222,11 @@ final class WatchNext {
             }
             String local=MediaServer.EMBY.origin(c);
             if (!imageAllowed(address,pkg,local)) return null;
-            int limit=3*1024*1024;
-            try (MediaResponse response=MediaResponse.open(local,address,null,2600,3500);
-                 ByteArrayOutputStream bytes=new ByteArrayOutputStream()) {
-                if (response.status!=200 || response.length>limit || response.stream==null) return null;
-                InputStream input=response.stream;
-                byte[] block=new byte[8192];
-                for(int n;(n=input.read(block))!=-1;) {
-                    if (bytes.size()+n>limit) return null;
-                    bytes.write(block,0,n);
-                }
-                byte[] data=bytes.toByteArray();
-                BitmapFactory.Options size=new BitmapFactory.Options();
-                size.inJustDecodeBounds=true;
-                BitmapFactory.decodeByteArray(data,0,data.length,size);
-                if (size.outWidth<=0 || size.outHeight<=0 || size.outWidth>8192 || size.outHeight>8192) return null;
-                size.inSampleSize=1;
-                while(size.outWidth/size.inSampleSize>960 || size.outHeight/size.inSampleSize>720)
-                    size.inSampleSize*=2;
-                size.inJustDecodeBounds=false;
-                return BitmapFactory.decodeByteArray(data,0,data.length,size);
+            try (MediaResponse response=MediaResponse.open(local,address,null,2600,3500)) {
+                android.util.DisplayMetrics metrics=c.getResources().getDisplayMetrics();
+                int width=Math.max(320,Math.min(960,metrics.widthPixels/4));
+                int height=Math.max(180,Math.min(540,Math.round(135*metrics.density)));
+                return ShelfArtwork.decode(response,3*1024*1024,8192,8192,width,height,EmbyResume.CLIENT.equals(pkg));
             }
         } catch (Exception unavailable) { return null; }
     }

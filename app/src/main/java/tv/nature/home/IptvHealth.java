@@ -1,0 +1,280 @@
+package tv.nature.home;
+
+import android.content.Context;
+import android.net.Uri;
+
+import androidx.media3.common.C;
+import androidx.media3.common.ParserException;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.util.UriUtil;
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist;
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist;
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylist;
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateException;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import javax.net.ssl.SSLException;
+
+/** On-demand transport check. Only playback can confirm a decoded frame. */
+@androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
+final class IptvHealth {
+    static final int MAX_MANIFEST=256*1024;
+    private static final byte[] REJECTED_SIZE=new byte[0];
+    private static final int FAST_MS=3000, RETRY_MS=6500;
+    private static final Result OK=new Result(0,0);
+    private static final Result FORMAT=new Result(R.string.iptv_format,0);
+
+    static final class Result {
+        final int reason,http;
+        Result(int reason,int http) {this.reason=reason;this.http=http;}
+        String text(Context c) {
+            if (reason==0) return c.getString(R.string.iptv_ok_source);
+            return http==0 ? c.getString(reason) : c.getString(reason,http);
+        }
+    }
+
+    static Result failure(Throwable error) {
+        int reason=R.string.iptv_network;
+        for (int depth=0;error!=null && depth<16;depth++,error=error.getCause()) {
+            if (error instanceof IptvDataSource.HttpFailure status) {
+                int id=switch(status.status) {
+                    case 301,302,303,307,308 -> R.string.iptv_redirect;
+                    case 401,403,451 -> R.string.iptv_denied;
+                    case 404,410 -> R.string.iptv_gone;
+                    case 200,204,206 -> R.string.iptv_format;
+                    default -> R.string.iptv_http;
+                };
+                return new Result(id,status.status);
+            }
+            if (error instanceof IptvDataSource.Blocked) return new Result(R.string.iptv_policy,0);
+            if (error instanceof UnknownHostException) return new Result(R.string.iptv_dns,0);
+            if (error instanceof SocketTimeoutException) return new Result(R.string.iptv_timeout,0);
+            if (error instanceof SSLException || error instanceof CertificateException)
+                return new Result(R.string.iptv_tls,0);
+            if (error instanceof ParserException) return FORMAT;
+            if (error instanceof PlaybackException playback) {
+                int code=playback.errorCode;
+                if (code==PlaybackException.ERROR_CODE_TIMEOUT ||
+                        code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)
+                    reason=R.string.iptv_timeout;
+                else if (code==PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED ||
+                        code==PlaybackException.ERROR_CODE_IO_NO_PERMISSION)
+                    reason=R.string.iptv_policy;
+                else if (code==PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE ||
+                        code>=PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED &&
+                                code<=PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
+                    reason=R.string.iptv_format;
+                else if (code>=PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
+                        code<=PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED)
+                    reason=R.string.iptv_decoder;
+                else if (code>=PlaybackException.ERROR_CODE_DRM_UNSPECIFIED &&
+                        code<=PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED)
+                    reason=R.string.iptv_drm;
+            }
+        }
+        return new Result(reason,0);
+    }
+
+    interface Source {
+        InputStream open(String origin,String url,int timeout,String[] headers) throws IOException;
+    }
+
+    private final String origin;
+    private final Source source;
+    private final long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(16);
+    private boolean retried;
+
+    private IptvHealth(String url,Source source) {
+        this.origin=IptvDataSource.origin(url);
+        this.source=source;
+    }
+
+    static Result check(String url) {
+        return check(url,(origin,address,timeout,headers)->{
+            MediaResponse response=IptvDataSource.get(origin,address,timeout,timeout,headers);
+            return new FilterInputStream(response.stream) {
+                @Override public void close() throws IOException {response.close();}
+            };
+        });
+    }
+
+    static Result check(String url,Source source) {
+        String address=IptvParser.url(url);
+        if (address==null) return new Result(R.string.iptv_policy,0);
+        try {
+            return new IptvHealth(address,source).playlist(address,null);
+        } catch (IOException failed) {
+            return failure(failed);
+        } catch (RuntimeException malformed) {
+            return FORMAT;
+        }
+    }
+
+    private int budget() throws IOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        long remaining=TimeUnit.NANOSECONDS.toMillis(deadline-System.nanoTime());
+        if (remaining<=0) throw new SocketTimeoutException();
+        return (int)Math.min(retried?RETRY_MS:FAST_MS,remaining);
+    }
+
+    private interface Read<T> {
+        T from(InputStream in) throws IOException;
+    }
+
+    // Timeouts, temporary non-HLS responses and a moving live window share
+    // one recovery attempt and the original deadline, including all variants.
+    private boolean retry() {
+        if (retried) return false;
+        retried=true;
+        return true;
+    }
+
+    private <T> T fetch(String address,Read<T> read,String... headers) throws IOException {
+        if (!IptvDataSource.allowed(origin,address)) throw new IptvDataSource.Blocked();
+        while (true) {
+            int timeout=budget();
+            boolean complete=false;
+            try (InputStream in=source.open(origin,address,timeout,headers)) {
+                budget();
+                T value=read.from(in);
+                complete=true;
+                budget();
+                return value;
+            } catch (SocketTimeoutException slow) {
+                if (complete || !retry()) throw slow;
+            }
+        }
+    }
+
+    static String prefix(byte[] buf,int length) {
+        return new String(buf,0,Math.min(length,16),StandardCharsets.UTF_8).replace("\ufeff","").trim();
+    }
+
+    interface Budget {void check() throws IOException;}
+
+    static byte[] manifest(InputStream in,Budget limit) throws IOException {
+        byte[] buf=new byte[4096];
+        int n=0;
+        while (n<16) {
+            limit.check();
+            int read=in.read(buf,n,16-n);
+            if (read<=0) break;
+            n+=read;
+        }
+        if (!prefix(buf,n).startsWith("#EXTM3U")) return Arrays.copyOf(buf,n);
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        data.write(buf,0,n);
+        while (true) {
+            limit.check();
+            int read=in.read(buf,0,Math.min(buf.length,MAX_MANIFEST-data.size()+1));
+            if (read<0) break;
+            if (read==0 || data.size()+read>MAX_MANIFEST) return REJECTED_SIZE;
+            data.write(buf,0,read);
+        }
+        return data.toByteArray();
+    }
+
+    private byte[] document(String url,boolean refresh) throws IOException {
+        String[] headers=refresh ? new String[]{"Accept-Encoding","identity","Cache-Control","no-cache"}
+                : new String[]{"Accept-Encoding","identity"};
+        return fetch(url,in->manifest(in,this::budget),headers);
+    }
+
+    private HlsPlaylist parse(String url,HlsMultivariantPlaylist master,byte[] bytes) throws IOException {
+        budget();
+        HlsPlaylistParser parser=master==null ? new HlsPlaylistParser() : new HlsPlaylistParser(master,null);
+        return parser.parse(Uri.parse(url),new ByteArrayInputStream(bytes));
+    }
+
+    private Result playlist(String url,HlsMultivariantPlaylist master) throws IOException {
+        byte[] bytes=document(url,false);
+        String header=prefix(bytes,bytes.length);
+        if (!header.startsWith("#EXTM3U")) {
+            String path=Uri.parse(url).getPath();
+            path=path==null ? "" : path.toLowerCase(Locale.ROOT);
+            if (master==null && !path.endsWith(".m3u8") && !path.endsWith(".m3u"))
+                return bytes.length==0 || header.startsWith("<") || header.startsWith("{") ? FORMAT : OK;
+            if (bytes==REJECTED_SIZE || !retry()) return FORMAT;
+            bytes=document(url,true);
+            if (!prefix(bytes,bytes.length).startsWith("#EXTM3U")) return FORMAT;
+        }
+        HlsPlaylist parsed=parse(url,master,bytes);
+        if (parsed instanceof HlsMultivariantPlaylist variants) {
+            if (master!=null || variants.variants.isEmpty()) return FORMAT;
+            // A single offline quality should not mark the entire station unavailable.
+            Result last=FORMAT;
+            for (int i=0;i<Math.min(2,variants.variants.size());i++) {
+                budget();
+                try {
+                    last=playlist(variants.variants.get(i).url.toString(),variants);
+                    if (last.reason==0) return last;
+                } catch (IOException failed) {
+                    if (failed instanceof InterruptedIOException && !(failed instanceof SocketTimeoutException))
+                        throw failed;
+                    last=failure(failed);
+                }
+            }
+            return last;
+        }
+        if (!(parsed instanceof HlsMediaPlaylist media)) return FORMAT;
+        HlsMediaPlaylist.SegmentBase part=latest(media);
+        if (part==null) return FORMAT;
+        try {
+            return segment(url,part);
+        } catch (IptvDataSource.HttpFailure missing) {
+            if ((missing.status!=404 && missing.status!=410) || media.hasEndTag ||
+                    media.playlistType==HlsMediaPlaylist.PLAYLIST_TYPE_VOD || !retry()) throw missing;
+            // A live segment can leave the window between reading the list and the GET.
+            // Reload only this rendition and require a different resource or byte range.
+            if (!(parse(url,master,document(url,true)) instanceof HlsMediaPlaylist fresh)) return FORMAT;
+            HlsMediaPlaylist.SegmentBase next=latest(fresh);
+            if (next==null || (part.byteRangeOffset==next.byteRangeOffset &&
+                    UriUtil.resolve(url,part.url).equals(UriUtil.resolve(url,next.url)))) throw missing;
+            return segment(url,next);
+        }
+    }
+
+    private static HlsMediaPlaylist.SegmentBase latest(HlsMediaPlaylist media) {
+        for (int i=media.segments.size()-1;i>=0;i--) {
+            HlsMediaPlaylist.Segment segment=media.segments.get(i);
+            if (!segment.hasGapTag) return segment;
+        }
+        for (int i=media.trailingParts.size()-1;i>=0;i--) {
+            HlsMediaPlaylist.Part part=media.trailingParts.get(i);
+            if (!part.isPreload && !part.hasGapTag) return part;
+        }
+        return null;
+    }
+
+    static boolean allowedSegment(String origin,String base,HlsMediaPlaylist.SegmentBase part) {
+        return IptvDataSource.allowed(origin,UriUtil.resolve(base,part.url)) &&
+                (part.fullSegmentEncryptionKeyUri==null || IptvDataSource.allowed(origin,
+                        UriUtil.resolve(base,part.fullSegmentEncryptionKeyUri))) &&
+                (part.initializationSegment==null || IptvDataSource.allowed(origin,
+                        UriUtil.resolve(base,part.initializationSegment.url)));
+    }
+
+    private Result segment(String base,HlsMediaPlaylist.SegmentBase part) throws IOException {
+        if (part.drmInitData!=null) return new Result(R.string.iptv_drm,0);
+        if (!allowedSegment(origin,base,part)) throw new IptvDataSource.Blocked();
+        String url=UriUtil.resolve(base,part.url);
+        String[] headers=part.byteRangeLength==C.LENGTH_UNSET ?
+                new String[]{"Accept-Encoding","identity"} :
+                new String[]{"Accept-Encoding","identity","Range","bytes="+part.byteRangeOffset+"-"+part.byteRangeOffset};
+        int first=fetch(url,InputStream::read,headers);
+        if (first<0 || (first=='<' && part.fullSegmentEncryptionKeyUri==null)) return FORMAT;
+        return OK;
+    }
+}

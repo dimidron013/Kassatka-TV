@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">Kaynak yanıt verdi</string>
+    <string name="iptv_http">HTTP hatası %1$d</string>
+    <string name="iptv_denied">Erişim reddedildi · %1$d</string>
+    <string name="iptv_gone">Adres kullanılamıyor · %1$d</string>
+    <string name="iptv_redirect">Yönlendirme</string>
+    <string name="iptv_tls">TLS hatası</string>
+    <string name="iptv_timeout">Zaman aşımı</string>
+    <string name="iptv_dns">Sunucu bulunamadı</string>
+    <string name="iptv_network">Bağlantı hatası</string>
+    <string name="iptv_policy">Adrese izin verilmiyor</string>
+    <string name="iptv_format">Bilinmeyen biçim</string>
+    <string name="iptv_decoder">Kodek desteklenmiyor</string>
+    <string name="iptv_drm">Korumalı yayın</string>
+    <string name="iptv_check_favorites">Favori kanalları kontrol et</string>
+    <string name="iptv_check_hint">Kaynaklar oynatılmadan kontrol ediliyor. Durdurmak için Geri tuşuna basın.</string>
+    <string name="iptv_check_summary">Yanıt veren %1$d / %2$d · yedek üzerinden %3$d</string>
+    <string name="iptv_check_again">Tekrar kontrol et</string>
+    <string name="iptv_check_progress">Kontrol ediliyor %1$d / %2$d</string>
+    <string name="iptv_backup">Yedek</string>
+    <string name="iptv_backup_loading">Yedek kaynak deneniyor</string>
+    <string name="iptv_retry_short">Tekrar denemek için OK</string>
+    <string name="iptv_sources_count">Yedek kaynaklar · %1$d</string>
+    <string name="iptv_use_backup">Yedek kaynağa geç</string>
+    <string name="iptv_no_backups">Yedek kaynak yok</string>
+    <string name="iptv_use_ratings">Kaynak puanlarını kullan</string>
+    <string name="iptv_ratings_available">Puanlar mevcut</string>
+    <string name="iptv_ratings_local">Yerel seçim</string>
+</resources>

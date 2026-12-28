@@ -207,13 +207,13 @@ final class SettingsPanel extends ContextWrapper {
 
     private final Runnable prepareHome = () -> {
         if (closed || setup!=null || page>=0 || staged!=null || !options.isShown()
-                || spareRows.size()<7 || spareCategories.size()<2) return;
+                || spareRows.size()<8 || spareCategories.size()<2) return;
         staged=newScroller();
         staged.setVisibility(View.INVISIBLE);
         SettingsList list=(SettingsList)staged.getChildAt(0);
         String city=prefs().getString("weather_city","");
         String[] labels={getString(R.string.ui_wallpapers),getString(R.string.ui_app_visibility),
-                weatherLabel(city),sceneLabel(),getString(R.string.ui_continue_watching),
+                weatherLabel(city),sceneLabel(),getString(R.string.ui_continue_watching),"IPTV",
                 reflectionLabel(),getString(R.string.ui_back)};
         java.util.Iterator<TextView> rows=spareRows.iterator();
         for (String text : labels) {
@@ -225,7 +225,7 @@ final class SettingsPanel extends ContextWrapper {
         bindCategory(place,getString(R.string.ui_weather_city),city.isEmpty()?getString(R.string.ui_select_268):city);
         bindCategory(jump,getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())));
         list.addView(place,2,compactParams());
-        list.addView(jump,6,compactParams());
+        list.addView(jump,7,compactParams());
         ((FrameLayout)scroll.getParent()).addView(staged,-1,-1);
     };
 
@@ -438,14 +438,14 @@ final class SettingsPanel extends ContextWrapper {
             weatherSceneToggle.setText(enabled ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл"));
         });
         watchRow=options.indexOfChild(option(options,UiLanguage.text(R.string.ui_continue_watching,"Продолжить просмотр"),()->watchOptions(0)));
+        option(options,"IPTV",()->nested(new Intent(this,IptvSettingsActivity.class))).setTag("iptvSettings");
         if (BuildConfig.DEBUG && !EmbyServer.configured(this)) {
-            String title = (UiLanguage.text(R.string.ui_continue_watching_emby_demo,"Продолжить просмотр · демо Emby:") + " ");
-            TextView shelf = option(options,title + (prefs().getBoolean(EmbyResume.DEMO,false)
-                    ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")), () -> { });
+            TextView shelf = option(options, getString(R.string.ui_continue_watching_emby_demo,
+                    toggleState(prefs().getBoolean(EmbyResume.DEMO,false))), () -> { });
             shelf.setOnClickListener(v -> {
                 boolean enabled = !prefs().getBoolean(EmbyResume.DEMO,false);
                 prefs().edit().putBoolean(EmbyResume.DEMO,enabled).apply();
-                shelf.setText(title + (enabled ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")));
+                shelf.setText(getString(R.string.ui_continue_watching_emby_demo, toggleState(enabled)));
             });
         }
         LinearLayout jump=category(getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())),()->{});
@@ -547,6 +547,14 @@ final class SettingsPanel extends ContextWrapper {
         options.getChildAt(Math.min(options.getChildCount()-1,focus)).requestFocusFromTouch();
     }
 
+    private String toggleState(boolean enabled) {
+        return getString(enabled ? R.string.ui_on_276 : R.string.ui_off_277);
+    }
+
+    private String toggleLabel(String name, boolean enabled) {
+        return getString(R.string.ui_toggle_caption, name, toggleState(enabled));
+    }
+
     private int sourceRow;
     private void lampaOptions() {
         sourcesPage=true;
@@ -559,22 +567,20 @@ final class SettingsPanel extends ContextWrapper {
         description.setText(direct ? UiLanguage.text(R.string.ui_press_ok_for_vimu_if,"В истории OK откроет ViMu, если доступно. Удерживайте OK для выбора в Lampa.")
                 : UiLanguage.text(R.string.ui_press_to_switch_shelves,"На полке нажмите ↑ для смены раздела."));
         for (LampaChannels.Group group : LampaChannels.Group.values()) {
-            TextView row=option(options,group.display(),()->{});
-            row.setText(group.display()+"  ·  "+(group.enabled(prefs())?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+            TextView row=option(options,toggleLabel(group.display(),group.enabled(prefs())),()->{});
             row.setOnClickListener(v->{
                 boolean enabled=!group.enabled(prefs());
                 prefs().edit().putBoolean(group.key,enabled).apply();
-                row.setText(group.display()+"  ·  "+(enabled?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+                row.setText(toggleLabel(group.display(),enabled));
             });
         }
         if (direct) {
             String label=UiLanguage.text(R.string.ui_resume_directly,"Сразу продолжать просмотр");
-            TextView quick=option(options,label,()->{});
-            quick.setText(label+"  ·  "+(prefs().getBoolean(TorrResume.KEY,false)?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+            TextView quick=option(options,toggleLabel(label,prefs().getBoolean(TorrResume.KEY,false)),()->{});
             quick.setOnClickListener(v->{
                 boolean enabled=!prefs().getBoolean(TorrResume.KEY,false);
                 prefs().edit().putBoolean(TorrResume.KEY,enabled).apply();
-                quick.setText(label+"  ·  "+(enabled?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+                quick.setText(toggleLabel(label,enabled));
             });
         }
         backButton(this::onBackPressed);
@@ -599,12 +605,11 @@ final class SettingsPanel extends ContextWrapper {
                         : UiLanguage.text(R.string.ui_resume_playback_and_see_recommendations,"Продолжение просмотра и рекомендации на плитках приложений"));
                 for (String pkg : sources.keySet()) {
                     String app=sources.get(pkg);
-                    TextView row=option(options,app,()->{});
-                    row.setText(app+"  ·  "+(WatchNext.included(prefs(),pkg)?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+                    TextView row=option(options,toggleLabel(app,WatchNext.included(prefs(),pkg)),()->{});
                     row.setOnClickListener(v->{
                         boolean enabled=!WatchNext.included(prefs(),pkg);
                         prefs().edit().putBoolean(WatchNext.SOURCE+pkg,enabled).apply();
-                        row.setText(app+"  ·  "+(enabled?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")));
+                        row.setText(toggleLabel(app,enabled));
                     });
                 }
                 backButton(this::onBackPressed);
@@ -714,7 +719,7 @@ final class SettingsPanel extends ContextWrapper {
             secureAdded=true;
         }
         String origin=MediaServer.EMBY.origin(this);
-        description.setText(origin+(origin.startsWith("http://")?("  " + UiLanguage.text(R.string.ui_unencrypted_http,"·  HTTP без шифрования")):""));
+        description.setText(origin.startsWith("http://") ? getString(R.string.ui_unencrypted_http, origin) : origin);
         EditText user = textField(UiLanguage.text(R.string.ui_emby_user,"Пользователь Emby"),false);
         EditText password = textField(UiLanguage.text(R.string.ui_emby_password,"Пароль Emby"),true);
         TextView login = option(options,UiLanguage.text(R.string.ui_connect_emby,"Подключить Emby"), () -> {
@@ -968,7 +973,7 @@ final class SettingsPanel extends ContextWrapper {
         TvMotion.slide(scroll,false);
         options.removeAllViews();
         scroll.scrollTo(0,0);
-        description.setText((UiLanguage.text(R.string.ui_system_name,"Системное имя ·") + " ") + port.label);
+        description.setText(getString(R.string.ui_system_name, port.label));
         EditText name = new EditText(this);
         name.setSingleLine(true);
         name.setTextColor(Color.WHITE);
@@ -997,7 +1002,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void systemOptions() {
-        description.setText((UiLanguage.text(R.string.ui_kassatka_tv_350,"Кассатка-ТВ ·") + " ") + BuildConfig.VERSION_NAME);
+        description.setText(getString(R.string.ui_kassatka_tv_350, BuildConfig.VERSION_NAME));
         homeStatus = label("", 13, 0xFFD4E3F3);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.topMargin = dp(8);
@@ -1154,10 +1159,10 @@ final class SettingsPanel extends ContextWrapper {
         scroll.scrollTo(0,0);
         pageTitle(UiLanguage.text(R.string.ui_updates,"Обновления"));
         long last=updates.lastTime();
-        String when=last==0 ? "" : ("  " + UiLanguage.text(R.string.ui_check,"·  проверка") + " ")+
-                new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale.getDefault())
-                        .format(new java.util.Date(last));
-        description.setText((UiLanguage.text(R.string.ui_kassatka_tv,"Кассатка-ТВ") + " ")+BuildConfig.VERSION_NAME+when);
+        String version=getString(R.string.ui_app_version, getString(R.string.ui_kassatka_tv), BuildConfig.VERSION_NAME);
+        description.setText(last==0 ? version : getString(R.string.ui_check, version,
+                new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",getResources().getConfiguration().getLocales().get(0))
+                        .format(new java.util.Date(last))));
         TextView state=label(updates.status(),16,Color.WHITE);
         state.setPadding(dp(6),dp(6),dp(6),dp(10));
         options.addView(state);
@@ -1805,26 +1810,27 @@ final class SettingsPanel extends ContextWrapper {
             notices.setText(SceneNews.enabled(scenes.prefs)?R.string.scene_news_enabled:R.string.scene_news_disabled);
             int count=SceneNews.unread(scenes.prefs).size();
             TextView catalog=contentRoot.findViewWithTag("sceneCatalog");
-            catalog.setText(count==0?UiLanguage.text(R.string.ui_screensaver_catalog,"Каталог заставок"):(UiLanguage.text(R.string.ui_screensaver_catalog_new,"Каталог заставок · новых") + " ")+count);
+            catalog.setText(count==0 ? getString(R.string.ui_screensaver_catalog)
+                    : getString(R.string.ui_screensaver_catalog_new, count));
         }
         TextView mode=contentRoot.findViewWithTag("mode");
         if (mode!=null) {
-            mode.setText((UiLanguage.text(R.string.ui_switch_on_start,"Смена при запуске:") + " ")+SceneStore.modes()[scenes.mode()]);
+            mode.setText(getString(R.string.ui_switch_on_start, SceneStore.modes()[scenes.mode()]));
             int included=0;
             for (SceneCatalog.Scene s:scenes.local()) if (scenes.included(s)) included++;
             SceneCatalog.Scene fixed=scenes.forRole(SceneStore.IDLE);
             description.setText(scenes.mode()==0 ? (fixed==null?UiLanguage.text(R.string.ui_download_a_screensaver,"Скачайте заставку в каталоге"):fixed.displayTitle())
-                    : included==0?UiLanguage.text(R.string.ui_add_videos_to_rotation_in,"Включите ролики в автосмену в каталоге"):(UiLanguage.text(R.string.ui_in_rotation,"В автосмене:") + " ")+included);
+                    : included==0 ? getString(R.string.ui_add_videos_to_rotation_in)
+                    : getString(R.string.ui_in_rotation, included));
         }
         View time = contentRoot.findViewWithTag("saverTime");
         View volume = contentRoot.findViewWithTag("saverVolume");
         int minutes = ScreenSaverPrefs.minutes(this);
         if (time instanceof TextView)
             ((TextView) time).setText(minutes == 0 ? UiLanguage.text(R.string.ui_screensaver_off,"Заставка: выключена")
-                    : (UiLanguage.text(R.string.ui_start_after,"Заставка через") + " ") + minutes + (" " + UiLanguage.text(R.string.ui_min,"мин")));
+                    : getString(R.string.ui_start_after, minutes, getString(R.string.ui_min)));
         if (volume instanceof TextView)
-            ((TextView) volume).setText((UiLanguage.text(R.string.ui_screensaver_sound,"Звук заставки:") + " ")
-                    + ScreenSaverPrefs.volume(this) + "%");
+            ((TextView) volume).setText(getString(R.string.ui_screensaver_sound, ScreenSaverPrefs.volume(this)));
     }
 
     private int dp(float value) {

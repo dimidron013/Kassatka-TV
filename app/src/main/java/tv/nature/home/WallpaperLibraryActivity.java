@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
-import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -46,6 +45,8 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
     private TextView subtitle;
     private File currentDirectory;
     private File sourceRoot;
+    private boolean refreshBrowser;
+    private boolean permissionDenied;
     private View storageRow;
     private final ExecutorService browser = Executors.newSingleThreadExecutor();
     private boolean busy;
@@ -102,6 +103,23 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         super.onStart();
         windowVisible = true;
         MainActivity.setWallpaperLibraryVisible(true);
+    }
+
+    @Override protected void onPause() {
+        refreshBrowser = Build.VERSION.SDK_INT >= 34 && (screen == 1 || screen == 2);
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // Android can replace the selected set while all permission bits stay unchanged.
+        if (refreshBrowser && !busy) {
+            refreshBrowser = false;
+            WallpaperFiles.Access access = new WallpaperFiles.Access(this);
+            permissionDenied = !access.granted() && (permissionDenied || screen == 2);
+            if (screen == 2 && access.granted()) browseSource(access);
+            else if (screen == 1 || screen == 2) showSources();
+        }
     }
 
     @Override protected void onStop() {
@@ -292,8 +310,17 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         MainActivity.wallpaperSelectionChanged();
     }
 
+    private int accessLabel(WallpaperFiles.Access access) {
+        if (permissionDenied) return Build.VERSION.SDK_INT >= 34
+                ? R.string.photo_access_denied : R.string.ui_allow_tv_file_access_to;
+        if (access.selected) return R.string.photo_access_limited;
+        if (access.limited()) return access.images ? R.string.photo_access_images : R.string.photo_access_videos;
+        return R.string.ui_images_and_videos_up_to;
+    }
+
     private void showSources() {
         screen = 1;
+        currentDirectory = null;
         frame(getString(R.string.ui_choose_file), getString(R.string.ui_finding_drives));
         LinearLayout target = rows;
         browser.execute(() -> {
@@ -302,18 +329,27 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
             WallpaperFiles.addTvFolders(this, sources);
             handler.post(() -> {
                 if (rows != target || isFinishing() || isDestroyed()) return;
-                subtitle.setText(R.string.ui_images_and_videos_up_to);
-                if (noUsb) {
+                WallpaperFiles.Access access = new WallpaperFiles.Access(this);
+                boolean selectionOnly = access.selected && !access.images && !access.videos;
+                subtitle.setText(accessLabel(access));
+                if (noUsb && !selectionOnly && !permissionDenied) {
                     subtitle.append("\n");
                     subtitle.append(getString(R.string.ui_connect_a_usb_drive_and));
                 }
                 View focus = null;
-                for (Map.Entry<File, String> entry : sources.entrySet()) {
-                    File folder = entry.getKey();
-                    View row = addRow(entry.getValue(), "→", () -> openSource(folder));
-                    if (folder.equals(sourceRoot)) focus = row;
+                if (access.selected) {
+                    View selected = addRow(getString(R.string.photo_access_selection), "→", () -> showFiles(null, null));
+                    if (currentDirectory == null) focus = selected;
                 }
-                addRow(getString(R.string.ui_refresh_list) + " · USB", "↻", () -> openSource(null));
+                if (access.limited()) addAccessRow();
+                if (!selectionOnly) {
+                    for (Map.Entry<File, String> entry : sources.entrySet()) {
+                        File folder = entry.getKey();
+                        View row = addRow(entry.getValue(), "→", () -> openSource(folder));
+                        if (folder.equals(sourceRoot)) focus = row;
+                    }
+                    addRow(getString(R.string.ui_refresh_list) + " · USB", "↻", this::showSources);
+                }
                 if (picker(Intent.ACTION_OPEN_DOCUMENT) != null || picker(Intent.ACTION_GET_CONTENT) != null)
                     addRow(getString(R.string.ui_choose_file) + " · Android", "→", this::openPicker);
                 addBackRow(this::onBackPressed);
@@ -359,52 +395,74 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
 
     private void openSource(File folder) {
         sourceRoot = folder;
-        String[] permissions = Build.VERSION.SDK_INT >= 33
-                ? new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}
-                : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
-        for (String permission : permissions) {
-            if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-                browseSource();
-                return;
-            }
-        }
-        requestPermissions(permissions, 10);
+        currentDirectory = folder;
+        WallpaperFiles.Access access = new WallpaperFiles.Access(this);
+        if (access.granted()) browseSource(access);
+        else requestMedia();
     }
 
-    private void browseSource() {
-        if (sourceRoot == null) showSources();
-        else showFiles(sourceRoot, null);
+    private void addAccessRow() {
+        addRow(getString(R.string.photo_access_change), "→", this::requestMedia);
+    }
+
+    private void requestMedia() {
+        if (Build.VERSION.SDK_INT >= 34)
+            requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}, 10);
+        else if (Build.VERSION.SDK_INT >= 33)
+            requestPermissions(new String[]{Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO}, 10);
+        else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 10);
+    }
+
+    private void browseSource(WallpaperFiles.Access access) {
+        if (access.selected && (currentDirectory == null || (!access.images && !access.videos)))
+            showFiles(null, null);
+        else if (currentDirectory != null) showFiles(currentDirectory, null);
+        else showSources();
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode != 10 || isFinishing() || isDestroyed()) return;
-        for (int result : results) {
-            if (result == PackageManager.PERMISSION_GRANTED) {
-                browseSource();
-                return;
-            }
+        refreshBrowser = false;
+        WallpaperFiles.Access access = new WallpaperFiles.Access(this);
+        permissionDenied = !access.granted();
+        if (!permissionDenied) {
+            browseSource(access);
+            return;
         }
         DiagnosticLog.add(this, "Wallpaper browser permission denied");
-        subtitle.setText(R.string.ui_allow_tv_file_access_to);
+        if (screen == 1 && Build.VERSION.SDK_INT < 34) subtitle.setText(R.string.ui_allow_tv_file_access_to);
+        else showSources();
     }
 
     private void showFiles(File directory, File returningFrom) {
         screen = 2;
         currentDirectory = directory;
-        frame(getString(R.string.ui_files), directory.getAbsolutePath());
+        WallpaperFiles.Access access = new WallpaperFiles.Access(this);
+        frame(getString(directory == null ? R.string.photo_access_selection : R.string.ui_files),
+                directory == null ? getString(R.string.photo_access_limited) : directory.getAbsolutePath());
+        if (directory != null && access.limited()) {
+            subtitle.append(" · ");
+            subtitle.append(getString(accessLabel(access)));
+        }
         addBackRow(this::onBackPressed);
+        if (access.limited()) addAccessRow();
         rows.getChildAt(0).requestFocus();
         LinearLayout target = rows;
         browser.execute(() -> {
-            List<WallpaperFiles.Item> files = WallpaperFiles.list(directory);
+            List<WallpaperFiles.Item> files = directory == null
+                    ? WallpaperFiles.selection(this, access) : WallpaperFiles.list(directory, access);
             handler.post(() -> {
                 if (rows != target || isFinishing() || isDestroyed()) return;
                 if (files == null) {
                     DiagnosticLog.add(this, "Wallpaper browser folder unavailable");
-                    subtitle.setText(R.string.ui_cannot_open_folder);
-                    subtitle.append(" ");
-                    subtitle.append(directory.getAbsolutePath());
+                    if (directory == null) subtitle.setText(R.string.ui_cannot_open_file);
+                    else {
+                        subtitle.setText(R.string.ui_cannot_open_folder);
+                        subtitle.append(" ");
+                        subtitle.append(directory.getAbsolutePath());
+                    }
                     addRow(getString(R.string.ui_refresh_list), "↻", this::showSources);
                     return;
                 }
@@ -418,11 +476,12 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
         int end = Math.min(start + 50, files.size());
         for (int i = start; i < end; i++) {
             WallpaperFiles.Item item = files.get(i);
-            View row = addRow(item.file.getName(), item.folder ? "→" : "+", () -> {
+            View row = addRow(item.name, item.folder ? "→" : "+", () -> {
                 if (item.folder) showFiles(item.file, null);
+                else if (item.uri != null) runImport(() -> library.importUri(item.uri));
                 else importFile(item.file);
             });
-            if (item.file.equals(returningFrom) || (start > 0 && i == start)) row.requestFocus();
+            if ((returningFrom != null && returningFrom.equals(item.file)) || (start > 0 && i == start)) row.requestFocus();
         }
         if (end < files.size()) {
             addRow("…", end + " / " + files.size(), () -> {
@@ -484,10 +543,10 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
 
     private interface Importer { WallpaperLibrary.Entry run() throws Exception; }
     private void runImport(Importer importer) {
-        if (busy) return;
+        if (busy || isFinishing() || isDestroyed()) return;
         busy = true;
         subtitle.setText(UiLanguage.text(R.string.ui_adding_wallpaper,"Добавляю обои…"));
-        new Thread(() -> {
+        browser.execute(() -> {
             try {
                 WallpaperLibrary.Entry entry = importer.run();
                 handler.post(() -> {
@@ -503,10 +562,12 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
                 handler.post(() -> {
                     busy = false;
                     if (isFinishing() || isDestroyed()) return;
-                    subtitle.setText((UiLanguage.text(R.string.ui_could_not_add,"Не добавлено:") + " ") + error.getMessage());
+                    String detail = error.getMessage();
+                    if (detail == null || error instanceof SecurityException) detail = getString(R.string.ui_cannot_open_file);
+                    subtitle.setText(getString(R.string.photo_import_error, getString(R.string.ui_could_not_add), detail));
                 });
             }
-        }, "wallpaper-import").start();
+        });
     }
 
     private void addHeading(String text) {
@@ -572,6 +633,8 @@ public final class WallpaperLibraryActivity extends LocalizedActivity {
             else showSources();
         } else if (screen == 1) {
             sourceRoot = null;
+            currentDirectory = null;
+            permissionDenied = false;
             showLibrary();
             storageRow.requestFocus();
         } else if (screen == 0) finish();

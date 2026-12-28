@@ -1,7 +1,14 @@
 package tv.nature.home;
 
+import android.Manifest;
+import android.content.ContentUris;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
+import android.provider.MediaStore;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -14,6 +21,28 @@ import java.util.Map;
 /** Storage and directory probes can block on removable media. Call from a worker. */
 final class WallpaperFiles {
     private WallpaperFiles() {}
+
+    static final class Access {
+        final boolean images, videos, selected;
+
+        Access(Context context) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                images = context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES)
+                        == PackageManager.PERMISSION_GRANTED;
+                videos = context.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO)
+                        == PackageManager.PERMISSION_GRANTED;
+            } else {
+                images = videos = context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        == PackageManager.PERMISSION_GRANTED;
+            }
+            selected = Build.VERSION.SDK_INT >= 34 && !(images && videos)
+                    && context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+
+        boolean granted() { return images || videos || selected; }
+        boolean limited() { return granted() && !(images && videos); }
+    }
 
     static Map<File, String> removable(Context context) {
         List<UsbSettings.Drive> drives;
@@ -65,15 +94,55 @@ final class WallpaperFiles {
 
     static final class Item {
         final File file;
+        final Uri uri;
+        final String name;
         final boolean folder;
 
         Item(File file, boolean folder) {
             this.file = file;
+            this.uri = null;
+            this.name = file.getName();
             this.folder = folder;
+        }
+
+        Item(Uri uri, String name) {
+            this.file = null;
+            this.uri = uri;
+            this.name = name;
+            this.folder = false;
         }
     }
 
-    static List<Item> list(File directory) {
+    // The selection may span several folders and volumes. Never expand a full grant into this list.
+    static List<Item> selection(Context context, Access access) {
+        if (!access.selected) return null;
+        List<Item> items = new ArrayList<>();
+        boolean read = false;
+        if (!access.images) read = readCollection(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, items);
+        if (!access.videos) read |= readCollection(context, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, items);
+        if (!read) return null;
+        items.sort(Comparator.comparing(item -> item.name, String.CASE_INSENSITIVE_ORDER));
+        return items;
+    }
+
+    private static boolean readCollection(Context context, Uri collection, List<Item> items) {
+        String[] columns = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME};
+        try (Cursor cursor = context.getContentResolver().query(collection, columns, null, null, null)) {
+            if (cursor == null) return false;
+            while (cursor.moveToNext()) {
+                if (Thread.currentThread().isInterrupted()) return false;
+                String name = cursor.getString(1);
+                if (name != null && WallpaperLibrary.recognized(name))
+                    items.add(new Item(ContentUris.withAppendedId(collection, cursor.getLong(0)), name));
+            }
+            return true;
+        } catch (RuntimeException unavailable) {
+            // Some providers deny one collection even when the other has selected entries.
+            return false;
+        }
+    }
+
+    static List<Item> list(File directory, Access access) {
         try {
             File[] files = directory.listFiles();
             if (files == null) return null;
@@ -82,7 +151,9 @@ final class WallpaperFiles {
                 String name = file.getName();
                 if (name.startsWith(".") || Files.isSymbolicLink(file.toPath())) continue;
                 boolean folder = file.isDirectory();
-                if (folder || (WallpaperLibrary.recognized(name) && file.isFile()))
+                boolean allowed = (access.images && WallpaperLibrary.isImage(name))
+                        || (access.videos && WallpaperLibrary.isVideo(name));
+                if (folder || (allowed && file.isFile()))
                     items.add(new Item(file, folder));
             }
             items.sort(Comparator.comparing((Item item) -> !item.folder)

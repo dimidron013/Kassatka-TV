@@ -1,0 +1,9 @@
+<resources>
+    <string name="photo_access_limited">Доступ ограничен</string>
+    <string name="photo_access_selection">Выбранные фото и видео</string>
+    <string name="photo_access_change">Изменить доступ</string>
+    <string name="photo_access_images">Только фото</string>
+    <string name="photo_access_videos">Только видео</string>
+    <string name="photo_access_denied">Нет доступа к фото и видео. Проверьте разрешения приложения.</string>
+    <string name="photo_import_error">%1$s %2$s</string>
+</resources>

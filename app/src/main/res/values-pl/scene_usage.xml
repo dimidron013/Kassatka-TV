@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scene_storage_summary">Pobrano %1$s · Wolne %2$s</string>
+</resources>

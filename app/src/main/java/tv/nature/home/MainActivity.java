@@ -14,7 +14,6 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -42,6 +41,7 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -58,10 +58,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -97,6 +93,12 @@ public class MainActivity extends LocalizedActivity {
     private static final int[] FALLBACKS = {R.drawable.nature_1, R.drawable.nature_2, R.drawable.nature_3, R.drawable.tenet_inspired_camp};
     private final Handler handler = new Handler(Looper.getMainLooper());
     private AppIconLoader iconLoader;
+    private CatalogIndex catalogIndex;
+    private final BroadcastReceiver packageChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (foreground) catalogIndex.refresh();
+        }
+    };
     private final BroadcastReceiver timerPanelReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             timerPanelOpen = intent.getBooleanExtra("visible", false);
@@ -133,6 +135,8 @@ public class MainActivity extends LocalizedActivity {
     };
     private final Runnable hideIdleDock = this::hideDockForIdle;
     private ImageView wallpaper;
+    private final WallpaperPhotos photos = new WallpaperPhotos();
+    private int wallpaperGeneration;
     private View scrim;
     private boolean shadedPoster;
     private SurfaceView videoWallpaper;
@@ -161,6 +165,7 @@ public class MainActivity extends LocalizedActivity {
     private HomeSettingsHint settingsHint;
     private final Runnable expireSettingsHint=this::dismissSettingsHint;
     private HomeControls controls;
+    private HomeControls preparedControls;
     private HomeControls settingsOrigin;
     private SettingsMorph settingsMorph;
     private ImageView centerButton;
@@ -173,6 +178,13 @@ public class MainActivity extends LocalizedActivity {
     private boolean inputSourcesVisible;
     private boolean dockAutoHidden;
     private ResumeShelf resumeShelf;
+    private IptvPanel iptv;
+    private TextView liveShortcut;
+    private long liveRevision=-1;
+    private IptvStore.Snapshot liveSnapshot;
+    private IptvStore.Download liveSource;
+    private String previousChannel;
+    private java.util.List<IptvStore.Channel> liveChannels=java.util.Collections.emptyList();
     private static final String WATCH_INTRO = "watch_permission_introduced";
     private static final int WATCH_PERMISSION = 68;
     private boolean usingWatchNext;
@@ -212,6 +224,11 @@ public class MainActivity extends LocalizedActivity {
     private View homeDock;
     private View appsPanel;
     private CatalogVisibility catalogVisibility;
+    private CatalogVisibility preparedCatalog;
+    private final Runnable warmControls=this::prepareControls;
+    private final Runnable warmCatalog=this::prepareCatalog;
+    private boolean waitingForCatalogIndex;
+    private long lastMenuInput;
     private LinearLayout networkStatus;
     private View networkDot;
     private TextView networkLabel;
@@ -245,7 +262,17 @@ public class MainActivity extends LocalizedActivity {
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // Old overload only below API 33.
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(getApplication() instanceof LauncherApplication) liveSource=IptvStore::download;
         iconLoader = new AppIconLoader(this);
+        catalogIndex = iconLoader.catalogIndex(this::catalogUpdated);
+        IntentFilter packages = new IntentFilter();
+        packages.addAction(Intent.ACTION_PACKAGE_ADDED);
+        packages.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        packages.addDataScheme("package");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            registerReceiver(packageChanges,packages,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(packageChanges,packages);
         currentHome = new WeakReference<>(this);
         wallpaperLibraryVisible = WallpaperLibraryActivity.isOpen();
         IntentFilter timerPanelFilter = new IntentFilter(TIMER_PANEL_ACTION);
@@ -276,8 +303,9 @@ public class MainActivity extends LocalizedActivity {
         buildHome();
         if (WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
             handler.postDelayed(() -> {
-                if (foreground && canShowHomeChrome() && !launchedTile && pendingLaunch==null)
-                    iconLoader.preloadCatalog(new CatalogPreferences(getPreferences(MODE_PRIVATE)));
+                if (foreground && canShowHomeChrome() && !launchedTile && pendingLaunch==null
+                        && catalogIndex.entries()!=null)
+                    iconLoader.preloadCatalog(new CatalogPreferences(getPreferences(MODE_PRIVATE)),catalogIndex.entries());
             }, 1200L);
         }
     }
@@ -310,6 +338,7 @@ public class MainActivity extends LocalizedActivity {
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
+        if (!focused) dockWakeKey=KeyEvent.KEYCODE_UNKNOWN;
         if (returnFrame!=null) returnFrame.windowFocus(focused);
         if (!focused && !launchedTile) cancelPendingLaunch();
         if (!focused && resumeShelf!=null) {
@@ -391,6 +420,8 @@ public class MainActivity extends LocalizedActivity {
         boolean animateShelfOnly=homeWithoutWindowAnimation;
         homeWithoutWindowAnimation=false;
         ++resumeGeneration;
+        loadLiveChannels(resumeGeneration);
+        handler.postDelayed(checkLiveRefresh,8000L);
         deferStatus=false;
         jumpMode=TvMotion.mode(getPreferences(MODE_PRIVATE));
         motion=new MotionDiagnostics(this,handler);
@@ -404,6 +435,10 @@ public class MainActivity extends LocalizedActivity {
         if (returningHome) {
             refreshShelfIfChanged(wallpaperPreferences, TextUtils.join(",", favorites));
             wallpaperLibrary.refresh();
+            int catalogGeneration=resumeGeneration;
+            handler.postDelayed(()->{
+                if (foreground && resumeGeneration==catalogGeneration) catalogIndex.refresh();
+            },TvMotion.RETURN_MS+240L);
         } else {
             refreshApplications();
             wallpaperLibrary.reload();
@@ -453,6 +488,8 @@ public class MainActivity extends LocalizedActivity {
         }
         syncMenuBackdrop();
         if (settingsPanel==null) scheduleWallpaperRotation();
+        handler.postDelayed(warmControls,1200);
+        handler.postDelayed(warmCatalog,1650);
         handler.removeCallbacks(refreshStatus);
         if (settingsPanel!=null) settingsPanel.resume();
         else if (returningHome) handler.postDelayed(refreshStatus, TvMotion.RETURN_MS + 120L);
@@ -498,12 +535,16 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onPause() {
+        handler.removeCallbacks(checkLiveRefresh);
+        closeIptv(false);
         cancelReturnFrame();
         if (launchedTile && canShowHomeChrome() && root.findFocus() instanceof HomeTile)
             lastDockFocus=root.findFocus();
         dismissSettingsHint();
         if(settingsMorph!=null) settingsMorph.finish();
         closeControls();
+        discardPreparedMenus();
+        if (catalogVisibility!=null) catalogVisibility.scroll.dropPage();
         if (settingsPanel!=null) settingsPanel.pause();
         motion.pause();
         foreground = false;
@@ -550,10 +591,30 @@ public class MainActivity extends LocalizedActivity {
         super.onStop();
     }
 
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        discardPreparedMenus();
+        if (catalogVisibility!=null) catalogVisibility.scroll.dropPage();
+        if (iconLoader!=null) iconLoader.trimMemory(level);
+        if (resumeShelf!=null) resumeShelf.trimMemory(level);
+        // Keep the first return frame during a normal handoff to another app.
+        // Once Android considers the process disposable, onResume can restore the scene.
+        if (!homeVisible && wallpaper!=null && (level>=TRIM_MEMORY_BACKGROUND
+                || level==TRIM_MEMORY_RUNNING_CRITICAL)) {
+            photos.cancel();
+            wallpaperGeneration++;
+            wallpaper.setImageDrawable(null);
+        }
+    }
+
     @Override protected void onDestroy() {
+        photos.cancel();
+        wallpaperGeneration++;
         discardSettingsOrigin();
         if (settingsPanel!=null) settingsPanel.dispose();
         if (resumeShelf != null) resumeShelf.destroy();
+        unregisterReceiver(packageChanges);
+        catalogIndex.close();
         iconLoader.close();
         handler.removeCallbacksAndMessages(null);
         unregisterReceiver(timerPanelReceiver);
@@ -562,7 +623,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean canShowHomeChrome() {
-        return homeContent != null && appsPanel == null && !timerPanelOpen && !timerOverlayPending && controls==null
+        return homeContent != null && appsPanel == null && iptv==null && !timerPanelOpen && !timerOverlayPending && controls==null
                 && !wallpaperLibraryVisible && settingsPanel==null && !sceneLibraryVisible && !inputSourcesVisible;
     }
 
@@ -824,8 +885,35 @@ public class MainActivity extends LocalizedActivity {
         scheduleDockHide();
     }
 
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        lastMenuInput=SystemClock.uptimeMillis();
+        if (event.getActionMasked()==MotionEvent.ACTION_DOWN && catalogVisibility!=null)
+            catalogVisibility.scroll.finishOpening();
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        // A tap on the wallpaper can wake the dock without activating a hidden tile.
+        if (event.getActionMasked()==MotionEvent.ACTION_DOWN && dockAutoHidden
+                && foreground && canShowHomeChrome() && tileMenu==null && movingTile==null) {
+            revealDock();
+            scheduleHomeScreensaver();
+            return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        lastMenuInput=SystemClock.uptimeMillis();
         if (event.getAction()==KeyEvent.ACTION_DOWN) cancelReturnFrame();
+        if(iptv!=null) {
+            if(iptv.key(event)) return true;
+            if(event.getKeyCode()==KeyEvent.KEYCODE_MENU){
+                if(event.getAction()==KeyEvent.ACTION_UP){closeIptv(false);openControls();}
+                return true;
+            }
+            return super.dispatchKeyEvent(event);
+        }
         if (settingsMorph!=null) settingsMorph.reveal();
         if (settingsHint!=null && event.getAction()==KeyEvent.ACTION_DOWN
                 && event.getKeyCode()!=KeyEvent.KEYCODE_DPAD_UP) dismissSettingsHint();
@@ -859,6 +947,10 @@ public class MainActivity extends LocalizedActivity {
             return true;
         }
         if (event.getAction() == KeyEvent.ACTION_DOWN && code == dockWakeKey) return true;
+        // Down opens on key-down. Its repeats and release belong to the opener,
+        // while a new action must immediately hand rendering back to the grid.
+        if (event.getAction()==KeyEvent.ACTION_DOWN && catalogVisibility!=null)
+            catalogVisibility.scroll.finishOpening();
         boolean confirmKey = code == KeyEvent.KEYCODE_DPAD_CENTER
                 || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER;
         if (pendingLaunch!=null) {
@@ -917,8 +1009,13 @@ public class MainActivity extends LocalizedActivity {
                 if(event.getAction()==KeyEvent.ACTION_UP) openControls();
                 return true;
             }
-            if(focused==centerButton && code>=KeyEvent.KEYCODE_DPAD_UP && code<=KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if(code==KeyEvent.KEYCODE_DPAD_DOWN && event.getAction()==KeyEvent.ACTION_DOWN) returnToShelf();
+            if((focused==centerButton || focused==liveShortcut)
+                    && code>=KeyEvent.KEYCODE_DPAD_UP && code<=KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if(event.getAction()==KeyEvent.ACTION_DOWN) {
+                    if(code==KeyEvent.KEYCODE_DPAD_DOWN) returnToShelf();
+                    else if(code==KeyEvent.KEYCODE_DPAD_LEFT && liveShortcut.isShown()) liveShortcut.requestFocusFromTouch();
+                    else if(code==KeyEvent.KEYCODE_DPAD_RIGHT) centerButton.requestFocusFromTouch();
+                }
                 return true;
             }
         }
@@ -930,7 +1027,8 @@ public class MainActivity extends LocalizedActivity {
                 && (focused instanceof HomeTile || focused==appsAction) && tileMenu==null
                 && foreground && canShowHomeChrome()) {
             if (event.getRepeatCount()==0) {
-                if (focused==appsAction || !resumeShelf.hasContent(focused) || !resumeShelf.show(focused)) focusControls();
+                if(focused==appsAction && !shelfPackages.isEmpty()) focusControls();
+                else if(focused==appsAction || !resumeShelf.hasContent(focused) || !resumeShelf.show(focused)) aboveShelf();
             }
             return true;
         }
@@ -949,9 +1047,10 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override public void onBackPressed() {
+        if(iptv!=null){iptv.goBack();return;}
         dismissSettingsHint();
         if (controls!=null) { closeControls(); return; }
-        if (canShowHomeChrome() && centerButton.isFocused()) { returnToShelf(); return; }
+        if (canShowHomeChrome() && (centerButton.isFocused() || liveShortcut.isFocused())) { returnToShelf(); return; }
         if (settingsPanel!=null) { settingsPanel.onBackPressed(); return; }
         if (pendingLaunch!=null) { cancelPendingLaunch(); return; }
         if (movingTile!=null) { finishMove(false); return; }
@@ -968,10 +1067,22 @@ public class MainActivity extends LocalizedActivity {
                 catalogVisibility.close();
                 return;
             }
+            // A retained hardware layer temporarily drops its focused listener
+            // while folding. Never reuse that hierarchy or an editor session.
+            if (catalogVisibility!=null && catalogVisibility.reusable
+                    && appsPanel.getLayerType()!=View.LAYER_TYPE_HARDWARE && canKeepCatalog()) {
+                preparedCatalog=catalogVisibility;
+            }
             catalogVisibility = null;
             panels.dismiss(root,appsPanel,true);
             appsPanel = null;
             releaseBackdropAfter(TvMotion.CATALOG_CLOSE_MS);
+            if (preparedCatalog==null && WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
+                // A folded hardware layer cannot be reused. Prepare a fresh grid
+                // during the next idle period, never during the fold.
+                handler.removeCallbacks(warmCatalog);
+                handler.postDelayed(warmCatalog,850L);
+            }
             homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
             if (favoritesDirty) {
                 favoritesDirty = false;
@@ -1026,10 +1137,6 @@ public class MainActivity extends LocalizedActivity {
         return visible;
     }
 
-    private List<ResolveInfo> installedApps() {
-        return installedApps(this);
-    }
-
     static List<ResolveInfo> installedApps(Context context) {
         PackageManager pm = context.getPackageManager();
         List<ResolveInfo> found = new ArrayList<>();
@@ -1076,32 +1183,7 @@ public class MainActivity extends LocalizedActivity {
     private void refreshApplications() {
         finishMove(false);
         loadFavorites(getPreferences(MODE_PRIVATE));
-        View focused = root.findFocus();
-        if (appsPanel != null && catalogVisibility != null) {
-            CatalogVisibility old = catalogVisibility;
-            List<ResolveInfo> now = installedApps();
-            boolean same = now.size()==old.cards.size();
-            for (int i=0;same && i<now.size();i++)
-                same=now.get(i).activityInfo.packageName.equals(old.cards.get(i).getTag());
-            if (!same) {
-                if (tileMenu != null) dismissTileMenu();
-                clearUndo();
-                focused=root.findFocus();
-                int index=Math.max(0,old.scroll.grid.indexOfChild(focused));
-                Object tag=focused==null?null:focused.getTag();
-                View caller=lastDockFocus;
-                root.removeView(appsPanel);
-                appsPanel=null;
-                showApps(old.editing[0],tag instanceof String ? (String)tag : null);
-                lastDockFocus=caller;
-                if (old.managing) {
-                    catalogVisibility.manageButton.performClick();
-                    catalogVisibility.display(old.hiddenTab,index);
-                }
-                if (focused==old.settings) catalogVisibility.settings.requestFocus();
-                else if (!old.editing[0]) catalogVisibility.focusNear(tag,index);
-            }
-        }
+        catalogIndex.refresh();
         if (!shelfPackages.equals(availableFavorites())
                 || reflectionEnabled != TileReflection.enabled(getPreferences(MODE_PRIVATE))) {
             if (appsPanel != null) favoritesDirty=true;
@@ -1110,6 +1192,32 @@ public class MainActivity extends LocalizedActivity {
                 rebuildDock(lastDockFocus!=null ? lastDockFocus : root.findFocus(),0);
             }
         }
+    }
+
+    // Keep an already-open panel (including its running transition) when an async scan completes.
+    private void catalogUpdated() {
+        preparedCatalog=null;
+        if (waitingForCatalogIndex) {
+            waitingForCatalogIndex=false;
+            handler.postDelayed(warmCatalog,550);
+        }
+        CatalogVisibility visible=catalogVisibility;
+        if (visible==null || appsPanel==null) return;
+        if (tileMenu!=null) dismissTileMenu();
+        clearUndo();
+        View focus=root.findFocus();
+        int index=visible.scroll.grid.indexOfChild(focus);
+        Object tag=focus==null?null:focus.getTag();
+        visible.cards.clear();
+        visible.returnTile=null;
+        visible.fill.run();
+        if (visible.managing) visible.display(visible.hiddenTab,Math.max(0,index));
+        else {
+            visible.populate(false);
+            visible.restoreLinks.run();
+        }
+        if (index>=0) visible.focusNear(tag,index);
+        else if (focus!=null && focus.isShown()) focus.requestFocus();
     }
 
     private void rebuildDock(View previous, int fallback) {
@@ -1183,12 +1291,14 @@ public class MainActivity extends LocalizedActivity {
                 close();
                 int pos=catalogVisibility==null?0:catalogVisibility.scroll.grid.indexOfChild(source);
                 visibility.setHidden(pkg,!hidden);
+                preparedCatalog=null;
                 if (catalogVisibility!=null) catalogVisibility.refreshNormal(pkg,pos);
                 if (hidden) {
                     Toast.makeText(MainActivity.this,UiLanguage.text(R.string.ui_restored_to_catalog,"Возвращено в каталог"),Toast.LENGTH_SHORT).show();
                 } else {
                     undoHide=() -> {
                         visibility.setHidden(pkg,false);
+                        preparedCatalog=null;
                         if (catalogVisibility!=null) catalogVisibility.refreshNormal(pkg,pos);
                         else if (source.isShown()) source.requestFocus();
                     };
@@ -1347,6 +1457,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void openSettings(boolean visibilityReturn) {
         if (settingsPanel!=null || !canShowHomeChrome()) return;
+        discardPreparedMenus();
         dismissSettingsHint();
         ++resumeGeneration;
         deferStatus=false;
@@ -1446,6 +1557,7 @@ public class MainActivity extends LocalizedActivity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        closeIptv(false);
         setIntent(intent);
         // Consume once: a later Back can resume the same Activity without a new intent.
         homeWithoutWindowAnimation=Intent.ACTION_MAIN.equals(intent.getAction())
@@ -1467,6 +1579,110 @@ public class MainActivity extends LocalizedActivity {
     @Override public void onRequestPermissionsResult(int code,String[] names,int[] results) {
         super.onRequestPermissionsResult(code,names,results);
         if (settingsPanel!=null) settingsPanel.onRequestPermissionsResult(code,names,results);
+    }
+
+    private final Runnable checkLiveRefresh=new Runnable(){
+        @Override public void run(){
+            if(!foreground || isDestroyed() || liveSource==null)return;
+            if(!canShowHomeChrome() || !hasWindowFocus() || !networkWasConnected){
+                handler.postDelayed(this,15000L);
+                return;
+            }
+            handler.postDelayed(this,30*60*1000L);
+            Context app=getApplicationContext();
+            IptvStore.Download source=liveSource;
+            java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
+                if(IptvStore.refreshHome(app,source,System.currentTimeMillis())) new Handler(Looper.getMainLooper()).post(()->{
+                    // The download can outlive a pause or the Activity that started it.
+                    MainActivity home=currentHome.get();
+                    if(home!=null && home.foreground && !home.isDestroyed())
+                        home.loadLiveChannels(home.resumeGeneration);
+                });
+                else IptvRatings.refreshAsync(app,IptvStore.read(app));
+            });
+        }
+    };
+
+    private void loadLiveChannels(int generation) {
+        long revision=IptvStore.revision();
+        if(liveRevision==revision) {
+            IptvRatings.refreshAsync(this,liveSnapshot);
+            return;
+        }
+        Context app=getApplicationContext();
+        java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
+            IptvStore.Snapshot snapshot;
+            try { snapshot=IptvStore.readChecked(app); }
+            catch (java.io.IOException unavailable) {
+                // Retry on resume without treating a failed read as an empty playlist.
+                return;
+            }
+            handler.post(()->{
+                if(generation!=resumeGeneration || isDestroyed() || revision!=IptvStore.revision())return;
+                liveRevision=revision;
+                liveSnapshot=snapshot;
+                bindLiveChannels(snapshot.favorites);
+                IptvRatings.refreshAsync(app,snapshot);
+            });
+        });
+    }
+
+    private void bindLiveChannels(List<IptvStore.Channel> channels) {
+        liveChannels=channels;
+        if (channels.isEmpty() && liveShortcut.isFocused()) centerButton.requestFocusFromTouch();
+        liveShortcut.setVisibility(channels.isEmpty()?View.GONE:View.VISIBLE);
+        resumeShelf.liveAvailable(!channels.isEmpty());
+    }
+
+    private boolean openLiveShortcut() {
+        if (liveChannels.isEmpty() || !foreground || !canShowHomeChrome() || tileMenu!=null
+                || movingTile!=null || pendingLaunch!=null || launchedTile || root.getWidth()==0) return false;
+        revealDock();
+        aboveShelf();
+        return true;
+    }
+
+    private void aboveShelf(){
+        if(liveChannels.isEmpty() || root.getWidth()==0){focusControls();return;}
+        dismissSettingsHint();
+        resumeShelf.dismiss();
+        View origin=root.findFocus();
+        if(origin instanceof HomeTile || origin==appsAction) quickOrigin=origin;
+        cancelHold();
+        clearUndo();
+        handler.removeCallbacks(hideIdleDock);
+        handler.removeCallbacks(startIdleScreensaver);
+        handler.removeCallbacks(rotate);
+        iptv=new IptvPanel(this,root.getWidth(),root.getHeight(),homeDock.getTop(),
+                liveChannels,previousChannel,()->closeIptv(false),()->closeIptv(true),
+                liveSnapshot!=null && liveSnapshot.ratingsSupported);
+        // On MiTV-MSSP1 the paused wallpaper decoder can stop producing frames
+        // after another video starts. Keep its poster while IPTV owns the decoder.
+        if (iptvNeedsVideoOutput()) stopVideoWallpaper();
+        syncMenuBackdrop();
+        root.addView(iptv,new FrameLayout.LayoutParams(-1,-1));
+        iptv.start();
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+    }
+
+    private void closeIptv(boolean controlsNext){
+        if(iptv==null)return;
+        IptvPanel old=iptv;
+        previousChannel=old.selection();
+        old.dispose();
+        root.removeView(old);
+        iptv=null;
+        homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        if(controlsNext) centerButton.requestFocusFromTouch();
+        else returnToShelf();
+        syncMenuBackdrop();
+        if (homeVisible && iptvNeedsVideoOutput()) {
+            videoStartPending=true;
+            root.postOnAnimationDelayed(resumeVideo,160L);
+        }
+        scheduleDockHide();
+        scheduleHomeScreensaver();
+        scheduleWallpaperRotation();
     }
 
     private void focusControls() {
@@ -1496,11 +1712,90 @@ public class MainActivity extends LocalizedActivity {
         WallpaperLibrary.Entry custom=wallpaperLibrary.get(wallpaperIndex);
         if(custom!=null) return custom.name;
         if(wallpaperIndex==RIVENDELL_WALLPAPER) {
-            SceneCatalog.Scene scene=new SceneStore(this).forRole(SceneStore.HOME);
-            return scene==null?UiLanguage.text(R.string.ui_rivendell,"Ривенделл"):scene.displayTitle();
+            // showWallpaper resolved this exact scene. Opening the panel must not stat the video again.
+            return homeVideo==null?UiLanguage.text(R.string.ui_rivendell,"Ривенделл"):homeVideo.displayTitle();
         }
         String[] names={UiLanguage.text(R.string.ui_forest,"Лес"),UiLanguage.text(R.string.ui_mountains,"Горы"),UiLanguage.text(R.string.ui_valley,"Долина"),UiLanguage.text(R.string.ui_tent,"Палатка"),UiLanguage.text(R.string.ui_ocean,"Океан")};
         return wallpaperIndex>=0 && wallpaperIndex<names.length?names[wallpaperIndex]:UiLanguage.text(R.string.ui_gallery,"Галерея");
+    }
+
+    private int headerBottom() {
+        int[] header=new int[2];
+        homeStatus.getLocationInWindow(header);
+        return header[1]+homeStatus.getHeight();
+    }
+
+    private void discardPreparedMenus() {
+        waitingForCatalogIndex=false;
+        handler.removeCallbacks(warmControls);
+        handler.removeCallbacks(warmCatalog);
+        preparedCatalog=null;
+        preparedControls=null;
+    }
+
+    private boolean idleForMenus() {
+        return foreground && homeVisible && canShowHomeChrome() && hasWindowFocus()
+                && !launchedTile && pendingLaunch==null && tileMenu==null && movingTile==null
+                && !backdropExiting && root.getWidth()>0 && root.getHeight()>0
+                && (lastMenuInput==0 || SystemClock.uptimeMillis()-lastMenuInput>500);
+    }
+
+    private boolean canKeepCatalog() {
+        List<CatalogIndex.Entry> entries=catalogIndex.entries();
+        android.app.ActivityManager am=getSystemService(android.app.ActivityManager.class);
+        return entries!=null && entries.size()<=64 && am!=null && !am.isLowRamDevice();
+    }
+
+    // Measure against the real Home bounds. Detached views cannot take focus,
+    // receive touches, or add render layers to the visible window.
+    private void measureMenu(View menu) {
+        int w=root.getWidth(),h=root.getHeight();
+        menu.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+        menu.layout(0,0,w,h);
+    }
+
+    private boolean menuReady(Runnable task) {
+        if (idleForMenus()) return true;
+        // A key during the initial delay should defer preparation until idle.
+        // Only retry recent input; do not poll a hidden or unfocused window.
+        if (lastMenuInput!=0 && SystemClock.uptimeMillis()-lastMenuInput<=500
+                && foreground && homeVisible && canShowHomeChrome() && hasWindowFocus()) {
+            handler.removeCallbacks(task);
+            handler.postDelayed(task,task==warmControls?550:800);
+        }
+        return false;
+    }
+
+    private void prepareControls() {
+        if (preparedControls!=null || !menuReady(warmControls)) return;
+        preparedControls=new HomeControls(this,root.getWidth(),root.getHeight(),headerBottom());
+        measureMenu(preparedControls);
+    }
+
+    private void prepareCatalog() {
+        if (preparedCatalog!=null || !menuReady(warmCatalog)) return;
+        if (catalogIndex.entries()==null) {
+            waitingForCatalogIndex=true;
+            return;
+        }
+        if (!canKeepCatalog()) return;
+        CatalogVisibility menu=createCatalog();
+        preparedCatalog=menu;
+        iconLoader.afterArtwork(()->{
+            if (menu!=preparedCatalog || !idleForMenus()) return;
+            measureMenu(menu.panel);
+            // MSSP1 caches the entire panel in a single render layer for the
+            // zoom. A second grid texture adds a full-size blend to every frame.
+            if (Build.VERSION.SDK_INT>=28 && root.isHardwareAccelerated()
+                    && !WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
+                android.graphics.Picture picture=menu.scroll.recordPage();
+                if (picture!=null) iconLoader.renderPage(picture,image->{
+                    if (menu==preparedCatalog && menu.panel.getParent()==null)
+                        menu.scroll.setPage(image);
+                });
+            }
+        });
     }
 
     private void openControls() {
@@ -1515,15 +1810,17 @@ public class MainActivity extends LocalizedActivity {
         handler.removeCallbacks(hideIdleDock);
         handler.removeCallbacks(startIdleScreensaver);
         handler.removeCallbacks(rotate);
-        int[] header=new int[2];
-        homeStatus.getLocationInWindow(header);
-        controls=new HomeControls(this,root.getWidth(),root.getHeight(),header[1]+homeStatus.getHeight(),currentBackground());
+        int width=root.getWidth(),height=root.getHeight(),bottom=headerBottom();
+        controls=preparedControls;
+        preparedControls=null;
+        if (controls==null || !controls.prepare(width,height,bottom))
+            controls=new HomeControls(this,width,height,bottom);
         syncMenuBackdrop();
         centerButton.setSelected(true);
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
         dimDockForControls();
-        controls.show();
+        controls.show(currentBackground());
     }
 
     private void dimDockForControls() {
@@ -1551,6 +1848,7 @@ public class MainActivity extends LocalizedActivity {
         centerButton.setSelected(false);
         centerButton.requestFocusFromTouch();
         panels.dismissControls(root,current);
+        preparedControls=current;
         scheduleDockHide();
         scheduleHomeScreensaver();
         scheduleWallpaperRotation();
@@ -1621,6 +1919,8 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void saveFavorites() {
+        preparedCatalog=null;
+        if (catalogVisibility!=null) catalogVisibility.scroll.dropPage();
         getPreferences(MODE_PRIVATE).edit()
                 .putString("favorite_packages", TextUtils.join(",", favorites)).apply();
         if (catalogVisibility != null) {
@@ -1633,8 +1933,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void updateFavoriteStatus(String pkg, TextView status) {
         boolean selected = favorites.contains(pkg);
-        status.setText(favoriteName(pkg) + (selected
-                ? (" " + UiLanguage.text(R.string.ui_ok_to_unpin,"· OK — убрать с главной")) : (" " + UiLanguage.text(R.string.ui_ok_to_pin,"· OK — добавить на главную"))));
+        status.setText(getString(selected ? R.string.ui_ok_to_unpin : R.string.ui_ok_to_pin, favoriteName(pkg)));
     }
 
     private void buildHome() {
@@ -1701,9 +2000,28 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        homeStatus=header;
+        liveShortcut=text("IPTV",16,Color.WHITE,true);
+        liveShortcut.setVisibility(View.GONE);
+        liveShortcut.setGravity(Gravity.CENTER);
+        liveShortcut.setSingleLine();
+        liveShortcut.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.iptv_shortcut,0,0,0);
+        liveShortcut.setCompoundDrawablePadding(dp(7));
+        liveShortcut.setShadowLayer(dp(4),0,dp(1),0x99000000);
+        liveShortcut.setContentDescription("IPTV · "+getString(R.string.iptv_favorites));
+        liveShortcut.setFocusable(true);
+        liveShortcut.setDefaultFocusHighlightEnabled(false);
+        liveShortcut.setOnClickListener(v->openLiveShortcut());
+        liveShortcut.setOnFocusChangeListener((v,focused)->{
+            int color=focused?0xff77e6ff:Color.WHITE;
+            liveShortcut.setTextColor(color);
+            liveShortcut.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(color));
+            float scale=focused?1.10f:1f;
+            v.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
+        });
+        header.addView(liveShortcut,new LinearLayout.LayoutParams(-2,dp(48)));
         header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         LinearLayout statusCapsule = new LinearLayout(this);
-        homeStatus = statusCapsule;
         statusCapsule.setGravity(Gravity.CENTER_VERTICAL);
         statusCapsule.setPadding(dp(18), dp(5), dp(22), dp(5));
         // Let the weather, network, and clock float over the wallpaper.
@@ -1797,7 +2115,8 @@ public class MainActivity extends LocalizedActivity {
         content.addView(sceneNotice,noticeParams);
 
         resumeShelf = new ResumeShelf(this, () -> launch(EmbyResume.CLIENT));
-        resumeShelf.onTop(this::focusControls);
+        resumeShelf.onTop(this::aboveShelf);
+        bindLiveChannels(liveChannels);
         View spacer = resumeShelf;
         content.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -1953,7 +2272,8 @@ public class MainActivity extends LocalizedActivity {
                 frameSample.sample(TvMotion.FOCUS_MS,false);
             animateDockFocus(v, focused);
             v.setElevation(focused ? dp(10) : dp(2));
-            card.refreshReflection();
+            if (focused) card.refreshReflection();
+            else if (card.reflection!=null) card.reflection.invalidate();
             if (focused) scheduleContext();
             else if (resumeShelf!=null) resumeShelf.clearPreview(true);
         });
@@ -1995,6 +2315,11 @@ public class MainActivity extends LocalizedActivity {
         grid.setAlpha(.94f);
         button.addView(grid,new FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER));
         button.setOnClickListener(v->showApps());
+        button.setOnLongClickListener(v->{
+            if(!openLiveShortcut()) return false;
+            quickOrigin=v;
+            return true;
+        });
         button.setOnFocusChangeListener((v,focused)->{
             grid.setColorFilter(focused ? 0xFF77E6FF : 0xFFEBF3FF);
             float scale=focused ? 1.16f : 1f;
@@ -2004,17 +2329,34 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void showApps() {
-        showApps(false, null);
-    }
-
-    private void showApps(boolean initialEdit, String initialFocusPackage) {
         if (appsPanel != null) return;
         dismissSettingsHint();
         handler.removeCallbacks(hideIdleDock);
         lastDockFocus = getCurrentFocus();
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        CatalogVisibility menu=preparedCatalog;
+        preparedCatalog=null;
+        if (menu!=null && (menu.panel.isAttachedToWindow() || menu.panel.getParent()!=null))
+            menu=null;
         panels.clear(root);
         if (homeContent.isShown()) TvMotion.hideHome(homeContent,homeStatus,homeDock);
+        if (menu==null) menu=createCatalog();
+        else {
+            TvMotion.reset(menu.panel);
+            menu.panel.setScaleX(1);
+            menu.panel.setScaleY(1);
+            menu.scroll.scrollTo(0,0);
+        }
+        catalogVisibility=menu;
+        appsPanel=menu.panel;
+        root.addView(appsPanel,new FrameLayout.LayoutParams(-1,-1));
+        syncMenuBackdrop();
+        TvMotion.catalog(root,appsPanel,appsAction,menu.scroll);
+        menu.restoreLinks.run();
+        menu.settings.requestOpeningFocus();
+    }
+
+    private CatalogVisibility createCatalog() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(32), dp(21), dp(32), dp(22));
@@ -2030,22 +2372,22 @@ public class MainActivity extends LocalizedActivity {
         heading.setEllipsize(TextUtils.TruncateAt.END);
         heading.setPadding(0,0,dp(8),0);
         top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView toggleButton = editButton(initialEdit ? UiLanguage.text(R.string.ui_done,"Готово") : UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
+        TextView toggleButton = editButton(UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
         toggleButton.setId(View.generateViewId());
         top.addView(toggleButton);
         TextView status = text("", 14, 0xFFCAD6E2, false);
-        status.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        status.setVisibility(View.GONE);
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
         status.setPadding(dp(5), 0, dp(5), 0);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
         statusParams.topMargin = dp(8);
         panel.addView(status, statusParams);
-        final boolean[] editMode = {initialEdit};
+        final boolean[] editMode = {false};
         final boolean[] moving = {false};
         final List<String> moveStart = new ArrayList<>();
         TextView stripHint = text(UiLanguage.text(R.string.ui_on_home,"На главной"), 16, Color.WHITE, true);
-        stripHint.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        stripHint.setVisibility(View.GONE);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(8);
         hintParams.leftMargin = dp(5);
@@ -2053,7 +2395,7 @@ public class MainActivity extends LocalizedActivity {
         HorizontalScrollView favoriteScroll = new HorizontalScrollView(this);
         favoriteScroll.setHorizontalScrollBarEnabled(false);
         favoriteScroll.setFocusable(false);
-        favoriteScroll.setVisibility(initialEdit ? View.VISIBLE : View.GONE);
+        favoriteScroll.setVisibility(View.GONE);
         LinearLayout.LayoutParams favoriteScrollParams = new LinearLayout.LayoutParams(-1, dp(72));
         favoriteScrollParams.topMargin = dp(4);
         panel.addView(favoriteScroll, favoriteScrollParams);
@@ -2064,12 +2406,11 @@ public class MainActivity extends LocalizedActivity {
         CatalogScrollView scroll = new CatalogScrollView(this);
         GridLayout grid = scroll.grid;
         CatalogVisibility visibility = new CatalogVisibility(top, heading, toggleButton, status, scroll,
-                () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, false));
-        catalogVisibility = visibility;
+                () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, editMode[0]));
+        visibility.panel=panel;
         visibility.editing=editMode;
-        if (!initialEdit) scroll.addTile(visibility.settings);
-        visibility.manageButton.setVisibility(initialEdit ? View.GONE : View.VISIBLE);
         toggleButton.setOnClickListener(v -> {
+            visibility.reusable=false;
             editMode[0] = !editMode[0];
             visibility.populate(false);
             visibility.manageButton.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
@@ -2089,60 +2430,52 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1);
         sp.topMargin = dp(10);
         panel.addView(scroll, sp);
-        for (ResolveInfo item : installedApps()) {
-            String pkg = item.activityInfo.packageName;
-            CharSequence label = item.loadLabel(getPackageManager());
-            String name = label == null ? "" : label.toString().trim();
-            if (name.isEmpty()) name = systemAppName(pkg);
-            CatalogTile card = new CatalogTile(this, item.activityInfo, name, iconLoader);
-            card.setTag(pkg);
-            card.setOnClickListener(v -> {
-                if (visibility.managing) {
-                    visibility.change(card);
-                } else if (editMode[0]) {
-                    toggleFavorite(pkg, status);
-                    renderFavoriteStrip(favoriteStrip, status,
-                            toggleButton, grid, moving, moveStart, null);
-                    updateEditorFocusLinks(toggleButton, grid, favoriteStrip, true);
-                }
-                else launchTile(v,pkg);
-            });
-            card.setOnFocusChangeListener((v, focused) -> {
-                card.focusChanged(focused);
-                if (focused && visibility.managing) visibility.describe(card);
-                if (focused && editMode[0]) updateFavoriteStatus(pkg, status);
-            });
-            visibility.register(card);
-        }
-        FrameLayout.LayoutParams fp = new FrameLayout.LayoutParams(-1, -1);
-        root.addView(panel, fp);
-        appsPanel = panel;
-        syncMenuBackdrop();
-        TvMotion.catalog(root,panel,appsAction);
-        if (initialEdit) renderFavoriteStrip(favoriteStrip, status,
-                toggleButton, grid, moving, moveStart, initialFocusPackage);
-        updateEditorFocusLinks(toggleButton, grid, favoriteStrip, initialEdit);
-        if (initialEdit && !availableFavorites().isEmpty()) {
-            View focus = favoriteStrip.getChildAt(0);
-            for (int i = 0; i < favoriteStrip.getChildCount(); i++) {
-                if (initialFocusPackage != null && initialFocusPackage.equals(
-                        favoriteStrip.getChildAt(i).getTag())) {
-                    focus = favoriteStrip.getChildAt(i);
-                    break;
-                }
+        visibility.fill = () -> {
+            for (CatalogIndex.Entry item : catalogIndex.entries()) {
+                String pkg = item.pkg;
+                CatalogTile card = new CatalogTile(this, item);
+                card.setTag(pkg);
+                card.setOnClickListener(v -> {
+                    if (visibility.managing) {
+                        visibility.change(card);
+                    } else if (editMode[0]) {
+                        toggleFavorite(pkg, status);
+                        renderFavoriteStrip(favoriteStrip, status,
+                                toggleButton, grid, moving, moveStart, null);
+                        updateEditorFocusLinks(toggleButton, grid, favoriteStrip, true);
+                    }
+                    else launchTile(v,pkg);
+                });
+                card.setOnFocusChangeListener((v, focused) -> {
+                    card.focusChanged(focused);
+                    if (focused && visibility.managing) visibility.describe(card);
+                    if (focused && editMode[0]) updateFavoriteStatus(pkg, status);
+                });
+                visibility.register(card);
             }
-            focus.requestFocus();
-        } else if (grid.getChildCount() > 0) grid.getChildAt(0).requestFocus();
-        else toggleButton.requestFocus();
+            if (editMode[0]) {
+                View selected=favoriteStrip.getFocusedChild();
+                renderFavoriteStrip(favoriteStrip,status,toggleButton,grid,moving,moveStart,
+                        selected==null?null:(String)selected.getTag());
+                if (selected!=null && !favoriteStrip.hasFocus()) toggleButton.requestFocus();
+            }
+        };
+        if (catalogIndex.entries()!=null) visibility.fill.run();
+        else catalogIndex.ensureLoaded();
+        visibility.populate(false);
+        return visibility;
     }
 
     private final class CatalogVisibility {
+        private LinearLayout panel;
+        private boolean reusable=true;
         private final CatalogPreferences preferences = new CatalogPreferences(getPreferences(MODE_PRIVATE));
         private final List<CatalogTile> cards = new ArrayList<>();
         private final TextView heading, editor, status, manageButton, shown, hidden, done;
         private final CatalogTile settings;
         private final CatalogScrollView scroll;
         private final Runnable restoreLinks;
+        private Runnable fill;
         private boolean managing, hiddenTab;
         private boolean[] editing;
 
@@ -2169,6 +2502,7 @@ public class MainActivity extends LocalizedActivity {
             this.editor = editor;
             this.status = status;
             this.scroll = scroll;
+            scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->scroll.bindVisible(iconLoader));
             this.restoreLinks = restoreLinks;
             settings = CatalogTile.settings(MainActivity.this);
             settings.setOnClickListener(v -> {
@@ -2186,6 +2520,7 @@ public class MainActivity extends LocalizedActivity {
             manageButton.setNextFocusRightId(editor.getId());
             editor.setNextFocusLeftId(manageButton.getId());
             manageButton.setOnClickListener(v -> {
+                reusable=false;
                 managing = true;
                 returnTile = null;
                 heading.setText(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
@@ -2215,13 +2550,12 @@ public class MainActivity extends LocalizedActivity {
         void register(CatalogTile card) {
             card.setPinned(favorites.contains(card.getTag()));
             cards.add(card);
-            if (!preferences.hidden((String)card.getTag(),card.getContentDescription())) scroll.addTile(card);
         }
 
         void describe(CatalogTile card) {
             if (!hiddenTab) returnTile = card;
-            status.setText((hiddenTab ? UiLanguage.text(R.string.ui_ok_to_show,"OK — Показать") : UiLanguage.text(R.string.ui_ok_to_hide,"OK — Скрыть"))
-                    + "   ·   " + card.getContentDescription() + ("   " + UiLanguage.text(R.string.ui_favorites_stay_unchanged,"·   Избранное не изменится")));
+            status.setText(getString(R.string.ui_favorites_stay_unchanged,
+                    getString(hiddenTab ? R.string.ui_ok_to_show : R.string.ui_ok_to_hide), card.getContentDescription()));
         }
 
         void change(CatalogTile card) {
@@ -2237,8 +2571,11 @@ public class MainActivity extends LocalizedActivity {
             // The local shortcut is not an installed package or an editable favorite.
             if (!managing && !editing[0]) scroll.addTile(settings);
             for (CatalogTile card : cards) {
-                if (preferences.hidden((String)card.getTag(),card.getContentDescription()) == showHidden) scroll.addTile(card);
+                if (preferences.hidden((String)card.getTag(),card.getContentDescription()) == showHidden) {
+                    scroll.addTile(card);
+                }
             }
+            scroll.bindVisible(iconLoader);
         }
 
         private void display(boolean showHidden, int position) {
@@ -2249,8 +2586,8 @@ public class MainActivity extends LocalizedActivity {
             GridLayout grid = scroll.grid;
             int count = grid.getChildCount();
             int hiddenCount = hiddenTab ? count : cards.size() - count;
-            shown.setText((UiLanguage.text(R.string.ui_in_catalog,"В каталоге") + "  ") + (cards.size() - hiddenCount));
-            hidden.setText((UiLanguage.text(R.string.ui_hidden,"Скрытые") + "  ") + hiddenCount);
+            shown.setText(getString(R.string.ui_catalog_count, getString(R.string.ui_in_catalog), cards.size()-hiddenCount));
+            hidden.setText(getString(R.string.ui_catalog_count, getString(R.string.ui_hidden), hiddenCount));
             shown.setTextColor(hiddenTab ? 0xFFCED8E6 : 0xFF86DEFF);
             hidden.setTextColor(hiddenTab ? 0xFF86DEFF : 0xFFCED8E6);
             int first = count == 0 ? View.NO_ID : grid.getChildAt(0).getId();
@@ -2315,9 +2652,8 @@ public class MainActivity extends LocalizedActivity {
             if (firstGrid != null)
                 card.setNextFocusDownId(grid.getChildAt(Math.min(i,
                         Math.min(columns - 1, grid.getChildCount() - 1))).getId());
-            if (i > 0) card.setNextFocusLeftId(favoriteStrip.getChildAt(i - 1).getId());
-            if (i + 1 < favoriteCount)
-                card.setNextFocusRightId(favoriteStrip.getChildAt(i + 1).getId());
+            card.setNextFocusLeftId(i > 0 ? favoriteStrip.getChildAt(i - 1).getId() : View.NO_ID);
+            card.setNextFocusRightId(i + 1 < favoriteCount ? favoriteStrip.getChildAt(i + 1).getId() : View.NO_ID);
         }
     }
 
@@ -2333,14 +2669,15 @@ public class MainActivity extends LocalizedActivity {
             return;
         }
         for (String pkg : visible) {
-            CatalogTile card = new CatalogTile(this, pkg, favoriteName(pkg), true, iconLoader);
+            String title=favoriteName(pkg);
+            CatalogTile card = new CatalogTile(this, pkg, title, catalogIndex.keyFor(pkg), iconLoader);
             card.setTag(pkg);
             card.setOnClickListener(v -> { });
+            Runnable describe=()->status.setText(getString(moving[0]
+                    ? R.string.ui_move_ok_pin_back_cancel : R.string.ui_ok_move_add_apps, title));
             card.setOnFocusChangeListener((v, focused) -> {
                 card.refreshFocus();
-                if (focused) status.setText(favoriteName(pkg) + (moving[0]
-                        ? (" " + UiLanguage.text(R.string.ui_move_ok_pin_back_cancel,"· ← → переместить · OK — закрепить · Назад — отменить"))
-                        : (" " + UiLanguage.text(R.string.ui_ok_move_add_apps,"· OK — переместить · ↓ — добавить приложения"))));
+                if (focused) describe.run();
             });
             card.setOnKeyListener((v, code, event) -> {
                 boolean confirm = code == KeyEvent.KEYCODE_DPAD_CENTER
@@ -2363,23 +2700,29 @@ public class MainActivity extends LocalizedActivity {
                         moveStart.addAll(favorites);
                         moving[0] = true;
                     }
+                    describe.run();
                 } else if (cancel) {
                     favorites.clear();
                     favorites.addAll(moveStart);
                     saveFavorites();
                     moveStart.clear();
                     moving[0] = false;
+                    renderFavoriteStrip(strip, status, toggleButton, grid, moving, moveStart, pkg);
+                    updateEditorFocusLinks(toggleButton, grid, strip, true);
                 } else if (moveKey) {
                     int from = visible.indexOf(pkg);
                     int to = from + (code == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
                     if (from >= 0 && to >= 0 && to < visible.size()) {
                         Collections.swap(favorites, favorites.indexOf(pkg), favorites.indexOf(visible.get(to)));
                         saveFavorites();
+                        // Keep decoded tiles and their listeners. The stored list can include unavailable apps.
+                        Collections.swap(visible,from,to);
+                        strip.removeViewAt(from);
+                        strip.addView(card,to);
+                        updateEditorFocusLinks(toggleButton,grid,strip,true);
+                        card.requestFocus();
                     }
-                } else return true;
-                renderFavoriteStrip(strip, status, toggleButton, grid,
-                        moving, moveStart, pkg);
-                updateEditorFocusLinks(toggleButton, grid, strip, true);
+                }
                 return true;
             });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(112), dp(62));
@@ -2468,6 +2811,8 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void showWallpaper(int index) {
+        photos.cancel();
+        wallpaperGeneration++;
         shadedPoster=false;
         stopVideoWallpaper();
         stopWallpaperMotion();
@@ -2494,16 +2839,7 @@ public class MainActivity extends LocalizedActivity {
         }
         WallpaperLibrary.Entry custom = wallpaperLibrary.get(index);
         if (custom != null && !custom.video) {
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(custom.file.getAbsolutePath(), options);
-            options.inSampleSize = 1;
-            while (options.outWidth / options.inSampleSize > 2560
-                    || options.outHeight / options.inSampleSize > 1440) options.inSampleSize *= 2;
-            options.inJustDecodeBounds = false;
-            Bitmap image = BitmapFactory.decodeFile(custom.file.getAbsolutePath(), options);
-            if (image != null) wallpaper.setImageBitmap(image);
-            else wallpaper.setImageResource(R.drawable.nature_1);
+            photos.load(wallpaper,handler,custom.file,null,R.drawable.nature_1);
             return;
         }
         if (isVideoWallpaper(index)) {
@@ -2526,14 +2862,7 @@ public class MainActivity extends LocalizedActivity {
             return;
         }
         File file = new File(getCacheDir(), "nature-" + index + ".jpg");
-        if (file.isFile() && file.length() > 20_000) {
-            Bitmap image = BitmapFactory.decodeFile(file.getAbsolutePath());
-            if (image != null) wallpaper.setImageBitmap(image);
-            else wallpaper.setImageResource(FALLBACKS[index]);
-        } else {
-            wallpaper.setImageResource(FALLBACKS[index]);
-            downloadWallpaper(index, file);
-        }
+        photos.load(wallpaper,handler,file,PHOTO_URLS[index],FALLBACKS[index]);
     }
 
     private void selectWallpaper(int index) {
@@ -2582,6 +2911,7 @@ public class MainActivity extends LocalizedActivity {
         wallpaper.setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(12, 20, 28)));
         if (scene == null) return;
         SceneTransfer cache = new SceneTransfer(this);
+        int generation=wallpaperGeneration;
         android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
         boolean bake=WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT)
                 && metrics.widthPixels*9==metrics.heightPixels*16;
@@ -2600,7 +2930,7 @@ public class MainActivity extends LocalizedActivity {
                     fade.draw(new Canvas(ready));
                 }
                 handler.post(() -> {
-                    if (isDestroyed() || scene!=homeVideo) return;
+                    if (isDestroyed() || generation!=wallpaperGeneration || scene!=homeVideo) return;
                     wallpaper.setImageBitmap(ready);
                     shadedPoster=shade;
                     setPosterVisible(wallpaper.getVisibility()==View.VISIBLE);
@@ -2609,11 +2939,16 @@ public class MainActivity extends LocalizedActivity {
         }, "wallpaper-poster").start();
     }
 
+    private boolean iptvNeedsVideoOutput() {
+        return WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT) && usesVideo();
+    }
+
     private void startVideoWallpaper() {
         startVideoWallpaper(false);
     }
 
     private void startVideoWallpaper(boolean verifyCadence) {
+        if (iptv!=null && iptvNeedsVideoOutput()) return;
         if (videoStartPending || !homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
         SceneCatalog.Scene scene = weatherSceneActive ? weatherVideo : homeVideo;
         if (wallpaperIndex == RIVENDELL_WALLPAPER && scene == null) {
@@ -2717,7 +3052,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean holdBackdrop() {
-        return (controls != null || settingsPanel != null || appsPanel != null || backdropExiting)
+        return (controls != null || iptv != null || settingsPanel != null || appsPanel != null || backdropExiting)
                 && !wallpaperLibraryVisible && !sceneLibraryVisible;
     }
 
@@ -2828,41 +3163,6 @@ public class MainActivity extends LocalizedActivity {
             wallpaperLayer.setScaleY(1f);
             wallpaperLayer.setTranslationX(0f);
         }
-    }
-
-    private void downloadWallpaper(int index, File file) {
-        new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                connection = (HttpURLConnection) new URL(PHOTO_URLS[index]).openConnection();
-                connection.setConnectTimeout(5000);
-                connection.setReadTimeout(10000);
-                connection.setRequestProperty("User-Agent", "NatureTV/1.0");
-                if (connection.getResponseCode() != 200 || connection.getContentLengthLong() > 5_000_000) return;
-                File temp = new File(getCacheDir(), "nature-" + index + ".tmp");
-                try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
-                    byte[] buffer = new byte[8192];
-                    int n;
-                    long bytes = 0;
-                    while ((n = in.read(buffer)) != -1) {
-                        bytes += n;
-                        if (bytes > 5_000_000) return;
-                        out.write(buffer, 0, n);
-                    }
-                }
-                Bitmap decoded = BitmapFactory.decodeFile(temp.getAbsolutePath());
-                if (decoded == null) return;
-                if (!temp.renameTo(file)) return;
-                handler.post(() -> {
-                    if (!isFinishing() && !isDestroyed() && !weatherSceneActive
-                            && wallpaperIndex == index) wallpaper.setImageBitmap(decoded);
-                });
-            } catch (Exception ignored) {
-                // The bundled wallpaper remains visible when the network is unavailable.
-            } finally {
-                if (connection != null) connection.disconnect();
-            }
-        }, "wallpaper-download").start();
     }
 
     private void updateNetworkStatus() {
@@ -2980,9 +3280,7 @@ public class MainActivity extends LocalizedActivity {
                 canvas.drawCircle(x, 578f - rise * 28f, 1.5f, sparkPaint);
             }
             canvas.restore();
-            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateOnAnimation(
-                    (int) (left + 575f * imageScale), (int) (top + 490f * imageScale),
-                    (int) (left + 800f * imageScale), (int) (top + 715f * imageScale));
+            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateDelayed(24);
         }
 
         private void drawFlame(Canvas canvas, float x, float baseY, float height,
@@ -3019,7 +3317,7 @@ public class MainActivity extends LocalizedActivity {
             active = enabled && wallpaper.getDrawable() instanceof BitmapDrawable;
             setVisibility(active ? VISIBLE : GONE);
             if (active) {
-                if (startedAt == 0) startedAt = System.currentTimeMillis();
+                if (startedAt == 0) startedAt = SystemClock.uptimeMillis();
                 invalidate();
             }
         }
@@ -3034,8 +3332,8 @@ public class MainActivity extends LocalizedActivity {
             float width = getWidth();
             float height = getHeight();
             float waterTop = height * 0.43f;
-            float elapsed = (System.currentTimeMillis() - startedAt) / 1000f;
-            int bands = 32;
+            float elapsed = (SystemClock.uptimeMillis() - startedAt) / 1000f;
+            int bands = 16;
             paint.setAlpha(230);
             for (int band = 0; band < bands; band++) {
                 float y0 = waterTop + (height - waterTop) * band / bands;
@@ -3043,12 +3341,12 @@ public class MainActivity extends LocalizedActivity {
                 int srcY0 = Math.round(image.getHeight() * y0 / height);
                 int srcY1 = Math.min(image.getHeight(), Math.round(image.getHeight() * y1 / height) + 1);
                 source.set(0, srcY0, image.getWidth(), srcY1);
-                float drift = (float) (7.0 * Math.sin(elapsed * 0.65 + band * 0.63)
-                        + 3.0 * Math.sin(elapsed * 1.15 - band * 0.29));
+                float drift = (float) (7.0 * Math.sin(elapsed * 0.65 + band * 1.26)
+                        + 3.0 * Math.sin(elapsed * 1.15 - band * 0.58));
                 destination.set(drift, y0, width + drift, y1 + 1f);
                 canvas.drawBitmap(image, source, destination, paint);
             }
-            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateOnAnimation();
+            if (!holdBackdrop() && (foreground || !launchedTile)) postInvalidateDelayed(24);
         }
     }
 

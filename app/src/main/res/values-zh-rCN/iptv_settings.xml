@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_country_search">国家或代码 (CN)</string>
+    <string name="iptv_no_countries">未找到国家</string>
+    <string name="iptv_category_search">搜索类别</string>
+    <string name="iptv_clear_search">清空搜索</string>
+    <string name="iptv_no_categories">未找到类别</string>
+    <string name="iptv_mark_hint">为频道加星标，即可在主屏幕上显示。</string>
+    <string name="iptv_playlist">M3U 播放列表</string>
+    <string name="iptv_guide">XMLTV 电视节目单</string>
+    <string name="iptv_intro">选择 DropTV、自己的 M3U 播放列表或演示列表。</string>
+    <string name="iptv_drop_loading">正在从 GitVerse 下载 DropTV… 可关闭每日更新。</string>
+    <string name="iptv_drop_confirm">将播放列表替换为 DropTV 并每天更新来源？仅保留匹配的收藏频道。</string>
+    <string name="iptv_drop_replace">替换</string>
+    <string name="iptv_demo">免费频道 · 演示</string>
+    <string name="iptv_shelf_hint">在主屏幕左上角点按 IPTV，或按遥控器上的 ↑ 直到出现频道。</string>
+    <string name="iptv_favorites">收藏的频道</string>
+    <string name="iptv_keys">按 OK 添加或移除 ★   ·   按 ← → 跳过 10 个频道</string>
+    <string name="iptv_search">频道、国家或类别</string>
+    <string name="iptv_filters">筛选</string>
+    <string name="iptv_country">国家</string>
+    <string name="iptv_category">类别</string>
+    <string name="iptv_all">全部</string>
+    <string name="iptv_unknown">未指定</string>
+    <string name="iptv_hide_failed">隐藏不可用频道</string>
+    <string name="iptv_starred_only">仅显示收藏</string>
+    <string name="iptv_reset">重置筛选条件</string>
+    <string name="iptv_daily">每天更新一次</string>
+    <string name="iptv_failed_hint">此筛选条件会隐藏播放失败的频道。</string>
+    <string name="iptv_prev_page">上一页</string>
+    <string name="iptv_next_page">下一页</string>
+    <string name="iptv_no_matches">未找到频道</string>
+    <string name="iptv_address_hint">请输入 HTTPS 链接。仅本地 IP 地址可使用 HTTP。</string>
+    <string name="iptv_replace">新来源加载成功后将替换当前来源。</string>
+    <string name="iptv_remove">删除 IPTV 数据</string>
+    <string name="iptv_confirm">要删除此设备上的播放列表、收藏的频道和节目单吗？</string>
+    <string name="iptv_storage">电视存储空间</string>
+    <string name="iptv_storage_error">无法访问文件夹。请使用 Android 文件选择器或输入链接。</string>
+    <string name="iptv_read_error">无法读取 IPTV 数据。</string>
+    <string name="iptv_refresh_error">无法更新 IPTV。请检查网络连接和来源地址。</string>
+    <string name="iptv_import_error">无法加载数据。请检查来源和文件格式。</string>
+    <string name="iptv_updated">IPTV 数据已更新</string>
+</resources>

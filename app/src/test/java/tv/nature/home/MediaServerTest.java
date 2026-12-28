@@ -140,6 +140,21 @@ public class MediaServerTest {
         assertThrows(IOException.class,()->MediaResponse.open("https://a.org","https://b.org/",null,50,50,"X-Test","1"));
     }
 
+    @Test public void cancelledArtRequestDoesNotConnectToAnotherSource() throws Exception {
+        try (ServerSocket server=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))) {
+            String origin="http://127.0.0.1:"+server.getLocalPort();
+            Thread.currentThread().interrupt();
+            try {
+                IOException error=assertThrows(IOException.class,
+                        ()->MediaResponse.open(origin,origin+"/poster.jpg",null,100,100));
+                assertEquals(InterruptedIOException.class,error.getClass());
+                assertTrue(Thread.currentThread().isInterrupted());
+            } finally {Thread.interrupted();}
+            server.setSoTimeout(50);
+            assertThrows(SocketTimeoutException.class,server::accept);
+        }
+    }
+
     @Test public void embyPosterOnConfiguredServerOnly() throws Exception {
         install(EmbyResume.CLIENT);
         try (ServerSocket server=new ServerSocket(0,2,InetAddress.getByName("127.0.0.1"))) {

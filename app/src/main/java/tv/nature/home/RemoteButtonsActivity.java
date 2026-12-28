@@ -114,8 +114,8 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         String state=HomeStatus.buttons(this);
         if ("unknown".equals(state)) status.setText(R.string.ui_no_data);
         else if ("disabled".equals(state))
-            status.setText(UiLanguage.text(R.string.ui_service_off_tv_settings_system,"Служба выключена. Настройки ТВ → Система / Настройки устройства")
-                    + (" " + UiLanguage.text(R.string.ui_accessibility_kassatka_tv_remote_buttons,"→ Специальные возможности → Кассатка-ТВ: кнопки пульта.")));
+            status.setText(getString(R.string.ui_service_off_tv_settings_system,
+                    getString(R.string.ui_accessibility_kassatka_tv_remote_buttons)));
         else if ("disconnected".equals(state))
             status.setText(UiLanguage.text(R.string.ui_service_allowed_but_stopped_check,"Служба разрешена, но не запущена. Проверьте её в специальных возможностях."));
         else status.setText(UiLanguage.text(R.string.ui_remote_service_running,"Служба кнопок работает"));
@@ -144,8 +144,8 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         } catch (RuntimeException error) {
             DiagnosticLog.add(this, "TV settings unavailable: "
                     + error.getClass().getSimpleName());
-            status.setText(UiLanguage.text(R.string.ui_open_tv_settings_system_or,"Откройте настройки ТВ с пульта: Система / Настройки устройства")
-                    + (" " + UiLanguage.text(R.string.ui_accessibility_kassatka_tv_remote_buttons,"→ Специальные возможности → Кассатка-ТВ: кнопки пульта.")));
+            status.setText(getString(R.string.ui_open_tv_settings_system_or,
+                    getString(R.string.ui_accessibility_kassatka_tv_remote_buttons)));
         }
     }
 
@@ -196,7 +196,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
                 .putString("label_" + key, name + (" " + UiLanguage.text(R.string.ui_key_code,"· код") + " ") + event.getKeyCode()
                         + ", scan " + event.getScanCode()).apply();
         activity.ui.post(() -> {
-            activity.status.setText((UiLanguage.text(R.string.ui_button_saved,"Кнопка записана:") + " ") + name);
+            activity.status.setText(activity.getString(R.string.ui_button_saved, name));
             activity.render();
             activity.chooseAction(key);
         });

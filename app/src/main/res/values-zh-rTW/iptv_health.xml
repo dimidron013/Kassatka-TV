@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">訊號源有回應</string>
+    <string name="iptv_http">HTTP 錯誤 %1$d</string>
+    <string name="iptv_denied">拒絕存取 · %1$d</string>
+    <string name="iptv_gone">網址無法使用 · %1$d</string>
+    <string name="iptv_redirect">重新導向</string>
+    <string name="iptv_tls">TLS 錯誤</string>
+    <string name="iptv_timeout">連線逾時</string>
+    <string name="iptv_dns">找不到伺服器</string>
+    <string name="iptv_network">連線失敗</string>
+    <string name="iptv_policy">不允許存取此網址</string>
+    <string name="iptv_format">未知格式</string>
+    <string name="iptv_decoder">不支援此編解碼器</string>
+    <string name="iptv_drm">受保護的直播</string>
+    <string name="iptv_check_favorites">檢查喜愛的頻道</string>
+    <string name="iptv_check_hint">正在檢查訊號源，不會播放影片。按返回鍵停止。</string>
+    <string name="iptv_check_summary">有回應 %1$d / %2$d · 其中 %3$d 個使用備用來源</string>
+    <string name="iptv_check_again">重新檢查</string>
+    <string name="iptv_check_progress">正在檢查 %1$d / %2$d</string>
+    <string name="iptv_backup">備用來源</string>
+    <string name="iptv_backup_loading">正在嘗試備用來源</string>
+    <string name="iptv_retry_short">按確定重試</string>
+    <string name="iptv_sources_count">備用來源 · %1$d</string>
+    <string name="iptv_use_backup">切換至備用來源</string>
+    <string name="iptv_no_backups">沒有備用來源</string>
+    <string name="iptv_use_ratings">參考播放來源評分</string>
+    <string name="iptv_ratings_available">已有評分</string>
+    <string name="iptv_ratings_local">本機選擇</string>
+</resources>

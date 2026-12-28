@@ -20,6 +20,8 @@ final class HomeSettingsHint extends FrameLayout {
     private final LinearLayout bubble;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape = new Path();
+    private final Rect bounds = new Rect();
+    private final Rect gradientBounds = new Rect();
 
     HomeSettingsHint(View anchor) {
         super(anchor.getContext());
@@ -59,7 +61,6 @@ final class HomeSettingsHint extends FrameLayout {
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        Rect bounds = new Rect();
         anchor.getDrawingRect(bounds);
         ((FrameLayout)getParent()).offsetDescendantRectToMyCoords(anchor, bounds);
         int x = bounds.centerX();
@@ -80,8 +81,17 @@ final class HomeSettingsHint extends FrameLayout {
         shape.arcTo(left, bottom-2*radius, left+2*radius, bottom, 90, 90, false);
         shape.arcTo(left, top, left+2*radius, top+2*radius, 180, 90, false);
         shape.close();
-        paint.setShader(new LinearGradient(left, top, right, bottom, 0xF71B3756, 0xF50B2039, Shader.TileMode.CLAMP));
+        if (gradientBounds.left!=left || gradientBounds.top!=top
+                || gradientBounds.right!=right || gradientBounds.bottom!=bottom) {
+            gradientBounds.set(left,top,right,bottom);
+            updateGradient();
+        }
         invalidate();
+    }
+
+    private void updateGradient() {
+        paint.setShader(new LinearGradient(gradientBounds.left, gradientBounds.top,
+                gradientBounds.right, gradientBounds.bottom, 0xF71B3756, 0xF50B2039, Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas canvas) {

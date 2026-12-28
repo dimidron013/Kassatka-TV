@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_ok_source">Source responds</string>
+    <string name="iptv_http">HTTP error %1$d</string>
+    <string name="iptv_denied">Access denied · %1$d</string>
+    <string name="iptv_gone">URL unavailable · %1$d</string>
+    <string name="iptv_redirect">Redirect</string>
+    <string name="iptv_tls">TLS error</string>
+    <string name="iptv_timeout">Request timed out</string>
+    <string name="iptv_dns">Server not found</string>
+    <string name="iptv_network">Connection failed</string>
+    <string name="iptv_policy">URL not allowed</string>
+    <string name="iptv_format">Unknown format</string>
+    <string name="iptv_decoder">Unsupported codec</string>
+    <string name="iptv_drm">Protected stream</string>
+    <string name="iptv_check_favorites">Check favorite channels</string>
+    <string name="iptv_check_hint">Checking sources without playback. Press Back to stop.</string>
+    <string name="iptv_check_summary">Responding · %1$d/%2$d · Via backup · %3$d</string>
+    <string name="iptv_check_again">Check again</string>
+    <string name="iptv_check_progress">Checking %1$d of %2$d</string>
+    <string name="iptv_backup">Backup</string>
+    <string name="iptv_backup_loading">Trying backup source</string>
+    <string name="iptv_retry_short">OK to retry</string>
+    <string name="iptv_sources_count">Backups · %1$d</string>
+    <string name="iptv_use_backup">Switch to a backup source</string>
+    <string name="iptv_no_backups">No backup sources</string>
+    <string name="iptv_use_ratings">Use source ratings</string>
+    <string name="iptv_ratings_available">Ratings available</string>
+    <string name="iptv_ratings_local">Local selection</string>
+</resources>
