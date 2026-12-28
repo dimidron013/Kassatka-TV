@@ -29,7 +29,14 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Prepare Android SDK
-        run: sdkmanager "platforms;android-34" "build-tools;35.0.0"
+        shell: bash
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-34/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
+            JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+              --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;35.0.0"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-34/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
       - name: Mandatory pre-release checks and unsigned build
         run: python3 tools/check_android.py --build
       - name: Keep verification reports even on failure
