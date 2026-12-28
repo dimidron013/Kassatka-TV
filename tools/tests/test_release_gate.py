@@ -1,6 +1,7 @@
 """Regression tests for the release checks. No signing material or device needed."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -78,6 +79,26 @@ class ReleaseGateTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.build()
         self.assertFalse(gate.RECEIPT.exists())
+
+    def test_online_upgrade_notices_are_bound_to_reviewed_dependency_versions(self):
+        config = gate.ROOT / 'tools'
+        known = json.loads((config / 'android-lint-known.json').read_text(encoding='utf-8'))['app']
+        limits = json.loads((config / 'android-quality.json').read_text(encoding='utf-8'))['lint']['app']
+        report = ET.Element('issues')
+        # Offline lint does not query repositories. Simulate the online findings too.
+        for line in ('compileSdk 34', "compileOnly 'androidx.annotation:annotation-jvm:1.9.1'",
+                     "implementation 'androidx.media3:media3-exoplayer:1.4.1'",
+                     "implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'",
+                     "testImplementation 'org.robolectric:robolectric:4.14.1'"):
+            rule = 'NewerVersionAvailable' if line.startswith('testImplementation') else 'GradleDependency'
+            warning = ET.SubElement(report, 'issue', id=rule, severity='Warning', errorLine1=line)
+            ET.SubElement(warning, 'location', file='build.gradle')
+        self.assertEqual([], gate.lint_errors(gate.APP, report, limits, known))
+        warning.set('errorLine1', "testImplementation 'org.robolectric:robolectric:4.14.2'")
+        self.assertTrue(gate.lint_errors(gate.APP, report, limits, known))
+        warning.set('errorLine1', line)
+        warning.set('severity', 'Error')
+        self.assertTrue(gate.lint_errors(gate.APP, report, limits, known))
 
     def test_lint_replacement_does_not_hide_behind_same_count(self):
         report = ET.fromstring('<issues><issue id="SetTextI18n" severity="Warning" '
