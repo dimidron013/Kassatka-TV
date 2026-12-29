@@ -1,6 +1,6 @@
-# IPTV in Kassatka TV 4.14
+# IPTV in Kassatka TV 4.15
 
-[Video guide · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
+[Video guide recorded on 4.14 · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
 ## Two ways to open IPTV
 
@@ -79,6 +79,8 @@ DropTV refreshes daily by default. Turn off **Refresh daily** to update manually
 **Delete IPTV data → Delete** removes the playlist, individually added channels, favorites and guide from this TV. Files on your USB drive stay in place.
 
 ## Troubleshooting playback
+
+A small ring in the preview means the player is loading the stream. Wait for a picture or an error message. If the video freezes, Kassatka TV tries to recover playback and may switch to a backup source when available. If the live playlist stops updating, try a different channel and come back later.
 
 Try a different channel. Broadcast schedules, region and provider policies can affect availability. **Check favorite channels** checks whether the sources respond. Use the preview to verify playback on your TV.
 

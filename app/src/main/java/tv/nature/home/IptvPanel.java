@@ -7,11 +7,14 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
+import android.os.Build;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -41,7 +44,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** One player and one texture for both the small preview and full-screen viewing. */
+/** Keep the same player and video output when expanding a preview to full screen. */
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class IptvPanel extends FrameLayout {
     private static final int WHITE=Color.WHITE, SOFT=0xffd7e4f6, MINT=0xff81ecdf;
@@ -53,7 +56,15 @@ final class IptvPanel extends FrameLayout {
     private final TextView[] numbers,names,shows;
     private final TextView badge,mute,title,time,status,counter;
     private final View track,progress,fade;
-    private final TextureView texture;
+    private View output;
+    private final IptvLoadingRing ring;
+    private static final int START_MS=500, REBUFFER_MS=1500, STALL_MS=8000;
+    private boolean buffering, outputRetried, streamRetried;
+    private FramePulse pulse;
+    // The video thread never touches the panel. Late frames belong to their original source.
+    private static final class FramePulse {
+        volatile long last;
+    }
     private final DateFormat clock;
     private final int w,h,vw,vh,y,x;
     private int selected,first;
@@ -68,8 +79,9 @@ final class IptvPanel extends FrameLayout {
     private final boolean ratingsSupported,previewOnly;
     private IptvWarmup warmup;
     private long selectedAt;
-    private final Runnable tune=()->play(current().id.startsWith("hls:") || isHls(sources.url()),null,null);
+    private final Runnable tune=()->play(streamRetried || current().id.startsWith("hls:") || isHls(sources.url()),null,null);
     private final Runnable timeout=()->error(new IptvHealth.Result(R.string.iptv_timeout,0));
+    private final Runnable stalled=this::resumeStream;
     private final Runnable hideInfo=()->{if(full&&ready)info(false);};
     private final Runnable tick=new Runnable() {
         @Override public void run(){
@@ -104,8 +116,7 @@ final class IptvPanel extends FrameLayout {
         this.up=up;
         channels=favorites;
         w=width; h=height;
-        texture=new TextureView(c);
-        texture.setOpaque(false);
+        output=createOutput(c,Build.VERSION.SDK_INT>=34 && WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT));
         if(previewOnly) {
             // The settings list owns selection and keys. Only allocate the video and its status here.
             vw=w; vh=h; x=y=0;
@@ -116,11 +127,12 @@ final class IptvPanel extends FrameLayout {
             setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
             setBackground(round(0xff06101e,.026f,false));
             setClipToOutline(true);
-            addView(texture);
+            addView(output);
             scale();
             status=videoStatus(.045f);
             status.setBackgroundColor(0x9906101e);
             status.setAutoSizeTextTypeUniformWithConfiguration(11,18,1,TypedValue.COMPLEX_UNIT_SP);
+            ring=addRing();
             return;
         }
         for(int i=0;i<channels.size();i++) if(channels.get(i).id.equals(previous)) selected=i;
@@ -180,7 +192,7 @@ final class IptvPanel extends FrameLayout {
         video.setClipToOutline(true);
         addView(video,at(x,y,vw,vh));
         video.setOnClickListener(v->confirm());
-        video.addView(texture);
+        video.addView(output);
         fade=new View(c);
         fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x60030b15,0x00030b15,0x02030b15,0xd9020a18}));
@@ -197,8 +209,31 @@ final class IptvPanel extends FrameLayout {
         track.setBackgroundColor(0x56ffffff);
         progress.setBackgroundColor(MINT);
         video.addView(track);video.addView(progress);
+        ring=addRing();
         bindRows();
         resize();
+    }
+
+    private static View createOutput(Context context,boolean separate) {
+        if(separate && Build.VERSION.SDK_INT>=34) {
+            // Let the compositor present the stream independently of the translucent menu.
+            SurfaceView surface=new SurfaceView(context);
+            surface.setZOrderMediaOverlay(true);
+            surface.setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT);
+            return surface;
+        }
+        TextureView texture=new TextureView(context);
+        texture.setOpaque(false);
+        return texture;
+    }
+
+    private IptvLoadingRing addRing() {
+        IptvLoadingRing indicator=new IptvLoadingRing(getContext());
+        int side=Math.min(Math.round(26*getResources().getDisplayMetrics().density),vh/4);
+        indicator.setContentDescription(getContext().getText(R.string.ui_downloading));
+        indicator.setVisibility(INVISIBLE);
+        video.addView(indicator,new LayoutParams(side,side,Gravity.CENTER));
+        return indicator;
     }
 
     void start() {
@@ -325,15 +360,33 @@ final class IptvPanel extends FrameLayout {
         int width=previewOnly && getWidth()>0?getWidth():full?w:vw;
         int height=previewOnly && getHeight()>0?getHeight():full?h:vh;
         int tw=Math.min(width,Math.round(height*ratio)),th=Math.min(height,Math.round(width/ratio));
-        LayoutParams params=(LayoutParams)texture.getLayoutParams();
+        LayoutParams params=(LayoutParams)output.getLayoutParams();
         if(params.width==tw && params.height==th && params.gravity==Gravity.CENTER) return;
         params.width=tw; params.height=th; params.gravity=Gravity.CENTER;
-        texture.setLayoutParams(params);
+        output.setLayoutParams(params);
     }
     private void showStatus(int message){
-        status.setVisibility(message==0?INVISIBLE:VISIBLE);
-        status.setText(message==0?"":getContext().getText(message));
+        removeCallbacks(updateBuffer);
+        boolean backup=message==R.string.iptv_backup_loading;
+        boolean cover=message==R.string.iptv_tuning || backup;
+        status.setBackgroundColor(cover?0xff06101e:0x9906101e);
+        status.setPadding(status.getPaddingLeft(),backup?ring.getLayoutParams().height*2:0,
+                status.getPaddingRight(),0);
+        status.setText(backup?getContext().getText(message):"");
+        status.setVisibility(cover?VISIBLE:INVISIBLE);
+        ring.setProgress(-1);
+        ring.setVisibility(message==0?INVISIBLE:VISIBLE);
+        if(message!=0) postDelayed(updateBuffer,180);
     }
+    private final Runnable updateBuffer=new Runnable() {
+        @Override public void run() {
+            if(disposed || failed || ring.getVisibility()!=VISIBLE) return;
+            long ms=player==null?0:player.getTotalBufferedDuration();
+            int goal=ready?REBUFFER_MS:START_MS;
+            ring.setProgress(ms<=0 || ms>=goal?-1:(int)(ms*100/goal));
+            postDelayed(this,180);
+        }
+    };
     private void info(boolean visible){
         if(previewOnly) return;
         removeCallbacks(hideInfo);
@@ -459,25 +512,33 @@ final class IptvPanel extends FrameLayout {
         tuneChannel();
     }
     private void tuneChannel(){
-        selectedAt=android.os.SystemClock.elapsedRealtime();
+        selectedAt=SystemClock.elapsedRealtime();
+        outputRetried=false;
+        streamRetried=false;
         primaryFailure=null;
         sources=new IptvFallback(current(),IptvFallback.enabled(getContext()),
                 ratingsSupported && IptvRatings.enabled(getContext()));
         if(sources.rankedFirst()) android.util.Log.d("KassatkaIptv","route=rating");
-        startSource(full?80:210);
+        // Settings has already debounced the selection before creating this panel.
+        startSource(previewOnly?0:full?80:210);
     }
     private void stopSource(boolean release){
         removeCallbacks(tune); removeCallbacks(timeout);
+        removeCallbacks(checkVideo);
+        removeCallbacks(stalled);
+        removeCallbacks(updateBuffer);
+        ring.setVisibility(INVISIBLE);
+        pulse=null;
+        buffering=false;
         cancelWarmup();
         Player.Listener old=listener;
         listener=null;
         if(player!=null && old!=null) player.removeListener(old);
         if(release){
-            // Media3 releases its Surface. Detaching also drops the TextureView's
-            // last buffer while the error message waits for an explicit retry.
+            // Drop the decoder's last buffer before a retry or a channel change.
             if(player!=null) player.release();
             player=null;
-            video.removeView(texture);
+            video.removeView(output);
         }else if(player!=null) {
             player.stop();
             player.clearMediaItems();
@@ -490,8 +551,10 @@ final class IptvPanel extends FrameLayout {
         stopSource(false);
         ready=false;failed=false;recovered=false;
         setKeepScreenOn(full);
-        texture.setAlpha(0);
-        if(texture.getParent()==null) video.addView(texture,0);
+        if(output.getParent()==null) {
+            video.addView(output,0);
+            scale();
+        }
         if(!previewOnly){
             String live=getContext().getString(R.string.iptv_on_air);
             badge.setText(sources.isBackup()?getContext().getString(R.string.iptv_backup_badge,
@@ -516,15 +579,33 @@ final class IptvPanel extends FrameLayout {
         try {
             if(player==null) {
                 player=new ExoPlayer.Builder(getContext()).setLoadControl(new DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(3500,12000,500,1500).setTargetBufferBytes(12*1024*1024)
+                        .setBufferDurationsMs(3500,12000,START_MS,REBUFFER_MS).setTargetBufferBytes(12*1024*1024)
                         .setPrioritizeTimeOverSizeThresholds(false).build()).build();
-                player.setVideoTextureView(texture);
+                if(previewOnly) {
+                    // The Haier can pace the entire settings window at 50 Hz for a 25 fps feed.
+                    // The full-screen player should still be free to match the video.
+                    if(output instanceof SurfaceView)
+                        player.setVideoChangeFrameRateStrategy(androidx.media3.common.C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
+                    // This card cannot expand or play sound. Keep single-variant channels playable.
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .setMaxVideoSize(1280,720)
+                            .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO,true).build());
+                }
+                if(output instanceof SurfaceView surface) player.setVideoSurfaceView(surface);
+                else player.setVideoTextureView((TextureView)output);
             }
+            FramePulse signal=new FramePulse();
+            pulse=signal;
+            player.setVideoFrameMetadataListener((presentationUs,releaseNs,format,mediaFormat)->
+                    signal.last=SystemClock.elapsedRealtime());
+            removeCallbacks(checkVideo);
+            buffering=false;
             if(listener!=null)player.removeListener(listener);
             hls=useHls;
             // A working mirror can be the only reachable endpoint. Retry its slow playlist
             // once before returning to a primary that has already timed out.
             IptvStartup startup=resume!=null?resume:new IptvStartup(sources.hasNext() && !sources.isBackup(),selectedAt);
+            if(streamRetried) startup.reconnecting();
             listener=new Player.Listener(){
                 @Override public void onTimelineChanged(androidx.media3.common.Timeline timeline,int reason){
                     if(!disposed && listener==this && !timeline.isEmpty())
@@ -542,31 +623,46 @@ final class IptvPanel extends FrameLayout {
                     primaryFailure=null;
                     cancelWarmup();
                     startup.frame(sources.isBackup());
-                    removeCallbacks(timeout);
-                    if(!ready && !previewOnly) {
+                    if(!ready) {
                         sources.rendered();
-                        markPlayback(true);
+                        if(!previewOnly) markPlayback(true);
                     }
                     ready=true;
-                    texture.setAlpha(1f);showStatus(0);
+                    signal.last=SystemClock.elapsedRealtime();
+                    removeCallbacks(timeout);
+                    if(buffering) watchBuffer(startup.live);
+                    showStatus(buffering?R.string.iptv_buffering:0);
                     info(true);
                 }
                 @Override public void onPlaybackStateChanged(int state){
                     if(disposed || listener!=this)return;
-                    if(state==Player.STATE_ENDED)error(new IptvHealth.Result(R.string.iptv_stream_ended,0));
-                    if(state==Player.STATE_BUFFERING&&ready){
+                    removeCallbacks(checkVideo);
+                    removeCallbacks(stalled);
+                    buffering=state==Player.STATE_BUFFERING;
+                    if(state==Player.STATE_ENDED) {
+                        error(new IptvHealth.Result(R.string.iptv_stream_ended,0));
+                    } else if(buffering && ready) {
                         showStatus(R.string.iptv_buffering);
-                        removeCallbacks(timeout);postDelayed(timeout,20000);
+                        watchBuffer(startup.live);
+                    } else if(state==Player.STATE_READY) {
+                        if(ready){showStatus(0);removeCallbacks(timeout);}
+                        signal.last=SystemClock.elapsedRealtime();
+                        postDelayed(checkVideo,1000);
                     }
-                    if(state==Player.STATE_READY&&ready){showStatus(0);removeCallbacks(timeout);}
                 }
                 @Override public void onPlayerError(PlaybackException e){
                     if(disposed || listener!=this)return;
                     // A suspended decoder may resume after the old segments have expired.
                     // Rejoin the live edge once, without retrying a broken stream forever.
-                    if(e.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !recovered){
+                    if((e.errorCode==PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                            e.errorCode==PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED ||
+                            e.errorCode==PlaybackException.ERROR_CODE_DECODING_FAILED) && !outputRetried) {
+                        restartOutput();
+                    }else if(e.errorCode==PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && !recovered){
                         recovered=true;
                         ready=false;
+                        removeCallbacks(checkVideo);
+                        removeCallbacks(stalled);
                         showStatus(R.string.iptv_tuning);
                         info(true);
                         removeCallbacks(timeout);
@@ -600,6 +696,60 @@ final class IptvPanel extends FrameLayout {
             player.play();
         }catch(RuntimeException unavailable){error(IptvHealth.failure(unavailable));}
     }
+    // READY alone does not guarantee new video frames. Do not retry paused or buffering streams.
+    private final Runnable checkVideo=new Runnable() {
+        @Override public void run() {
+            if(disposed || failed || buffering || player==null || pulse==null) return;
+            long now=SystemClock.elapsedRealtime();
+            if(!player.isPlaying()) pulse.last=now;
+            long gap=now-pulse.last;
+            if(gap>=STALL_MS) {
+                if(!outputRetried) restartOutput();
+                else error(new IptvHealth.Result(R.string.iptv_timeout,0));
+                return;
+            }
+            if(ready && gap>=2500 && ring.getVisibility()!=VISIBLE) showStatus(R.string.iptv_buffering);
+            if(ready && gap<2500 && ring.getVisibility()==VISIBLE) showStatus(0);
+            postDelayed(this,1000);
+        }
+    };
+
+    private void watchBuffer(boolean live) {
+        removeCallbacks(timeout);
+        removeCallbacks(stalled);
+        if(live || previewOnly) postDelayed(stalled,STALL_MS);
+        else postDelayed(timeout,20000);
+    }
+
+    // ExoPlayer can render a still frame while it is still waiting for a playable buffer.
+    // A live playlist can be far behind the current window by the time the socket times out.
+    private void resumeStream() {
+        if(disposed || failed || !buffering || !ready) return;
+        if(!reconnect()) timeout.run();
+    }
+
+    private boolean reconnect() {
+        if(streamRetried || !hls || sources.hasNext()) return false;
+        streamRetried=true;
+        logFailure("reconnect",0);
+        startSource(80);
+        return true;
+    }
+
+    private void restartOutput() {
+        outputRetried=true;
+        logFailure("restart",0);
+        stopSource(true);
+        output=createOutput(getContext(),false);
+        startSource(180);
+    }
+
+    private void logFailure(String event,int http) {
+        String text="IPTV "+event+" output="+(output instanceof SurfaceView?"surface":"texture")+
+                " frame="+ready+" http="+http;
+        DiagnosticLog.add(getContext(),text);
+        android.util.Log.d("KassatkaIptv",text);
+    }
     // Cancelling a network task need not unblock a socket read straight away.
     // Neither callback held by the loader may keep an old panel and Activity alive.
     private void startWarmup(IptvWarmup attempt){
@@ -630,17 +780,23 @@ final class IptvPanel extends FrameLayout {
         advanceOrFail(result);
     }
     private void advanceOrFail(IptvHealth.Result result) {
+        if(result.reason==R.string.iptv_playlist_stalled) {
+            logFailure("playlist",0);
+            if(reconnect()) return;
+        }
         // A remembered mirror may be tried first. Keep the actual primary's error until a frame arrives.
         if(!sources.isBackup()) primaryFailure=result;
         if(sources.advance(!ready && result.reason==R.string.iptv_timeout)){
             startSource(80);
             return;
         }
+        logFailure(result.reason==R.string.iptv_timeout?"timeout":
+                result.reason==R.string.iptv_decoder?"decoder":"failed",result.http);
         if(!previewOnly) markPlayback(false);
         ready=false;failed=true;
         stopSource(true);
         setKeepScreenOn(false);
-        texture.setAlpha(0);
+        showStatus(0);
         Context context=getContext();
         IptvHealth.Result cause=primaryFailure!=null?primaryFailure:result;
         String message=cause.text(context);

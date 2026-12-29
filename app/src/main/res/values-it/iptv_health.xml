@@ -8,6 +8,7 @@
     <string name="iptv_tls">Errore TLS</string>
     <string name="iptv_timeout">Tempo scaduto</string>
     <string name="iptv_dns">Server non trovato</string>
+    <string name="iptv_playlist_stalled">La diretta non si aggiorna più</string>
     <string name="iptv_network">Errore di connessione</string>
     <string name="iptv_policy">URL non consentito</string>
     <string name="iptv_format">Formato sconosciuto</string>

@@ -8,6 +8,7 @@
     <string name="iptv_tls">Erreur TLS</string>
     <string name="iptv_timeout">Délai dépassé</string>
     <string name="iptv_dns">Serveur introuvable</string>
+    <string name="iptv_playlist_stalled">Le flux en direct ne se met plus à jour</string>
     <string name="iptv_network">Échec de connexion</string>
     <string name="iptv_policy">URL non autorisée</string>
     <string name="iptv_format">Format inconnu</string>

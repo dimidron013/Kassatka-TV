@@ -8,6 +8,7 @@
     <string name="iptv_tls">TLS error</string>
     <string name="iptv_timeout">Request timed out</string>
     <string name="iptv_dns">Server not found</string>
+    <string name="iptv_playlist_stalled">The live feed has stopped updating</string>
     <string name="iptv_network">Connection failed</string>
     <string name="iptv_policy">URL not allowed</string>
     <string name="iptv_format">Unknown format</string>

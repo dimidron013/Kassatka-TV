@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylist;
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser;
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -80,6 +81,9 @@ final class IptvHealth {
             if (error instanceof IptvDataSource.HttpFailure status) return httpFailure(status.status);
             if (error instanceof HttpDataSource.InvalidResponseCodeException status) return httpFailure(status.responseCode);
             if (error instanceof IptvDataSource.Blocked) return new Result(R.string.iptv_policy,0);
+            if (error instanceof HlsPlaylistTracker.PlaylistStuckException ||
+                    error instanceof HlsPlaylistTracker.PlaylistResetException)
+                return new Result(R.string.iptv_playlist_stalled,0);
             if (error instanceof UnknownHostException) return new Result(R.string.iptv_dns,0);
             if (error instanceof SocketTimeoutException) return new Result(R.string.iptv_timeout,0);
             if (error instanceof SSLException || error instanceof CertificateException)

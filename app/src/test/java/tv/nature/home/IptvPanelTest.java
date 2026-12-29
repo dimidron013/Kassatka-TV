@@ -210,6 +210,124 @@ public class IptvPanelTest {
         setField(panel,"listener",new Player.Listener(){});
     }
 
+    private static ExoPlayer playing(long bufferedMs) {
+        return (ExoPlayer)Proxy.newProxyInstance(ExoPlayer.class.getClassLoader(),
+                new Class<?>[]{ExoPlayer.class},(proxy,method,args)->switch(method.getName()){
+                    case "getTotalBufferedDuration" -> bufferedMs;
+                    case "isPlaying", "isCurrentMediaItemLive" -> true;
+                    default -> null;
+                });
+    }
+
+    @Test public void staleHlsReconnectsOnceThenExplainsTheFailureWithoutTheUrl() {
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("1","One","https://example.test/one.m3u8","","","");
+        IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+        host.get().setContentView(p);
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        var url=android.net.Uri.parse("https://example.test/secret");
+        try {
+            p.start();
+            setField(p,"player",playing(250));
+            main.idleFor(200,TimeUnit.MILLISECONDS);
+            Player.Listener first=getField(p,"listener");
+            first.onRenderedFirstFrame();
+            first.onPlayerError(new androidx.media3.common.PlaybackException("secret",
+                    new androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker.PlaylistStuckException(url),
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED));
+            main.idleFor(100,TimeUnit.MILLISECONDS);
+            Player.Listener second=getField(p,"listener");
+            assertNotSame(first,second);
+            second.onPlayerError(new androidx.media3.common.PlaybackException("secret",
+                    new androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker.PlaylistResetException(url),
+                    androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED));
+            assertTrue((boolean)getField(p,"failed"));
+            android.widget.TextView message=getField(p,"status");
+            assertTrue(message.getText().toString().contains(host.get().getString(R.string.iptv_playlist_stalled)));
+            assertFalse(message.getText().toString().contains("secret"));
+            assertNull(getField(p,"player"));
+        } finally {
+            p.dispose();
+            host.pause().stop().destroy();
+        }
+    }
+
+    @Test public void initialFrameDuringBufferingStillHasADeadlineAndOneReconnect() {
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("1","One","https://example.test/one.m3u8","","","");
+        IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+        host.get().setContentView(p);
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        try {
+            p.start();
+            setField(p,"player",playing(250));
+            main.idleFor(200,TimeUnit.MILLISECONDS);
+            Player.Listener old=getField(p,"listener");
+            IptvLoadingRing ring=getField(p,"ring");
+            assertEquals(50,(int)getField(ring,"progress"));
+            old.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            old.onRenderedFirstFrame();
+            assertEquals(View.VISIBLE,ring.getVisibility());
+            main.idleFor(8100,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"streamRetried"));
+            Player.Listener next=getField(p,"listener");
+            assertNotSame(old,next);
+            old.onRenderedFirstFrame();
+            assertFalse((boolean)getField(p,"ready"));
+            next.onRenderedFirstFrame();
+            next.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            main.idleFor(500,TimeUnit.MILLISECONDS);
+            next.onPlaybackStateChanged(Player.STATE_READY);
+            assertEquals(View.INVISIBLE,ring.getVisibility());
+            main.idleFor(1000,TimeUnit.MILLISECONDS);
+            assertFalse((boolean)getField(p,"failed"));
+            next.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            main.idleFor(8100,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"failed"));
+            assertEquals(View.INVISIBLE,ring.getVisibility());
+            assertNull(getField(p,"player"));
+        } finally {
+            p.dispose();
+            host.pause().stop().destroy();
+        }
+    }
+
+    @Test public void haierPlayingWithoutFramesReplacesSurfaceOnceAndIgnoresOldCallbacks() {
+        org.robolectric.shadows.ShadowBuild.setModel("Haier MatrixTV AEL");
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("1","One","https://example.test/one.m3u8","","","");
+        IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+        host.get().setContentView(p);
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        try {
+            View original=p.getChildAt(0);
+            assertTrue(original instanceof android.view.SurfaceView);
+            p.start();
+            setField(p,"player",playing(0));
+            main.idleFor(50,TimeUnit.MILLISECONDS);
+            Player.Listener old=getField(p,"listener");
+            old.onRenderedFirstFrame();
+            old.onPlaybackStateChanged(Player.STATE_READY);
+            main.idleFor(8050,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"outputRetried"));
+            assertNull(original.getParent());
+            assertTrue(p.getChildAt(0) instanceof TextureView);
+            setField(p,"player",playing(2000));
+            main.idleFor(200,TimeUnit.MILLISECONDS);
+            old.onRenderedFirstFrame();
+            assertFalse((boolean)getField(p,"ready"));
+            Player.Listener next=getField(p,"listener");
+            next.onPlaybackStateChanged(Player.STATE_READY);
+            main.idleFor(8100,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"failed"));
+            assertNull(getField(p,"player"));
+            assertEquals(View.INVISIBLE,((View)getField(p,"ring")).getVisibility());
+        } finally {
+            p.dispose();
+            host.pause().stop().destroy();
+        }
+    }
+
     @Test public void settingsPreviewLeavesFocusAndStopsBeforeDelayedTune(){
         var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
         FrameLayout screen=new FrameLayout(host.get());
@@ -222,9 +340,10 @@ public class IptvPanelTest {
         IptvPanel panel=IptvPanel.preview(host.get(),item,false,640,360);
         screen.addView(panel,640,360);
         panel.start();
-        assertEquals(2,panel.getChildCount());
+        assertEquals(3,panel.getChildCount());
         assertTrue(panel.getChildAt(0) instanceof TextureView);
-        assertEquals(host.get().getString(R.string.iptv_tuning),((TextView)panel.getChildAt(1)).getText().toString());
+        assertEquals("",((TextView)panel.getChildAt(1)).getText().toString());
+        assertEquals(View.VISIBLE,panel.getChildAt(2).getVisibility());
         assertFalse(panel.isFocusable());
         assertFalse(panel.performClick());
         assertFalse(panel.key(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER)));
@@ -239,7 +358,8 @@ public class IptvPanelTest {
         panel.start();
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(1,TimeUnit.SECONDS);
         assertNull(getField(panel,"player"));
-        assertEquals(1,panel.getChildCount());
+        assertEquals(2,panel.getChildCount());
+        assertEquals(View.INVISIBLE,panel.getChildAt(1).getVisibility());
         host.pause().stop().destroy();
     }
 
@@ -256,6 +376,7 @@ public class IptvPanelTest {
         ExoPlayer player=(ExoPlayer)Proxy.newProxyInstance(ExoPlayer.class.getClassLoader(),
                 new Class<?>[]{ExoPlayer.class},(proxy,method,args)->{
                     switch(method.getName()){
+                        case "getTotalBufferedDuration": return 200L;
                         case "setVolume": events.add("volume="+args[0]); break;
                         case "setAudioAttributes": events.add("focus="+args[1]); break;
                         case "play": case "release": events.add(method.getName()); break;

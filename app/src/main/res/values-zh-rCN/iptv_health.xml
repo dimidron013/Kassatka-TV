@@ -8,6 +8,7 @@
     <string name="iptv_tls">TLS 错误</string>
     <string name="iptv_timeout">连接超时</string>
     <string name="iptv_dns">找不到服务器</string>
+    <string name="iptv_playlist_stalled">直播流已停止更新</string>
     <string name="iptv_network">连接失败</string>
     <string name="iptv_policy">不允许访问此地址</string>
     <string name="iptv_format">未知格式</string>

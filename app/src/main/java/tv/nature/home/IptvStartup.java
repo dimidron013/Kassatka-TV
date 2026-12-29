@@ -25,6 +25,8 @@ final class IptvStartup extends DefaultLoadErrorHandlingPolicy {
         this.selectedAt=selectedAt;
     }
 
+    // A reconnect starts with a fresh playlist and consumes the ordinary startup retry.
+    void reconnecting() {retry=true;}
     boolean starting() {return !rendered;}
     boolean quickManifest() {return !rendered && !retry;}
     boolean refreshManifest() {return !rendered && retry;}

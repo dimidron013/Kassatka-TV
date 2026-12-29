@@ -8,6 +8,7 @@
     <string name="iptv_tls">Błąd TLS</string>
     <string name="iptv_timeout">Upłynął limit czasu</string>
     <string name="iptv_dns">Nie znaleziono serwera</string>
+    <string name="iptv_playlist_stalled">Transmisja przestała się aktualizować</string>
     <string name="iptv_network">Błąd połączenia</string>
     <string name="iptv_policy">Adres niedozwolony</string>
     <string name="iptv_format">Nieznany format</string>

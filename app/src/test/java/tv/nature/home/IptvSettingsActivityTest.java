@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import static org.junit.Assert.*;
@@ -311,6 +312,99 @@ public class IptvSettingsActivityTest {
         activity.onBackPressed();
         assertNull(getField(activity,"preview"));
         assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+    }
+
+    private void waitForPreviewRead() throws Exception {
+        shadowOf(Looper.getMainLooper()).idleFor(310,TimeUnit.MILLISECONDS);
+        settle();
+    }
+
+    private AtomicInteger failPreviewReads(int failures) throws Exception {
+        // Import and layout can advance the virtual clock past the initial debounce.
+        // Start counting at a fresh preview session with all import work drained.
+        document(1,playlist());
+        screen.pause();
+        settle();
+        AtomicInteger calls=new AtomicInteger();
+        setField(activity,"previewReader",(IptvSettingsActivity.PreviewReader)id->{
+            int attempt=calls.incrementAndGet();
+            if(attempt==1) throw new IOException("transient read failure");
+            if(attempt<=failures) return null;
+            return IptvStore.preview(activity,id);
+        });
+        screen.resume();
+        return calls;
+    }
+
+    @Test public void previewRetriesOneFailedReadWithoutMovingFocus() throws Exception {
+        AtomicInteger calls=failPreviewReads(1);
+        waitForPreviewRead();
+        assertEquals(1,calls.get());
+        assertNull(getField(activity,"preview"));
+        assertNotNull(getField(activity,"previewId"));
+        assertEquals(View.GONE,((View)getField(activity,"previewCard")).getVisibility());
+        waitForPreviewRead();
+        assertEquals(2,calls.get());
+        assertNotNull(getField(activity,"preview"));
+        assertEquals(rowName(0),((TextView)getField(activity,"previewTitle")).getText().toString());
+        assertTrue(list.hasFocus());
+    }
+
+    @Test public void missingPreviewStopsAfterOneRetryAndRecoversOnResume() throws Exception {
+        AtomicInteger calls=failPreviewReads(2);
+        String selection=getField(activity,"previewId");
+        assertNotNull(selection);
+        waitForPreviewRead();
+        assertEquals(1,calls.get());
+        assertEquals(View.GONE,((View)getField(activity,"previewCard")).getVisibility());
+        waitForPreviewRead();
+        assertEquals(2,calls.get());
+        View card=getField(activity,"previewCard"),host=getField(activity,"previewHost");
+        TextView info=getField(activity,"previewInfo");
+        assertEquals(selection,getField(activity,"previewId"));
+        assertNull(getField(activity,"preview"));
+        assertEquals(View.VISIBLE,card.getVisibility());
+        assertEquals(View.GONE,host.getVisibility());
+        assertEquals(activity.getString(R.string.iptv_read_error),info.getText().toString());
+        int pos=list.getSelectedItemPosition();
+        list.getOnItemSelectedListener().onItemSelected(list,list.getSelectedView(),pos,list.getSelectedItemId());
+        waitForPreviewRead();
+        assertEquals(2,calls.get());
+        assertNull(getField(activity,"preview"));
+        assertEquals(View.VISIBLE,card.getVisibility());
+        assertEquals(activity.getString(R.string.iptv_read_error),info.getText().toString());
+        screen.pause();
+        assertEquals(View.GONE,card.getVisibility());
+        screen.resume();
+        waitForPreviewRead();
+        assertEquals(3,calls.get());
+        assertNotNull(getField(activity,"preview"));
+        assertEquals(View.VISIBLE,host.getVisibility());
+        assertEquals(activity.getString(R.string.ui_muted),info.getText().toString());
+    }
+
+    @Test public void stalePreviewAndItsRetryCannotFollowSelectionOrPageChange() throws Exception {
+        AtomicInteger calls=failPreviewReads(1);
+        waitForPreviewRead();
+        assertEquals(1,calls.get());
+        dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        shadowOf(Looper.getMainLooper()).idleFor(100,TimeUnit.MILLISECONDS);
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        shadowOf(Looper.getMainLooper()).idleFor(180,TimeUnit.MILLISECONDS);
+        settle();
+        assertNull(getField(activity,"preview"));
+        shadowOf(Looper.getMainLooper()).idleFor(130,TimeUnit.MILLISECONDS);
+        settle();
+        assertEquals(2,calls.get());
+        assertEquals("TV 6",((TextView)getField(activity,"previewTitle")).getText().toString());
+        IptvPanel video=getField(activity,"preview");
+        assertNotNull(video);
+        dpad(KeyEvent.KEYCODE_DPAD_DOWN);
+        screen.pause();
+        assertNull(video.getParent());
+        waitForPreviewRead();
+        assertNull(getField(activity,"preview"));
+        screen.resume();
     }
 
     @Test public void firstVisitLoadsDropTvOnlyOnceAndDailyCanBeDisabled() throws Exception {

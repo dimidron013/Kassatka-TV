@@ -1662,8 +1662,7 @@ public class MainActivity extends LocalizedActivity {
         iptv=new IptvPanel(this,root.getWidth(),root.getHeight(),homeDock.getTop(),
                 liveChannels,previousChannel,()->closeIptv(false),()->closeIptv(true),
                 liveSnapshot!=null && liveSnapshot.ratingsSupported);
-        // On MiTV-MSSP1 the paused wallpaper decoder can stop producing frames
-        // after another video starts. Keep its poster while IPTV owns the decoder.
+        // Keep the poster on TVs where IPTV and the paused wallpaper compete for video output.
         if (iptvNeedsVideoOutput()) stopVideoWallpaper();
         syncMenuBackdrop();
         root.addView(iptv,new FrameLayout.LayoutParams(-1,-1));
@@ -2958,7 +2957,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean iptvNeedsVideoOutput() {
-        return WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT) && usesVideo();
+        return WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT) && usesVideo();
     }
 
     static void prepareIptvPreview() {

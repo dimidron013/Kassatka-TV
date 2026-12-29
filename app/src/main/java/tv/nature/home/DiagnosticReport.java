@@ -27,6 +27,7 @@ final class DiagnosticReport {
             +"|UI stall delayMs=\\d+|Launch toPauseMs=\\d+"
             +"|Launch (?:home|catalog) path=(?:system|always|off|disabled) result=(?:(?:sent|failed) toIntentMs=\\d+ callMs=\\d+|cancelled elapsedMs=\\d+)"
             +"|Frames (?:jump|focus) fps=\\d+ intervals=\\d+ missed=\\d+ lost=\\d+"
+            +"|IPTV (?:restart|reconnect|playlist|timeout|decoder|failed) output=(?:surface|texture) frame=(?:true|false) http=(?:0|[1-5][0-9]{2})"
             +"|Service connected; companion=(?:true|false); homePackages=\\d+"
             +"|Key code=-?\\d+ scan=-?\\d+|Button learned; code=-?\\d+; scan=-?\\d+"
             +"|Button learning (?:timed out|blocked; serviceEnabled=(?:true|false)); serviceConnected=(?:true|false)"

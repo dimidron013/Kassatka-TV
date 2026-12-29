@@ -8,6 +8,7 @@
     <string name="iptv_tls">Ошибка TLS</string>
     <string name="iptv_timeout">Время ожидания истекло</string>
     <string name="iptv_dns">Сервер не найден</string>
+    <string name="iptv_playlist_stalled">Эфир перестал обновляться</string>
     <string name="iptv_network">Сбой соединения</string>
     <string name="iptv_policy">Адрес не разрешён</string>
     <string name="iptv_format">Неизвестный формат</string>

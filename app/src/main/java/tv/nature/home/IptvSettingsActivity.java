@@ -94,6 +94,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private int panelWidth,channelWidth,previewWidth,previewGeneration;
     private IptvPanel preview;
     private String previewId;
+    interface PreviewReader { IptvStore.Channel read(String id) throws IOException; }
+    private PreviewReader previewReader=id->IptvStore.preview(this,id);
     private ExecutorService checks;
     private int nextCheck,checked,responding,rescued;
     private Function<String,IptvHealth.Result> probe=IptvHealth::check;
@@ -944,52 +946,86 @@ public final class IptvSettingsActivity extends LocalizedActivity {
 
     private void stopPreview() {
         list.removeCallbacks(loadPreview);
+        list.removeCallbacks(retryPreview);
         ++previewGeneration;
         previewId=null;
-        if(preview==null) return;
-        preview.dispose();
-        previewHost.removeAllViews();
-        previewCard.setVisibility(View.GONE);
-        preview=null;
+        if(preview!=null) {
+            preview.dispose();
+            previewHost.removeAllViews();
+            preview=null;
+        }
+        if(previewCard!=null) previewCard.setVisibility(View.GONE);
+    }
+
+    private Entry previewSelection() {
+        int pos=list.getSelectedItemPosition();
+        if(paused || page!=Page.CHANNELS || pageRequest!=null || previewCard==null ||
+                !list.hasFocus() || pos<0 || pos>=rows.getCount()) return null;
+        return rows.getItem(pos);
     }
 
     private void updatePreview() {
-        int pos=list.getSelectedItemPosition();
-        if(paused || page!=Page.CHANNELS || pageRequest!=null || previewCard==null ||
-                !list.hasFocus() || pos<0 || pos>=rows.getCount()) {
-            stopPreview();
-            return;
-        }
-        String id=rows.getItem(pos).id;
-        if(id==null || id.equals(previewId)) return;
+        Entry row=previewSelection();
+        if(row!=null && row.id!=null && row.id.equals(previewId)) return;
         stopPreview();
-        previewId=id;
-        list.postDelayed(loadPreview,250);
+        if(row!=null && row.id!=null) {
+            previewId=row.id;
+            list.postDelayed(loadPreview,250);
+        }
     }
 
     // Load the guide and mirrors only for a settled selection, never for a whole page.
-    private final Runnable loadPreview=()->{
+    private final Runnable loadPreview=()->readPreview(false);
+    private final Runnable retryPreview=()->readPreview(true);
+
+    private void readPreview(boolean retry) {
+        Entry row=previewSelection();
+        if(row==null || previewId==null || !previewId.equals(row.id)) return;
         int generation=previewGeneration;
-        String id=previewId;
         worker.submit(()->{
-            IptvStore.Channel channel;
-            try { channel=IptvStore.preview(this,id); }
-            catch(IOException | RuntimeException failure) { return; }
-            if(channel==null) return;
-            runOnUiThread(()->{
-                if(generation!=previewGeneration || isFinishing() || isDestroyed()) return;
-                previewTitle.setText(channel.name);
-                IptvStore.Program program=channel.current(System.currentTimeMillis());
-                String mute=getString(R.string.ui_muted);
-                previewInfo.setText(program==null?mute:TextUtils.join(" · ",new String[]{mute,program.title}));
-                MainActivity.prepareIptvPreview();
-                preview=IptvPanel.preview(this,channel,data.ratingsSupported,previewWidth,previewWidth*9/16);
-                previewHost.addView(preview,-1,-1);
-                previewCard.setVisibility(View.VISIBLE);
-                preview.start();
-            });
+            IptvStore.Channel result;
+            try { result=previewReader.read(row.id); }
+            catch(IOException | RuntimeException failure) { result=null; }
+            IptvStore.Channel channel=result;
+            runOnUiThread(()->showPreview(row,generation,channel,retry));
         });
-    };
+    }
+
+    private void showPreview(Entry row,int generation,IptvStore.Channel channel,boolean retry) {
+        if(generation!=previewGeneration || isFinishing() || isDestroyed() || row!=previewSelection()) return;
+        if(channel==null) {
+            if(!retry) {
+                list.postDelayed(retryPreview,250);
+                return;
+            }
+            // A layout pass can reselect the same row. Only a new selection or resume
+            // should restart the two reads after a terminal error.
+            previewTitle.setText(row.name);
+            previewInfo.setText(R.string.iptv_read_error);
+            previewHost.setVisibility(View.GONE);
+            previewCard.setVisibility(View.VISIBLE);
+            return;
+        }
+        previewTitle.setText(channel.name);
+        IptvStore.Program program=channel.current(System.currentTimeMillis());
+        String mute=getString(R.string.ui_muted);
+        previewInfo.setText(program==null?mute:TextUtils.join(" · ",new String[]{mute,program.title}));
+        MainActivity.prepareIptvPreview();
+        if(Build.VERSION.SDK_INT==34 && WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT)) {
+            android.view.Display display=list.getDisplay();
+            float hz=display==null?0:display.getRefreshRate();
+            android.view.WindowManager.LayoutParams params=getWindow().getAttributes();
+            if(hz>=59 && hz<=61 && params.preferredRefreshRate==0) {
+                params.preferredRefreshRate=hz;
+                getWindow().setAttributes(params);
+            }
+        }
+        preview=IptvPanel.preview(this,channel,data.ratingsSupported,previewWidth,previewWidth*9/16);
+        previewHost.addView(preview,-1,-1);
+        previewHost.setVisibility(View.VISIBLE);
+        previewCard.setVisibility(View.VISIBLE);
+        preview.start();
+    }
 
     // Keep searches cancellable independently from star writes queued on the same worker.
     private void cancelPage() {

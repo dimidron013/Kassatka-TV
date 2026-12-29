@@ -5,24 +5,26 @@
 <p align="center">
   <a href="media/home.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-ru-mobile.webp">
-    <img src="media/hero-ru.webp" width="100%" alt="Кассатка-ТВ 4.14 для Android TV и Google TV. Шесть приложений на фоне Ривенделла.">
+    <img src="media/hero-ru.webp" width="100%" alt="Кассатка-ТВ 4.15 для Android TV и Google TV. Шесть приложений на фоне Ривенделла.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-4.14.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.14 для Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.15/Kassatka-TV-4.15.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.15 для Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-ru.svg" width="155" height="46" alt="Обзор главного экрана Кассатки, 24 секунды"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.14">Кассатка-ТВ 4.14</a></strong> · Android 8.0 и новее · Один APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.15">Кассатка-ТВ 4.15</a></strong> · Android 8.0 и новее · Один APK<br>
   Попробуйте без смены главного экрана.<br>
-  <sub>В обзоре главного экрана есть подсказки на русском и английском. <a href="#iptv-на-главном-экране">Видео по IPTV в 4.14</a></sub>
+  <sub>В обзоре главного экрана есть подсказки на русском и английском. <a href="#iptv-на-главном-экране">Видеоинструкция по IPTV</a></sub>
 </p>
 
 ## IPTV на главном экране
 
-**В 4.14** по списку каналов можно ходить сразу. Стрелки вверх и вниз выбирают канал, влево и вправо листают по пять. Если выделен пятый канал, одно нажатие <kbd>→</kbd> перенесёт вас на десятый.
+**В 4.15** в превью IPTV появился индикатор загрузки. Если картинка зависла, плеер пробует восстановить эфир и перейти на резервный источник, когда он доступен.
+
+Стрелки вверх и вниз выбирают канал, влево и вправо листают по пять. Если выделен пятый канал, одно нажатие <kbd>→</kbd> перенесёт вас на десятый.
 
 | Что хотите сделать | Куда нажать |
 | --- | --- |
@@ -33,7 +35,7 @@
 
 [![Как выбрать канал, посмотреть превью и настроить избранное](media/iptv-4.14.png)](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4)
 
-[Как настроить IPTV в 4.14 · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Настройка IPTV и разбор ошибок](docs/IPTV.ru.md)
+[Как настроить IPTV · на примере 4.14 · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Настройка IPTV и разбор ошибок](docs/IPTV.ru.md)
 
 **При первом запуске** Кассатка по сети загружает DropTV с GitVerse в пустой каталог и отмечает до десяти каналов. Обновление приложения сохраняет ваш плейлист и избранное. Если кнопки на главной нет, откройте **Избранные каналы** в настройках IPTV и поставьте хотя бы одну ★. Выделите канал пультом и подождите, чтобы увидеть беззвучное превью справа.
 
@@ -74,9 +76,9 @@
 2. Установите и откройте приложение **«Кассатка-ТВ»**. Выберите язык. Настройку погоды можно пропустить.
 3. Если хотите назначить Кассатку главным экраном, следуйте подсказкам мастера. Этот шаг можно пропустить.
 
-Чтобы **обновиться до 4.14**, откройте **Настройки → Система → Обновления → Проверить сейчас**. Подтвердите загрузку и установку.
+Чтобы **обновиться до 4.15**, откройте **Настройки → Система → Обновления → Проверить сейчас**. Подтвердите загрузку и установку.
 
-Если на Android 8.0 или 8.1 встроенная проверка не находит обновление, один раз установите [APK 4.14](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-4.14.apk) поверх текущей версии. Удалять Кассатку не нужно.
+Если на Android 8.0 или 8.1 встроенная проверка не находит обновление, один раз установите [APK 4.15](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.15/Kassatka-TV-4.15.apk) поверх текущей версии. Удалять Кассатку не нужно.
 
 ### Совместимость
 
@@ -150,7 +152,7 @@
 <details>
 <summary><strong>Разработчикам</strong></summary>
 
-[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
+[Инструкция по сборке](BUILD.md) · [Контрольные суммы выпуска](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.15/SHA256SUMS.txt) · [Сторонние компоненты и материалы](NOTICE.md)
 
 Исходный код распространяется по лицензии [GNU GPL v3](LICENSE).
 

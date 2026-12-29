@@ -81,12 +81,16 @@ public class DiagnosticsTest {
 
     @Test public void motionReportIsStrict() {
         String keep=PREFIX+MotionDiagnostics.device()+"\n"
+                +PREFIX+"IPTV restart output=surface frame=true http=0\n"
+                +PREFIX+"IPTV playlist output=texture frame=true http=0\n"
+                +PREFIX+"IPTV failed output=texture frame=false http=410\n"
                 +PREFIX+"Motion mode=always android=false scale=0.0\n"
                 +PREFIX+"Launch home path=always result=sent toIntentMs=733 callMs=5\n"
                 +PREFIX+"Launch catalog path=disabled result=cancelled elapsedMs=18\n"
                 +PREFIX+"Frames jump fps=57 intervals=41 missed=2 lost=1\n"
                 +PREFIX+"UI stall delayMs=349\n"+PREFIX+"Launch toPauseMs=110\n";
         assertEquals(keep,new DiagnosticReport(keep+PREFIX+"TV model=secret\n"
+                +PREFIX+"IPTV failed output=texture frame=false http=410 https://example.test/secret\n"
                 +PREFIX+"Launch home path=system result=secret\n","other","disabled").log);
     }
     @Test @Config(sdk={28,34}) public void volumeTestInJournal() throws Exception {

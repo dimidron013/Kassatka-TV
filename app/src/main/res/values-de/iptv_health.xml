@@ -8,6 +8,7 @@
     <string name="iptv_tls">TLS-Fehler</string>
     <string name="iptv_timeout">Zeitüberschreitung</string>
     <string name="iptv_dns">Server nicht gefunden</string>
+    <string name="iptv_playlist_stalled">Der Livestream wird nicht mehr aktualisiert</string>
     <string name="iptv_network">Verbindungsfehler</string>
     <string name="iptv_policy">URL nicht zulässig</string>
     <string name="iptv_format">Unbekanntes Format</string>

@@ -8,6 +8,7 @@
     <string name="iptv_tls">TLS hatası</string>
     <string name="iptv_timeout">Zaman aşımı</string>
     <string name="iptv_dns">Sunucu bulunamadı</string>
+    <string name="iptv_playlist_stalled">Canlı yayın artık güncellenmiyor</string>
     <string name="iptv_network">Bağlantı hatası</string>
     <string name="iptv_policy">Adrese izin verilmiyor</string>
     <string name="iptv_format">Bilinmeyen biçim</string>
