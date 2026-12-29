@@ -31,6 +31,14 @@ After a successful build, `python3 tools/check_android.py --check-signing-input`
 
 The [Android workflow](.github/workflows/android-check.yml) runs the same build without signing credentials or publication access.
 
+## Robolectric in GitHub Actions
+
+Gradle manages the build dependencies. Robolectric uses a separate directory for its Android runtime JARs. Before the tests, the workflow checks each JAR against the [pinned SHA-256 values](.github/robolectric.py). Missing or damaged files are fetched from the Google mirror of Maven Central or Maven Central itself. If neither source provides the expected bytes, the build stops before the tests. Only the main branch saves this runtime cache.
+
+The workflow sets `ORG_GRADLE_PROJECT_robolectricDir` for the build so Robolectric can run offline while Gradle can still fetch missing dependencies. When a test needs another SDK or Robolectric changes, update the runtime versions and verify their checksums. Editing the preparation script automatically changes the cache key.
+
+To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.14`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
+
 ## Test installation
 
 Build a debug APK with `gradle :app:assembleDebug` and use a spare device or emulator without an existing copy of the official app. The debug build uses the same application ID, `tv.nature.home`, with a different signature. Keep your existing installation and its data on your main TV.

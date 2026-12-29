@@ -5,9 +5,14 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional existing release tag to check with the current workflow (e.g. v4.14)
+        type: string
+        required: false
 
 concurrency:
-  group: android-${{ github.workflow }}-${{ github.ref }}
+  group: android-${{ github.workflow }}-${{ github.ref }}-${{ inputs.release_tag || 'current' }}
   cancel-in-progress: true
 
 permissions:
@@ -18,9 +23,41 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
+      - name: Validate requested release
+        if: inputs.release_tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main && "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Restore Robolectric Android runtimes
+        id: runtimes
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}/robolectric-jars
+          key: robolectric-v1-${{ hashFiles('.github/robolectric.py') }}
+      - name: Verify every runtime and fetch missing JARs
+        timeout-minutes: 12
+        run: python3 .github/robolectric.py "$RUNNER_TEMP/robolectric-jars"
+      - name: Save verified runtimes before building
+        if: github.ref == 'refs/heads/main' && steps.runtimes.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ runner.temp }}/robolectric-jars
+          key: ${{ steps.runtimes.outputs.cache-primary-key }}
+      - name: Check out the exact release after provisioning the test environment
+        if: inputs.release_tag
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ inputs.release_tag }}
+          persist-credentials: false
+      - name: Record the source revision under test
+        id: source
+        run: |
+          commit=$(git rev-parse --verify HEAD)
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -38,12 +75,15 @@ jobs:
           test -f "$ANDROID_HOME/platforms/android-34/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
       - name: Mandatory pre-release checks and unsigned build
+        env:
+          # Keep Gradle online for normal dependencies. Only Robolectric runs offline.
+          ORG_GRADLE_PROJECT_robolectricDir: ${{ runner.temp }}/robolectric-jars
         run: python3 tools/check_android.py --build
       - name: Keep verification reports even on failure
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-checks-${{ github.sha }}
+          name: android-checks-${{ steps.source.outputs.commit }}
           path: |
             app/build/reports/tests/testReleaseUnitTest/
             app/build/reports/jacoco/releaseCoverage/
@@ -52,7 +92,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-unsigned-${{ github.sha }}
+          name: android-unsigned-${{ steps.source.outputs.commit }}
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
