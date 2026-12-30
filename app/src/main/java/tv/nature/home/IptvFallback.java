@@ -51,7 +51,8 @@ final class IptvFallback {
         order=new int[backups+2];
         count=backups+1;
         for(int i=0;i<count;i++) order[i]=i;
-        if(backups>0 && scores!=null) rank(scores);
+        if(backups>0 && scores!=null && !personal())
+            rank(scores);
         Hint hint=recent.get(channel.id);
         boolean local=backups>0 && hint!=null && hint.revision==revision && hint.source<=backups
                 && SystemClock.elapsedRealtime()<hint.expires;
@@ -98,7 +99,9 @@ final class IptvFallback {
     boolean rankedFirst() {return ranked && cursor==0;}
     boolean hasNext() {return cursor+1<count;}
     boolean fastConnect() {return cursor==0 && !isBackup() && hasNext();}
-    String firstBackup() {return fastConnect()?channel.alternatives.get(order[1]-1):null;}
+    private boolean personal() {return channel.id.startsWith("p:") || channel.id.startsWith("hls:");}
+    // A personal account may permit just one active connection. Only retry sequentially.
+    String firstBackup() {return !personal() && fastConnect()?channel.alternatives.get(order[1]-1):null;}
 
     boolean advance(boolean timedOutBeforeFrame) {
         Hint hint=recent.get(channel.id);

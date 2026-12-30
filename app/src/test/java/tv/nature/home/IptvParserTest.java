@@ -174,18 +174,31 @@ public class IptvParserTest {
         assertThrows(IOException.class,()->IptvParser.playlist(new ByteArrayInputStream(bytes.toByteArray()),"",c->{}));
     }
 
+    private static final class Listings implements IptvParser.GuideSink {
+        final List<Program> first=new ArrayList<>(),second=new ArrayList<>();
+        final List<String> aliases=new ArrayList<>();
+        @Override public void alias(String id,String name) {
+            if("other".equals(id)) aliases.add(name);
+        }
+        @Override public void show(String id,String name,long start,long stop) {
+            ("one".equals(id)?first:second).add(new Program(name,start,stop));
+        }
+    }
+
     @Test public void compressedScheduleUsesAliasesAndAbsoluteTime() throws Exception {
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try(GZIPOutputStream gz=new GZIPOutputStream(bytes)){gz.write(GUIDE.getBytes(StandardCharsets.UTF_8));}
-        IptvParser.Guide g=IptvParser.guide(new ByteArrayInputStream(bytes.toByteArray()));
-        List<Channel> channels=IptvParser.playlist(text(LIST),"");
-        List<Program> first=g.find(channels.get(0));
+        Listings parsed=new Listings();
+        IptvParser.guide(new ByteArrayInputStream(bytes.toByteArray()),parsed);
+        assertEquals(java.util.Arrays.asList("Спорт","SPORT"),parsed.aliases);
+        List<Program> first=parsed.first;
+        first.sort(java.util.Comparator.comparingLong(p->p.start));
         assertEquals(2,first.size());
         assertEquals("Новости & мир",first.get(0).title);
         assertEquals(NOW-12*60000L,first.get(0).start);
         assertEquals(NOW+18*60000L,first.get(0).end);
         assertEquals("Погода",first.get(1).title);
-        assertEquals("Матч",g.find(channels.get(1)).get(0).title);
+        assertEquals("Матч",parsed.second.get(0).title);
     }
 
     @Test public void rejectsDoctypeAcrossInputBoundariesAndMalformedSchedule() {
@@ -194,7 +207,7 @@ public class IptvParserTest {
                 "<!DOCTYPE tv SYSTEM 'file:///does-not-exist'>"+good,
                 longString(8188).replace('a',' ')+"<!DOCTYPE tv [<!ENTITY x 'unsafe'>]>"+good,
                 "<!DOCTYPE tv [<!ENTITY x SYSTEM 'file:///missing'>]>"+good.replace("Погода","&x;")})
-            assertThrows(IOException.class,()->IptvParser.guide(text(bad)));
+            assertThrows(IOException.class,()->IptvParser.guide(text(bad),new Listings()));
     }
     private static String longString(int length) {
         return new String(new char[length]).replace('\0','a');

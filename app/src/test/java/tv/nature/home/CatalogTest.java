@@ -181,7 +181,7 @@ public class CatalogTest {
         if(!dock.isShown()) press(19);
         View allApps=dock.getChildAt(dock.getChildCount()-1);
         assertTrue("all apps "+root+" "+dock+" "+allApps,allApps.requestFocusFromTouch());
-        assertEquals("Все приложения",allApps.getContentDescription());
+        assertEquals(home.getString(R.string.ui_all_apps),allApps.getContentDescription());
         assertSame(allApps,home.getCurrentFocus());
         press(KEYCODE_DPAD_CENTER);
         awaitCatalog();
@@ -190,7 +190,35 @@ public class CatalogTest {
         ViewGroup panel=(ViewGroup)root.getChildAt(root.getChildCount()-1);
         scroll=(CatalogScrollView)panel.getChildAt(panel.getChildCount()-1);
         grid=scroll.grid;
-        assertEquals(root.getWidth()<root.getHeight()?5:6,grid.getColumnCount());
+        assertEquals(home.getResources().getConfiguration().screenWidthDp>=800?6:5,grid.getColumnCount());
+    }
+    @Test @Config(qualifiers="pl-w720dp-h405dp-land-xhdpi")
+    public void narrowCatalogWithLargeTextKeepsLastRowAndActionsVisible() throws Exception {
+        close();
+        controller=null;
+        RuntimeEnvironment.setFontScale(1.3f);
+        open();
+        assertEquals(1.3f,home.getResources().getConfiguration().fontScale,.01f);
+        assertEquals("pl",home.getResources().getConfiguration().getLocales().get(0).getLanguage());
+        assertEquals(5,grid.getColumnCount());
+        assertFalse(scroll.isVerticalFadingEdgeEnabled());
+        ViewGroup header=(ViewGroup)((ViewGroup)scroll.getParent()).getChildAt(0);
+        int right=0;
+        for(int i=0;i<header.getChildCount();i++){
+            View action=header.getChildAt(i);
+            if(action.getVisibility()!=View.VISIBLE) continue;
+            assertTrue(action.getLeft()>=right && action.getWidth()>0);
+            assertTrue(action.getRight()<=header.getWidth() && action.getBottom()<=header.getHeight());
+            right=action.getRight();
+        }
+        at(0);
+        for(int i=5;i<=25;i+=5){press(KEYCODE_DPAD_DOWN);at(i);}
+        press(KEYCODE_DPAD_RIGHT);
+        press(KEYCODE_DPAD_RIGHT);
+        at(27);
+        press(KEYCODE_DPAD_RIGHT);
+        at(27);
+        screenshot("catalog-narrow");
     }
     void checkBackground(boolean homeShown) {
         assertSame(root,org.robolectric.util.ReflectionHelpers.getField(home,"root"));
@@ -267,11 +295,13 @@ public class CatalogTest {
         tile.draw(new Canvas(frame));
         int x = art.getLeft() + art.getWidth()/2, y = art.getTop() + art.getHeight()/2;
         int stroke = Math.round(context.getResources().getDisplayMetrics().density * strokeDp);
-        for (int i=1; i<=stroke; i++) {
-            assertEquals(Color.WHITE, frame.getPixel(art.getLeft()-i, y));
-            assertEquals(Color.WHITE, frame.getPixel(art.getRight()+i-1, y));
-            assertEquals(Color.WHITE, frame.getPixel(x, art.getTop()-i));
-            assertEquals(Color.WHITE, frame.getPixel(x, art.getBottom()+i-1));
+        int gap=Math.round(context.getResources().getDisplayMetrics().density);
+        for (int i=1; i<=gap+stroke; i++) {
+            int color=i<=gap?SoftLight.INK:Color.WHITE;
+            assertEquals(color, frame.getPixel(art.getLeft()-i, y));
+            assertEquals(color, frame.getPixel(art.getRight()+i-1, y));
+            assertEquals(color, frame.getPixel(x, art.getTop()-i));
+            assertEquals(color, frame.getPixel(x, art.getBottom()+i-1));
         }
         if (tile instanceof HomeTile) {
             assertEquals(art.getWidth()*9,art.getHeight()*16);
@@ -307,10 +337,46 @@ public class CatalogTest {
         assertFalse(image.hasAlpha());
     }
 
+    @Test public void shelfCadenceFollowsHorizontalNavigationAndStopsAtIdle() {
+        home.onBackPressed();
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        ViewGroup row=(ViewGroup)dock.getChildAt(0);
+        shadowOf(Looper.getMainLooper()).idleFor(500,TimeUnit.MILLISECONDS);
+        View first=row.getChildAt(0);
+        assertTrue(first.requestFocus());
+        first.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_LEFT));
+        assertEquals(0L,(long)org.robolectric.util.ReflectionHelpers.getField(row,"navigationUntil"));
+        first.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_RIGHT));
+        assertTrue((long)org.robolectric.util.ReflectionHelpers.getField(row,"navigationUntil")>0);
+        shadowOf(Looper.getMainLooper()).idleFor(1600,TimeUnit.MILLISECONDS);
+        assertEquals(0L,(long)org.robolectric.util.ReflectionHelpers.getField(row,"navigationUntil"));
+    }
+
+    @Test public void rapidDockFocusSettlesOnlyOnLastTile() {
+        home.onBackPressed();
+        ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
+        ViewGroup row=(ViewGroup)dock.getChildAt(0);
+        shadowOf(Looper.getMainLooper()).idleFor(500,TimeUnit.MILLISECONDS);
+        for (int index : new int[]{0,1,2,1,0,1}) {
+            View next=row.getChildAt(index);
+            assertTrue(next.requestFocus());
+            assertSame(next,root.findFocus());
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(350,TimeUnit.MILLISECONDS);
+        for (int i=0;i<row.getChildCount();i++) {
+            View tile=row.getChildAt(i);
+            assertEquals(i==1,tile.isFocused());
+            float scale=i==1 ? TvMotion.dockScale(tile) : 1f;
+            assertEquals(scale,tile.getScaleX(),.001f);
+            assertEquals(scale,tile.getScaleY(),.001f);
+            assertEquals(0f,tile.getTranslationY(),.001f);
+        }
+    }
+
     @Test public void dock() throws Exception {
         CatalogTile first=(CatalogTile)grid.getChildAt(0);
         assertTrue(first.requestFocus());
-        checkFocusEdge(first, first.getChildAt(1), 2.5f);
+        checkFocusEdge(first, first.getChildAt(1), 2f);
         home.onBackPressed();
         ViewGroup dock=org.robolectric.util.ReflectionHelpers.getField(home,"homeDock");
         ViewGroup shelf=(ViewGroup)dock.getChildAt(0);
@@ -359,10 +425,13 @@ public class CatalogTest {
         View trigger=root.findFocus();
         assertEquals("Центр управления",trigger.getContentDescription());
         assertEquals(1,((ViewGroup)apps).getChildCount());
-        assertEquals(255,trigger.getBackground().getAlpha());
+        assertNull(trigger.getBackground());
+        assertTrue(trigger.isFocused());
         tick();tick();screenshot("control-focus");
         press(23);
-        assertEquals(0,trigger.getBackground().getAlpha());
+        assertNull(trigger.getBackground());
+        assertTrue(trigger.isSelected());
+        assertFalse(trigger.isFocused());
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
         press(20);
         assertEquals("Wi-Fi",root.findFocus().getContentDescription());
@@ -478,6 +547,264 @@ public class CatalogTest {
         assertEquals(View.GONE,live.getVisibility());
     }
 
+    private static int shortcutBackground(View shortcut) {
+        Bitmap image=Bitmap.createBitmap(shortcut.getWidth(),shortcut.getHeight(),Bitmap.Config.ARGB_8888);
+        try {
+            // The very first frame may not yet have been drawn by View.
+            shortcut.getBackground().setBounds(0,0,image.getWidth(),image.getHeight());
+            shortcut.getBackground().draw(new Canvas(image));
+            return image.getPixel(image.getWidth()/2,image.getHeight()/2);
+        } finally { image.recycle(); }
+    }
+
+    @Test public void homeShadeLeavesWallpaperCenterVisible() {
+        android.graphics.drawable.Drawable shade=MainActivity.homeShade();
+        Bitmap strip=Bitmap.createBitmap(1,1000,Bitmap.Config.ARGB_8888);
+        shade.setBounds(0,0,1,1000);
+        shade.draw(new Canvas(strip));
+        assertEquals(176,Color.alpha(strip.getPixel(0,0)),2);
+        assertEquals(0,Color.alpha(strip.getPixel(0,400)));
+        assertEquals(194,Color.alpha(strip.getPixel(0,850)),2);
+        assertEquals(232,Color.alpha(strip.getPixel(0,999)),2);
+    }
+
+    @Test public void homeStatusAndBannerPreview() throws Exception {
+        home.onBackPressed(); tick();
+        IptvStore.Channel demo=new IptvStore.Channel("one","TV","https://example.invalid/live.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.singletonList(demo)));
+        android.net.ConnectivityManager manager=home.getSystemService(android.net.ConnectivityManager.class);
+        shadowOf(manager).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+                android.net.NetworkInfo.DetailedState.CONNECTED,android.net.ConnectivityManager.TYPE_WIFI,0,true,true));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"updateNetworkStatus");
+        wallpaper.setImageResource(R.drawable.rivendell_poster);
+        View camp=org.robolectric.util.ReflectionHelpers.getField(home,"campfireMotion");
+        camp.setVisibility(View.INVISIBLE);
+        ViewGroup shelf=shelf74();
+        assertEquals(6,shelf.getChildCount());
+        HomeTile first=(HomeTile)shelf.getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        previewWeather(0,true,"Батайск",2);
+        frames(24);
+        View dot=org.robolectric.util.ReflectionHelpers.getField(home,"networkDot");
+        TextView source=org.robolectric.util.ReflectionHelpers.getField(home,"networkLabel");
+        View bars=org.robolectric.util.ReflectionHelpers.getField(home,"networkBars");
+        assertTrue(dot.isShown() && source.isShown() && bars.isShown());
+        assertEquals("Wi-Fi",source.getText().toString());
+        assertEquals(4,((ViewGroup)bars).getChildCount());
+        checkFocusEdge(first,first.getChildAt(0),2f);
+        TextView weather=org.robolectric.util.ReflectionHelpers.getField(home,"weatherStatus");
+        assertNotNull(weather.getCompoundDrawablesRelative()[0]);
+        LinearLayout header=(LinearLayout)weather.getParent();
+        LinearLayout time=(LinearLayout)header.getChildAt(header.getChildCount()-1);
+        TextClock clock=(TextClock)time.getChildAt(0);
+        TextView date=(TextView)time.getChildAt(1);
+        assertEquals(clock.getRight(),date.getRight());
+        assertTrue(clock.getTextSize()>date.getTextSize()*2);
+        int[] oldPos=new int[2];
+        clock.getLocationInWindow(oldPos);
+        screenshot("main-day");
+        previewWeather(71,true,"Петропавловск-Камчатский, Камчатский край",-27);
+        assertTrue(weather.getText().toString().endsWith("-27°"));
+        assertTrue(weather.getRight()<=((View)dot.getParent()).getLeft());
+        int[] newPos=new int[2];
+        clock.getLocationInWindow(newPos);
+        assertArrayEquals(oldPos,newPos);
+        screenshot("main-snow");
+        // Longer than the space left by the IPTV shortcut, even on a wide screen.
+        previewWeather(71,true,"Петропавловск-Камчатский, Камчатский край, Петропавловск-Камчатский",-27);
+        clock.getLocationInWindow(newPos);
+        assertArrayEquals(oldPos,newPos);
+        android.text.Layout line=weather.getLayout();
+        assertTrue(line.getEllipsisCount(0)>0);
+        assertTrue(line.getEllipsisStart(0)+line.getEllipsisCount(0)<=weather.length()-4);
+        assertTrue(weather.getText().toString().endsWith("-27°"));
+        previewWeather(0,false,"Батайск",2);
+        wallpaper.setImageResource(R.drawable.nature_1);
+        screenshot("main-moon");
+        previewWeather(61,true,"Ростов-на-Дону",12);
+        wallpaper.setImageResource(R.drawable.weather_cloud_day);
+        screenshot("main-rain");
+        previewWeather(3,true,"Ростов-на-Дону",12);
+        // Keep the real rounded clip and test a uniformly bright banner.
+        ViewGroup surface=(ViewGroup)first.getChildAt(0);
+        ImageView art=(ImageView)surface.getChildAt(0);
+        art.setImageDrawable(new android.graphics.drawable.ColorDrawable(Color.WHITE));
+        screenshot("main-white");
+        previewWeather(-1,true,"Батайск",1);
+        assertNull(weather.getCompoundDrawablesRelative()[0]);
+    }
+
+    @Test public void homeLabelsAndNotices() throws Exception {
+        assertEquals(6,grid.getColumnCount());
+        home.onBackPressed();
+        frames(24);
+        IptvStore.Channel demo=new IptvStore.Channel("one","TV","https://example.invalid/live.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.singletonList(demo)));
+        wallpaper.setImageResource(R.drawable.rivendell_poster);
+        View camp=org.robolectric.util.ReflectionHelpers.getField(home,"campfireMotion");
+        camp.setVisibility(View.INVISIBLE);
+        previewWeather(0,true,"Батайск",2);
+        HomeTile first=(HomeTile)shelf74().getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        frames(18);
+        TextView live=org.robolectric.util.ReflectionHelpers.getField(home,"liveShortcut");
+        TextView source=org.robolectric.util.ReflectionHelpers.getField(home,"networkLabel");
+        View bars=org.robolectric.util.ReflectionHelpers.getField(home,"networkBars");
+        View dot=org.robolectric.util.ReflectionHelpers.getField(home,"networkDot");
+        android.net.ConnectivityManager manager=home.getSystemService(android.net.ConnectivityManager.class);
+        shadowOf(manager).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+                android.net.NetworkInfo.DetailedState.CONNECTED,android.net.ConnectivityManager.TYPE_WIFI,0,true,true));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"updateNetworkStatus");
+        assertTrue(dot.isShown() && bars.isShown());
+        assertEquals("Wi-Fi",source.getText().toString());
+        assertSame(SoftLight.face(home,650),live.getTypeface());
+        assertSame(SoftLight.face(home,550),source.getTypeface());
+        screenshot("type-home");
+        assertTrue(live.requestFocusFromTouch());
+        frames(16);
+        screenshot("type-focus");
+        assertTrue(first.requestFocusFromTouch());
+        frames(16);
+        shadowOf(manager).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+                android.net.NetworkInfo.DetailedState.CONNECTED,android.net.ConnectivityManager.TYPE_ETHERNET,0,true,true));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"updateNetworkStatus");
+        assertEquals("LAN",source.getText().toString());
+        assertTrue(dot.isShown() && !bars.isShown());
+        AppIconLoader loader=org.robolectric.util.ReflectionHelpers.getField(home,"iconLoader");
+        ViewGroup surface=(ViewGroup)first.getChildAt(0);
+        surface.removeAllViews();
+        first.setContentDescription("Домашняя медиатека");
+        first.showArtwork(pkg(11),null,loader);
+        screenshot("type-tile");
+        TextView label=(TextView)((ViewGroup)surface.getChildAt(0)).getChildAt(1);
+        assertSame(SoftLight.face(home,650),label.getTypeface());
+        assertEquals(2,label.getLineCount());
+        assertEquals(0,label.getLayout().getEllipsisCount(label.getLineCount()-1));
+        shadowOf(manager).setActiveNetworkInfo(null);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"updateNetworkStatus");
+        assertTrue(dot.isShown() && !bars.isShown());
+        assertEquals(home.getString(R.string.ui_offline_124),source.getText().toString());
+        previewWeather(71,true,"Петропавловск-Камчатский",-27);
+        wallpaper.setImageResource(R.drawable.weather_cloud_day);
+        new SceneStore(home).prefs.edit().putStringSet("news_unread",
+                new java.util.HashSet<>(java.util.Arrays.asList("a","b","c"))).remove("news_shown").apply();
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"checkVisibleHome");
+        TextView news=org.robolectric.util.ReflectionHelpers.getField(home,"sceneNotice");
+        assertTrue(news.isShown());
+        assertEquals(home.getString(R.string.scene_news_home,3),news.getText().toString());
+        assertFalse(news.isFocusable());
+        assertNotNull(news.getCompoundDrawablesRelative()[0]);
+        screenshot("type-news");
+        assertSame(first,root.findFocus());
+        int[] before=new int[2];
+        first.getLocationInWindow(before);
+        hold();
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_CENTER);
+        frames(20);
+        TextView both=org.robolectric.util.ReflectionHelpers.getField(home,"undoMessage");
+        assertTrue(both!=null && both.isShown() && news.isShown());
+        assertTrue(both.getTop()>news.getBottom());
+        assertSame(first,root.findFocus());
+        int[] after=new int[2];
+        first.getLocationInWindow(after);
+        assertArrayEquals(before,after);
+        screenshot("type-both");
+        press(KEYCODE_BACK);
+        assertNull(both.getParent());
+        assertTrue(news.isShown());
+        shadowOf(Looper.getMainLooper()).idleFor(8,TimeUnit.SECONDS);
+        assertEquals(View.GONE,news.getVisibility());
+        wallpaper.setImageResource(R.drawable.nature_1);
+        hold();
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_CENTER);
+        frames(20);
+        TextView undo=org.robolectric.util.ReflectionHelpers.getField(home,"undoMessage");
+        assertTrue(undo.isShown());
+        screenshot("type-undo");
+        assertFalse(undo.isFocusable());
+        shadowOf(Looper.getMainLooper()).idleFor(6,TimeUnit.SECONDS);
+        assertNull(undo.getParent());
+    }
+
+    @Test @Config(qualifiers="ru-w640dp-h360dp-land-xhdpi")
+    public void homeNoticesOnCompactScreen() throws Exception {
+        assertEquals(5,grid.getColumnCount());
+        assertEquals(1280,root.getWidth());
+        assertEquals(720,root.getHeight());
+        home.onBackPressed();
+        frames(24);
+        wallpaper.setImageResource(R.drawable.nature_1);
+        HomeTile first=(HomeTile)shelf74().getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        frames(18);
+        new SceneStore(home).prefs.edit().putStringSet("news_unread",
+                java.util.Collections.singleton("new-scene")).remove("news_shown").apply();
+        org.robolectric.util.ReflectionHelpers.setField(home,"networkWasConnected",false);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"checkVisibleHome");
+        hold();
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_CENTER);
+        frames(20);
+        TextView news=org.robolectric.util.ReflectionHelpers.getField(home,"sceneNotice");
+        TextView undo=org.robolectric.util.ReflectionHelpers.getField(home,"undoMessage");
+        assertTrue(news.isShown() && undo.isShown());
+        int[] tile=new int[2],message=new int[2];
+        first.getLocationInWindow(tile);
+        undo.getLocationInWindow(message);
+        assertTrue(news.getBottom()<undo.getTop());
+        assertTrue(message[1]+undo.getHeight()<tile[1]);
+        assertSame(first,root.findFocus());
+        screenshot("type-compact");
+        press(KEYCODE_BACK);
+        assertNull(undo.getParent());
+        assertSame(first,root.findFocus());
+    }
+
+    private void previewWeather(int code,boolean day,String city,int temperature) {
+        prefs.edit().putString("weather_city",city).putBoolean("weather_visible",true)
+                .putBoolean("weather_is_day",day).putInt("weather_code",code)
+                .putInt("weather_temperature",temperature)
+                .putLong("weather_updated_at",System.currentTimeMillis()).commit();
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"restoreCachedWeather");
+        tick();
+    }
+
+    @Test public void shortcutLosesItsPlateBeforeZoomFinishes() {
+        home.onBackPressed(); tick();
+        TextView live=org.robolectric.util.ReflectionHelpers.getField(home,"liveShortcut");
+        IptvStore.Channel demo=new IptvStore.Channel("one","TV","https://example.invalid/live.m3u8","","","");
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.singletonList(demo)));
+        tick();
+        View first=shelf74().getChildAt(0);
+        assertTrue(first.requestFocusFromTouch());
+        assertEquals(Color.TRANSPARENT,shortcutBackground(live));
+        int width=live.getWidth(),height=live.getHeight();
+        assertTrue(live.requestFocusFromTouch());
+        assertEquals(SoftLight.PAPER,shortcutBackground(live));
+        assertEquals(SoftLight.INK,live.getCurrentTextColor());
+        assertEquals(Color.TRANSPARENT,shortcutBackground(first));
+        View apps=org.robolectric.util.ReflectionHelpers.getField(home,"appsAction");
+        assertTrue(apps.requestFocusFromTouch());
+        assertEquals(Color.TRANSPARENT,shortcutBackground(live));
+        assertEquals(SoftLight.TEXT,live.getCurrentTextColor());
+        press(KEYCODE_DPAD_UP);
+        press(KEYCODE_DPAD_LEFT);
+        assertSame(live,root.findFocus());
+        assertEquals(width,live.getWidth());
+        assertEquals(height,live.getHeight());
+        press(KEYCODE_DPAD_DOWN);
+        assertSame(apps,root.findFocus());
+        assertEquals(Color.TRANSPARENT,shortcutBackground(live));
+    }
+
     @Test public void iptvShortcutWorksAfterIdleAndOnlyWithFavorites() {
         home.onBackPressed();tick();
         View live=org.robolectric.util.ReflectionHelpers.getField(home,"liveShortcut");
@@ -518,6 +845,97 @@ public class CatalogTest {
         assertSame(center,root.findFocus());
     }
 
+    @Test public void airMenuUsesLastChannelAndReturnsFocusWithoutLaunchingAnotherActivity() throws Exception {
+        home.onBackPressed(); tick();
+        View tile=shelf74().getChildAt(2);
+        assertTrue(tile.requestFocusFromTouch());
+        press(KEYCODE_MENU);
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
+        View settings=root.findFocus();
+        assertEquals("IPTV",settings.getContentDescription());
+        press(KEYCODE_DPAD_RIGHT);
+        assertSame(settings,root.findFocus());
+        var channels=java.util.Arrays.asList(
+                new IptvStore.Channel("one","TV 1","https://example.invalid/1.m3u8","","",""),
+                new IptvStore.Channel("two","TV 2","https://example.invalid/2.m3u8","","",""));
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,channels));
+        tick();
+        assertNull(root.findViewWithTag("iptvPanel"));
+        press(KEYCODE_DPAD_RIGHT);
+        View menu=root.findFocus();
+        assertEquals(home.getString(R.string.iptv_air_menu),menu.getContentDescription());
+        assertEquals(settings.getHeight(),menu.getHeight());
+        assertEquals(settings.getTop(),menu.getTop());
+        assertTrue(menu.getLeft()>=settings.getRight());
+        press(KEYCODE_DPAD_DOWN);
+        assertTrue(root.findFocus().getContentDescription().toString().startsWith("Затемнение"));
+        press(KEYCODE_DPAD_UP);
+        assertSame(menu,root.findFocus());
+        press(KEYCODE_DPAD_UP);
+        assertEquals("Android TV",root.findFocus().getContentDescription());
+        press(KEYCODE_DPAD_DOWN);
+        assertSame(menu,root.findFocus());
+        screenshot("iptv-center");
+        press(KEYCODE_DPAD_CENTER);
+        IptvPanel first=(IptvPanel)root.findViewWithTag("iptvPanel");
+        assertNotNull(first);
+        assertNotNull(first.findViewWithTag("iptvAirMenu"));
+        screenshot("iptv-air");
+        assertEquals("one",first.selection());
+        assertEquals(Boolean.FALSE,org.robolectric.util.ReflectionHelpers.getField(first,"full"));
+        press(KEYCODE_BACK);
+        assertSame(first,root.findFocus());
+        screenshot("soft-live");
+        View[] channelRows=org.robolectric.util.ReflectionHelpers.getField(first,"rows");
+        int previewHeight=org.robolectric.util.ReflectionHelpers.getField(first,"vh");
+        assertEquals(2,channelRows.length);
+        assertTrue(channelRows[0].getHeight()>0 && channelRows[0].getHeight()<=previewHeight/3);
+        assertEquals(channelRows[0].getHeight(),channelRows[1].getHeight());
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals("two",first.selection());
+        press(KEYCODE_MENU);
+        assertNull(root.findViewWithTag("iptvPanel"));
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_RIGHT);
+        assertTrue(root.findFocus().performClick());
+        tick();
+        IptvPanel second=(IptvPanel)root.findViewWithTag("iptvPanel");
+        assertEquals("two",second.selection());
+        assertNotNull(second.findViewWithTag("iptvAirMenu"));
+        press(KEYCODE_MENU);
+        assertNull(root.findViewWithTag("iptvPanel"));
+        for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_RIGHT);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.emptyList()));
+        assertEquals("IPTV",root.findFocus().getContentDescription());
+        home.onNewIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+        assertNull(root.findViewWithTag("iptvAirMenu"));
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"controls"));
+        assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void videoClockDelaysOnlyTheOverlappingTickAndNeverReplaysAnOldValue() {
+        DockClock clock=new DockClock(home);
+        root.addView(clock);
+        clock.setText("19:59");
+        clock.moving();
+        clock.setText("20:00");
+        assertEquals("19:59",clock.getText().toString());
+        frames(6);
+        clock.moving();
+        clock.setText("21:00");
+        frames(7);
+        assertEquals("21:00",clock.getText().toString());
+        clock.moving();
+        clock.setText("21:01");
+        root.removeView(clock);
+        clock.setText("22:01");
+        frames(14);
+        assertEquals("22:01",clock.getText().toString());
+    }
+
     @Test public void centerExitOnlyAnimatesCardAndReopenCancelsExit() {
         enableAnimations();
         home.onBackPressed(); frames(24);
@@ -531,13 +949,19 @@ public class CatalogTest {
         home.closeControls();
         assertNull(center.getParent());
         assertSame(card,org.robolectric.util.ReflectionHelpers.getField(panels,"leaving"));
+        frames(1);
+        assertEquals(View.LAYER_TYPE_NONE,card.getLayerType());
         assertEquals("Центр управления",root.findFocus().getContentDescription());
         press(KEYCODE_MENU);
         assertNull(org.robolectric.util.ReflectionHelpers.getField(panels,"leaving"));
+        assertEquals(View.LAYER_TYPE_NONE,card.getLayerType());
         frames(20);
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
         press(4); press(20);
         assertSame(tile,root.findFocus());
+        frames(20);
+        assertNull(org.robolectric.util.ReflectionHelpers.getField(panels,"leaving"));
+        assertEquals(View.LAYER_TYPE_NONE,card.getLayerType());
     }
 
     private View returnFromTile() {
@@ -712,7 +1136,8 @@ public class CatalogTest {
             if (i==5) assertEquals("IPTV",row.getContentDescription().toString());
             ViewGroup holder=row.getChildAt(0) instanceof ViewGroup?(ViewGroup)row.getChildAt(0):row;
             View icon=holder.getChildAt(0);
-            assertEquals(1.38f,icon.getScaleX(),.01f);
+            assertEquals(1.055f,icon.getScaleX(),.01f);
+            assertEquals(SoftLight.PAPER,((android.graphics.drawable.GradientDrawable)row.getBackground()).getColor().getDefaultColor());
             assertFalse(holder.getClipChildren());
             assertFalse(row.getClipToPadding());
             if(i<6) { press(20); frames(12); }
@@ -1070,6 +1495,175 @@ public class CatalogTest {
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
     }
 
+    private static final class TestTimers extends ContentProvider {
+        int calls;
+        long deadline;
+        @Override public android.os.Bundle call(String method,String arg,android.os.Bundle data){
+            assertEquals("state",method);
+            assertNull(data);
+            calls++;
+            android.os.Bundle result=new android.os.Bundle();
+            result.putLong("sleep_at",deadline);
+            return result;
+        }
+        @Override public boolean onCreate(){return true;}
+        @Override public String getType(android.net.Uri uri){throw new AssertionError();}
+        @Override public android.database.Cursor query(android.net.Uri uri,String[] a,String b,String[] c,String d){throw new AssertionError();}
+        @Override public int delete(android.net.Uri uri,String where,String[] args){throw new AssertionError();}
+        @Override public int update(android.net.Uri uri,ContentValues values,String where,String[] args){throw new AssertionError();}
+        @Override public android.net.Uri insert(android.net.Uri uri,ContentValues values){throw new AssertionError();}
+    }
+
+    private HomeControls openQuickPanel() throws Exception {
+        home.onBackPressed();
+        tick();tick();tick();
+        wallpaper.setImageResource(R.drawable.nature_1);
+        prefs.edit().putInt(WallpaperOptions.DIM,30).commit();
+        press(KEYCODE_MENU);
+        tick();tick();tick();tick();
+        HomeControls panel=org.robolectric.util.ReflectionHelpers.getField(home,"controls");
+        assertTrue(panel.getChildAt(0).getBottom()<=root.getHeight());
+        assertTrue(shelf74().getChildAt(3).getAlpha()>0);
+        java.util.concurrent.FutureTask<?> task=org.robolectric.util.ReflectionHelpers.getField(panel,"details");
+        if(task!=null)task.get(10,TimeUnit.SECONDS);
+        tick();
+        assertSame(panel.settingsButton(),root.findFocus());
+        return panel;
+    }
+
+    private void longSceneNames(HomeControls panel) {
+        TextView[] values=org.robolectric.util.ReflectionHelpers.getField(panel,"values");
+        int wall=org.robolectric.util.ReflectionHelpers.getStaticField(HomeControls.class,"WALL");
+        int scenes=org.robolectric.util.ReflectionHelpers.getStaticField(HomeControls.class,"SCENES");
+        values[wall].setText("Утро над горным озером");
+        values[scenes].setText("Северное сияние над фьордом");
+    }
+
+    private void checkQuickNames(HomeControls panel) {
+        TextView[] values=org.robolectric.util.ReflectionHelpers.getField(panel,"values");
+        for(String key:new String[]{"WALL","SCENES"}) {
+            int id=org.robolectric.util.ReflectionHelpers.getStaticField(HomeControls.class,key);
+            android.text.Layout layout=values[id].getLayout();
+            assertEquals(2,layout.getLineCount());
+            assertEquals(0,layout.getEllipsisCount(1));
+            assertTrue(layout.getHeight()<=values[id].getHeight());
+        }
+    }
+
+    @Test public void quickPanelScreens() throws Exception {
+        HomeControls panel=openQuickPanel();
+        panel.liveAvailable(true);
+        tick();
+        screenshot("center-open");
+        press(KEYCODE_DPAD_UP);
+        screenshot("center-close");
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_RIGHT);
+        screenshot("center-bluetooth");
+        long now=System.currentTimeMillis();
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(panel,"showStatus",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class,android.bluetooth.BluetoothAdapter.STATE_ON),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,now+25*60000),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,now));
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals("Таймер сна",root.findFocus().getContentDescription());
+        screenshot("center-active");
+        press(KEYCODE_DPAD_UP);
+        longSceneNames(panel);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        screenshot("center-scenes");
+        checkQuickNames(panel);
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_DOWN);
+        assertEquals("Меню эфира",root.findFocus().getContentDescription());
+        screenshot("center-air");
+        panel.liveAvailable(false);
+        assertEquals("IPTV",root.findFocus().getContentDescription());
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_RIGHT);
+        assertEquals(40,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
+        screenshot("center-dim");
+        for(int i=0;i<6;i++)press(KEYCODE_DPAD_RIGHT);
+        assertEquals(100,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
+        screenshot("center-max");
+    }
+
+    @Test @Config(qualifiers="ru-w1280dp-h720dp-land-mdpi")
+    public void quickPanelCompact() throws Exception {
+        HomeControls panel=openQuickPanel();
+        longSceneNames(panel);
+        press(KEYCODE_DPAD_DOWN);
+        tick();
+        assertTrue(panel.getChildAt(0).getBottom()<=root.getHeight());
+        screenshot("center-720");
+        checkQuickNames(panel);
+    }
+
+    @Test public void quickPanelReadsTimerOnceAndRestoresNeutralStatus() throws Exception {
+        TestTimers timers=new TestTimers();
+        ProviderInfo info=new ProviderInfo();
+        info.name="TestTimers";
+        info.packageName="tv.nature.volume.boot";
+        info.authority=info.packageName+".timers";
+        info.exported=true;
+        shadowOf(context.getPackageManager()).addOrUpdateProvider(info);
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(info.authority,timers);
+        timers.deadline=System.currentTimeMillis()+55_000;
+        HomeControls panel=openQuickPanel();
+        TextView[] values=org.robolectric.util.ReflectionHelpers.getField(panel,"values");
+        int sleep=org.robolectric.util.ReflectionHelpers.getStaticField(HomeControls.class,"SLEEP");
+        assertEquals(1,timers.calls);
+        assertEquals("1 мин",values[sleep].getText().toString());
+        assertTrue(values[sleep].isActivated());
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(panel,"updateSleep",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,timers.deadline));
+        assertEquals("Настроить",values[sleep].getText().toString());
+        assertFalse(values[sleep].isActivated());
+        assertEquals(1,timers.calls);
+    }
+
+    @Test public void quickPanelUnavailableActionRetainsFocus() throws Exception {
+        HomeControls panel=openQuickPanel();
+        press(KEYCODE_DPAD_DOWN);
+        press(KEYCODE_DPAD_RIGHT);
+        View bt=root.findFocus();
+        TextView[] values=org.robolectric.util.ReflectionHelpers.getField(panel,"values");
+        int index=org.robolectric.util.ReflectionHelpers.getStaticField(HomeControls.class,"BT");
+        long now=System.currentTimeMillis();
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(panel,"showStatus",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class,android.bluetooth.BluetoothAdapter.STATE_OFF),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,0L),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,now));
+        assertEquals("Выкл",values[index].getText().toString());
+        screenshot("center-off");
+        shadowOf(context).checkActivities(true);
+        try {
+            press(KEYCODE_DPAD_CENTER);
+        } finally {
+            shadowOf(context).checkActivities(false);
+        }
+        assertSame(bt,root.findFocus());
+        assertTrue(bt.isEnabled());
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(panel,"showStatus",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(int.class,android.bluetooth.BluetoothAdapter.STATE_ON),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,0L),
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,now));
+        assertEquals("недоступно",bt.getStateDescription().toString());
+        assertEquals("недоступно",values[index].getText().toString());
+        assertEquals(SoftLight.ERROR_INK,values[index].getCurrentTextColor());
+        screenshot("center-unavailable");
+        press(KEYCODE_DPAD_LEFT);
+        assertEquals(SoftLight.ERROR,values[index].getCurrentTextColor());
+        press(KEYCODE_MENU);
+        tick();tick();tick();
+        press(KEYCODE_MENU);
+        HomeControls reopened=org.robolectric.util.ReflectionHelpers.getField(home,"controls");
+        TextView[] current=org.robolectric.util.ReflectionHelpers.getField(reopened,"values");
+        assertFalse("недоступно".contentEquals(current[index].getText()));
+    }
+
     @Test public void centerAdjustmentsAndBack() {
         home.onBackPressed(); tick();
         View tile=shelf74().getChildAt(2);
@@ -1216,7 +1810,7 @@ public class CatalogTest {
             } else {
                 TextView label=(TextView)surface.getChildAt(0);
                 assertTrue(label.getLineCount()<=2);
-                if(i==1 || i==12 || i==18) {
+                if(i==1 || i==12 || i==18 || i==24) {
                     assertEquals(1,label.getLineCount());
                     assertEquals(0,label.getLayout().getEllipsisCount(0));
                 }
@@ -1241,7 +1835,9 @@ public class CatalogTest {
         ViewGroup longName=(ViewGroup)grid.getChildAt(20);
         assertEquals(names[19],longName.getContentDescription());
         assertEquals(2,longName.getChildCount());
+        TextView caption=(TextView)((ViewGroup)catalogArt(20)).getChildAt(0);
         screenshot("long-name");
+        assertEquals(0,caption.getLayout().getEllipsisCount(caption.getLineCount()-1));
         press(22);at(21);
         assertEquals(2,longName.getChildCount());
         for(int i:new int[]{15,9,3}){press(19);at(i);}
@@ -1325,7 +1921,7 @@ public class CatalogTest {
         tile.draw(new Canvas(frame));
         int size=Math.min(home.getDrawable(R.drawable.catalog_star).getIntrinsicWidth(),surface.getHeight()/4);
         int x=surface.getRight()-size/4-size/2, y=surface.getTop()+size/4+size/2;
-        assertEquals(Color.WHITE,frame.getPixel(x,y));
+        assertEquals(SoftLight.GOLD,frame.getPixel(x,y));
         assertTrue(Color.red(frame.getPixel(x,y+size*2/5))<70);
         frame.recycle();
     }
@@ -1354,8 +1950,12 @@ public class CatalogTest {
     @Test public void edit() throws Exception {
         press(19);press(23);
         screenshot("editor");
+        TextView appLabel=(TextView)((ViewGroup)catalogArt(12)).getChildAt(0);
+        assertEquals(0,appLabel.getLayout().getEllipsisCount(0));
         assertEquals(pkg(6),home.getCurrentFocus().getTag());
         press(23);press(22);
+        assertNotNull(root.findFocus().getForeground());
+        screenshot("editor-moving");
         assertNotEquals(favorites,prefs.getString("favorite_packages",""));
         press(4);
         assertEquals(favorites,prefs.getString("favorite_packages",""));
@@ -1526,15 +2126,22 @@ public class CatalogTest {
         ViewGroup strip=(ViewGroup)first.getParent();
         assertEquals(pkg(6),first.getTag());
         View second=strip.getChildAt(1);
+        assertNull(first.getForeground());
         press(KEYCODE_DPAD_CENTER);
+        assertNotNull(first.getForeground());
+        press(KEYCODE_DPAD_LEFT);
+        assertSame(first,root.findFocus());
         press(KEYCODE_DPAD_RIGHT);
         assertSame(first,root.findFocus());
+        assertNotNull(first.getForeground());
+        assertNull(second.getForeground());
         assertSame(second,strip.getChildAt(0));
         assertSame(first,strip.getChildAt(1));
         assertEquals(second.getId(),first.getNextFocusLeftId());
         assertEquals(View.NO_ID,second.getNextFocusLeftId());
         press(KEYCODE_DPAD_LEFT);
         press(KEYCODE_DPAD_CENTER);
+        assertNull(first.getForeground());
         assertSame(first,strip.getChildAt(0));
         assertSame(second,strip.getChildAt(1));
         assertEquals(View.NO_ID,first.getNextFocusLeftId());
@@ -1722,7 +2329,14 @@ public class CatalogTest {
         assertEquals(pkg(1),root.findFocus().getTag());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
         screenshot("undo");
+        Object catalog=org.robolectric.util.ReflectionHelpers.getField(home,"catalogVisibility");
+        TextView title=org.robolectric.util.ReflectionHelpers.getField(catalog,"heading");
+        assertNotNull(title.getCompoundDrawablesRelative()[0]);
+        assertSame(SoftLight.face(home,600),title.getTypeface());
         press(4);
+        assertEquals(home.getString(R.string.ui_all_apps),title.getText().toString());
+        assertNull(title.getCompoundDrawablesRelative()[0]);
+        assertSame(SoftLight.face(home,700),title.getTypeface());
         assertEquals(28,grid.getChildCount());
         at(1);
         hold();press(23);
@@ -1747,12 +2361,15 @@ public class CatalogTest {
         assertSame(shelf74().getChildAt(1),root.findFocus());
         assertEquals(pkg(5),shelf74().getChildAt(0).getTag());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
+        assertNotNull(root.findFocus().getForeground());
         screenshot("move-live");
         press(4);
+        assertNull(root.findFocus().getForeground());
         assertSame(shelf74().getChildAt(0),root.findFocus());
         assertEquals(favorites,prefs.getString("favorite_packages",""));
         hold();press(20);press(23);press(22);press(23);
         assertEquals(pkg(6),shelf74().getChildAt(1).getTag());
+        assertNull(root.findFocus().getForeground());
         assertEquals(pkg(6),root.findFocus().getTag());
         hold();press(20);press(20);press(23);
         assertTrue(new CatalogPreferences(prefs).hidden(pkg(6)));

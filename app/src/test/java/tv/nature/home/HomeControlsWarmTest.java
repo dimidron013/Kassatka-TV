@@ -6,6 +6,7 @@ import android.media.AudioManager;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import java.time.Duration;
 import org.junit.Test;
@@ -34,6 +35,95 @@ public class HomeControlsWarmTest {
         TextView[] values=getField(panel,"values");
         int index=getStaticField(HomeControls.class,key);
         return values[index];
+    }
+
+    @Test public void headerFocusEnlargesOnlyTheIconWithoutAPlate() {
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit()
+                .putBoolean("ocean_introduced",true).putBoolean("watch_permission_introduced",true)
+                .putInt("wallpaper_index",3).putString("weather_city","").apply();
+        var controller=Robolectric.buildActivity(MainActivity.class).setup();
+        try {
+            MainActivity home=controller.get();
+            controller.windowFocusChanged(true);
+            var loop=shadowOf(Looper.getMainLooper());
+            loop.idleFor(Duration.ofMillis(400));
+            View apps=getField(home,"appsAction");
+            ImageView icon=getField(home,"centerButton");
+            assertTrue(apps.requestFocusFromTouch());
+            assertFalse(icon.getDefaultFocusHighlightEnabled());
+            assertNull(icon.getBackground());
+            int width=icon.getWidth(),height=icon.getHeight();
+            press(home,KEYCODE_DPAD_UP);
+            loop.idleFor(Duration.ofMillis(300));
+            assertTrue(icon.isFocused());
+            assertNull(icon.getBackground());
+            assertEquals(SoftLight.MINT,icon.getImageTintList().getColorForState(icon.getDrawableState(),0));
+            assertTrue(icon.getImageMatrix().mapRadius(1f)>1.2f);
+            assertEquals(1f,icon.getScaleX(),0f);
+            assertEquals(1f,icon.getScaleY(),0f);
+            assertEquals(width,icon.getWidth());
+            assertEquals(height,icon.getHeight());
+            press(home,KEYCODE_DPAD_CENTER);
+            loop.idleFor(Duration.ofMillis(300));
+            assertTrue(icon.isSelected());
+            assertFalse(icon.isFocused());
+            assertNull(icon.getBackground());
+            assertEquals(SoftLight.MINT,icon.getImageTintList().getColorForState(icon.getDrawableState(),0));
+            press(home,KEYCODE_MENU);
+            assertFalse(icon.isSelected());
+            assertTrue(icon.isFocused());
+            press(home,KEYCODE_DPAD_DOWN);
+            loop.idleFor(Duration.ofMillis(300));
+            assertFalse(icon.isFocused());
+            assertTrue(icon.getImageMatrix().isIdentity());
+            assertNull(icon.getBackground());
+        } finally {controller.pause().stop().destroy();}
+    }
+
+    @Test public void preparedSettingsStayDetachedUntilOkAndReadCurrentPreferences() {
+        SharedPreferences prefs=RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0);
+        prefs.edit().putBoolean("ocean_introduced",true).putBoolean("watch_permission_introduced",true)
+                .putInt("wallpaper_index",3).putString("weather_city","").apply();
+        var controller=Robolectric.buildActivity(MainActivity.class).setup();
+        try {
+            MainActivity home=controller.get();
+            controller.windowFocusChanged(true);
+            var loop=shadowOf(Looper.getMainLooper());
+            loop.idleFor(Duration.ofMillis(500));
+            press(home,KEYCODE_MENU);
+            loop.idleFor(Duration.ofMillis(450));
+            SettingsPanel ready=getField(home,"preparedSettings");
+            assertNotNull(ready);
+            assertFalse(ready.motionCard().isAttachedToWindow());
+            assertFalse(ready.motionCard().isLaidOut());
+            assertTrue(ready.matches(getField(home,"root")));
+            prefs.edit().putString("weather_city","Тула").apply();
+            press(home,KEYCODE_DPAD_CENTER);
+            loop.idleFor(Duration.ofMillis(600));
+            assertSame(ready,getField(home,"settingsPanel"));
+            assertNull(getField(home,"preparedSettings"));
+            android.widget.LinearLayout rows=getField(ready,"options");
+            android.widget.LinearLayout first=(android.widget.LinearLayout)rows.getChildAt(0);
+            assertEquals("Тула",((TextView)first.getChildAt(1)).getText().toString());
+            assertTrue(first.isFocused());
+            assertNotNull(getField(ready,"documents"));
+            ready.pause();
+            assertNull(getField(ready,"documents"));
+            ready.resume();
+            assertTrue(rows.getChildAt(4).requestFocusFromTouch());
+            loop.idleFor(Duration.ofMillis(350));
+            press(home,KEYCODE_DPAD_CENTER);
+            loop.idleFor(Duration.ofMillis(400));
+            assertEquals(4,(int)getField(ready,"page"));
+            assertNotNull(getField(ready,"homeValue"));
+            home.onBackPressed();
+            assertTrue(rows.getChildAt(4).isFocused());
+            home.onBackPressed();
+            loop.idleFor(Duration.ofMillis(920));
+            assertNotNull(getField(home,"preparedSettings"));
+            press(home,KEYCODE_MENU);
+            assertNull(getField(home,"preparedSettings"));
+        } finally {controller.pause().stop().destroy();}
     }
 
     @Test public void keysDuringTheFirstSecondsDeferPreparationUntilIdle() {

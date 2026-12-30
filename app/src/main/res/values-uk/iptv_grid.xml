@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_grid">Телепрограма</string>
+    <string name="iptv_grid_search">Пошук</string>
+    <string name="iptv_grid_reminders">Нагадування</string>
+    <string name="iptv_grid_settings">XMLTV</string>
+    <string name="iptv_grid_gap">Немає програми</string>
+    <string name="iptv_grid_left">Залишилося %1$d хв</string>
+    <string name="iptv_grid_watch">Дивитися канал</string>
+    <string name="iptv_grid_remind">Нагадати</string>
+    <string name="iptv_grid_details">Докладніше</string>
+    <string name="iptv_grid_pages">Сторінки каналів</string>
+    <string name="iptv_grid_days">Усі дні</string>
+    <string name="iptv_grid_today">Сьогодні</string>
+    <string name="iptv_grid_tomorrow">Завтра</string>
+    <string name="iptv_grid_all">Усі канали</string>
+    <string name="iptv_grid_empty">Передач не знайдено</string>
+    <string name="iptv_grid_past">Минуло</string>
+    <string name="iptv_grid_next">Незабаром</string>
+    <string name="iptv_grid_title">Назва передачі</string>
+</resources>

@@ -16,6 +16,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -80,7 +83,15 @@ public class SetupGuideTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
         View root=a.getWindow().getDecorView();
         Bitmap image=Bitmap.createBitmap(root.getWidth(),root.getHeight(),Bitmap.Config.ARGB_8888);
-        root.draw(new Canvas(image));
+        Canvas canvas=new Canvas(image);
+        if (a instanceof SettingsTestActivity) {
+            android.widget.ImageView wall=new android.widget.ImageView(a);
+            wall.setImageResource(R.drawable.nature_1);
+            wall.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            wall.layout(0,0,image.getWidth(),image.getHeight());
+            wall.draw(canvas);
+            a.findViewById(android.R.id.content).draw(canvas);
+        } else root.draw(canvas);
         try(FileOutputStream file=new FileOutputStream(new File(System.getProperty("tv.previews"),name+".png"))){
             image.compress(Bitmap.CompressFormat.PNG,100,file);
         } finally {image.recycle();}
@@ -130,6 +141,7 @@ public class SetupGuideTest {
         SettingsPanel ui=getField(c.get(),"settingsPanel");
         rows=getField(ui,"options");
         preview(c.get(),"setup-choose-home");
+        assertFullyVisible(find("Пропустить настройку"));
         assertSame(find("Сделать главным экраном"),rows.getFocusedChild());
         hit("Сделать главным экраном");
         var request=shadowOf(c.get()).getNextStartedActivityForResult();
@@ -164,6 +176,8 @@ public class SetupGuideTest {
         rows.getChildAt(4).performClick();
         hit("Первоначальная настройка");
         preview(a,"setup-home");
+        assertStep(a,1);
+        assertFullyVisible(find("Пропустить настройку"));
         assertEquals(0,fake.ip);
         hit("Настроить кнопку Home");
         preview(a,"setup-remote");
@@ -181,12 +195,20 @@ public class SetupGuideTest {
         ((EditText)rows.getChildAt(0)).setText("Рост");
         waitFor("Ростов-на-Дону, Ростовская область");
         preview(a,"setup-results");
+        assertStep(a,2);
+        EditText search=(EditText)rows.getChildAt(0);
+        search.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        assertSame(find("Ростов, Ярославская"),rows.findFocus());
+        preview(a,"setup-result-focus");
         hit("Ростов-на-Дону, Ростовская область");
         waitFor("Выбрано вручную");
+        preview(a,"setup-manual");
         assertEquals(1,fake.search);
         assertEquals("Батайск",prefs.getString("weather_city",""));
         hit("Всё верно");
         preview(a,"setup-finish");
+        assertStep(a,3);
+        assertFullyVisible(find("Назад"));
         assertEquals("Ростов-на-Дону",prefs.getString("weather_city",""));
         assertEquals("47.23,39.72",WeatherPlaces.saved(prefs,"Ростов-на-Дону").coords());
         assertTrue(prefs.getBoolean("weather_visible",false));
@@ -195,6 +217,7 @@ public class SetupGuideTest {
         c.pause().stop().destroy();
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test public void offlineSkipAndBackKeepPreviousSelection() throws Exception {
         prefs.edit().putString("weather_city","Казань").putBoolean("weather_visible",true).apply();
         var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
@@ -205,14 +228,227 @@ public class SetupGuideTest {
         rows.getChildAt(4).performClick();
         hit("Первоначальная настройка");hit("Далее");
         waitFor("Не удалось");
+        preview(a,"setup-no-ip");
         hit("Ввести город вручную");
         ((EditText)rows.getChildAt(0)).setText("Мо");
         waitFor("Нет ответа");
+        preview(a,"setup-offline");
         a.onBackPressed();a.onBackPressed();
         assertSame(rows.findViewWithTag("firstSetup"),rows.findFocus());
         assertEquals("Казань",prefs.getString("weather_city",""));
         assertTrue(prefs.getBoolean("weather_visible",false));
         c.pause().stop().destroy();
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void citySettingsWeatherAndBack() throws Exception {
+        new WeatherPlaces.Place("Ярославль","Ярославская область",57.63,39.87).save(prefs);
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        Fake fake=new Fake(){
+            @Override JSONObject forecast(Place p) throws Exception {
+                return new JSONObject("{temperature_2m:-8.1,weather_code:71,is_day:0}");
+            }
+        };
+        try {
+            a.panel.places=fake;
+            rows=getField(a.panel,"options");
+            rows.getChildAt(0).performClick();
+            rows=getField(a.panel,"options");
+            rows.getChildAt(2).performClick();
+            preview(a,"setup-city");
+            assertNull(a.findViewById(android.R.id.content).findViewWithTag("setupProgress"));
+            assertEquals(0,fake.ip);
+            hit("Определить город");
+            waitFor("По IP");
+            preview(a,"setup-snow");
+            assertTrue(((TextView)find("По IP")).getText().toString().contains("-8"));
+            assertNull(find("Пропустить"));
+            a.onBackPressed();
+            hit("Ввести город");
+            preview(a,"setup-input");
+            a.onBackPressed();
+            a.onBackPressed();
+            assertEquals("Ярославль",prefs.getString("weather_city",""));
+            assertSame(rows.getChildAt(2),rows.findFocus());
+        } finally { c.pause().stop().destroy(); }
+    }
+
+    private static void assertStep(Activity a,int step) {
+        LinearLayout strip=a.findViewById(android.R.id.content).findViewWithTag("setupProgress");
+        assertTrue(strip.isShown());
+        assertEquals(3,strip.getChildCount());
+        for (int i=0;i<3;i++) {
+            View bar=strip.getChildAt(i);
+            assertFalse(bar.isFocusable());
+            android.graphics.drawable.GradientDrawable surface=(android.graphics.drawable.GradientDrawable)bar.getBackground();
+            assertEquals(i<step,surface.getColor().getDefaultColor()==SoftLight.MINT);
+        }
+    }
+
+    private static void assertFullyVisible(View v) {
+        assertNotNull(v);
+        android.graphics.Rect visible=new android.graphics.Rect();
+        assertTrue(v.getGlobalVisibleRect(visible));
+        assertEquals(v.getHeight(),visible.height());
+        assertEquals(v.getWidth(),visible.width());
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers="ru-w640dp-h360dp-land-xhdpi")
+    public void compactLargeTextNavigation() throws Exception {
+        float old=RuntimeEnvironment.getFontScale();
+        RuntimeEnvironment.setFontScale(1.3f);
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        try {
+            Fake fake=new Fake();
+            a.panel.places=fake;
+            a.panel.startSetup(false);
+            rows=getField(a.panel,"options");
+            preview(a,"setup-compact");
+            assertStep(a,1);
+            View notice=find("Кассатка-ТВ уже выбрана");
+            assertNotNull(notice);
+            android.graphics.Rect visible=new android.graphics.Rect();
+            if (notice.getGlobalVisibleRect(visible)) assertEquals(notice.getHeight(),visible.height());
+            assertFullyVisible(rows.findFocus());
+            View skip=find("Пропустить настройку");
+            for (int i=0;i<8 && !skip.hasFocus();i++) {
+                int key=android.view.KeyEvent.KEYCODE_DPAD_DOWN;
+                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,key));
+                a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP,key));
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(350));
+            }
+            preview(a,"setup-compact-end");
+            assertSame(skip,rows.findFocus());
+            assertFullyVisible(skip);
+            assertEquals(0,fake.ip);
+            assertFalse(prefs.contains("weather_city"));
+        } finally {
+            c.pause().stop().destroy();
+            RuntimeEnvironment.setFontScale(old);
+        }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test public void forecastUnavailableDoesNotBlockCorrection() throws Exception {
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        var a=c.get();
+        try {
+            a.panel.places=new Fake(){
+                @Override JSONObject forecast(Place p) throws IOException { throw new IOException(); }
+            };
+            rows=getField(a.panel,"options");
+            rows.getChildAt(4).performClick();
+            hit("Первоначальная настройка");
+            hit("Далее");
+            waitFor("По IP");
+            preview(a,"setup-no-forecast");
+            assertTrue(((TextView)find("По IP")).getText().toString().contains("недоступен"));
+            assertSame(find("Всё верно"),rows.findFocus());
+            assertFalse(prefs.contains("weather_city"));
+            a.onBackPressed();
+            a.onBackPressed();
+            assertFalse(a.findViewById(android.R.id.content).findViewWithTag("setupProgress").isShown());
+        } finally { c.pause().stop().destroy(); }
+    }
+
+    private EditText openCitySearch(SettingsTestActivity a,Fake places) {
+        a.panel.places=places;
+        rows=getField(a.panel,"options");
+        rows.getChildAt(0).performClick();
+        rows=getField(a.panel,"options");
+        rows.getChildAt(2).performClick();
+        hit("Ввести город");
+        return (EditText)rows.getChildAt(0);
+    }
+
+    @Test public void changingQueryImmediatelyHidesResultsAndOfflineSave() throws Exception {
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        try {
+            Fake places=new Fake(){
+                @Override JSONObject read(String url) throws Exception {
+                    if (url.contains("name=offline&")) throw new IOException();
+                    if (url.contains("name=unknown&")) return new JSONObject();
+                    return super.read(url);
+                }
+            };
+            EditText input=openCitySearch(c.get(),places);
+            input.setText("  Р  ");
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+            assertEquals(0,places.search);
+            input.setText("Рост");
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(399));
+            assertEquals(0,places.search);
+            waitFor("Ростов-на-Дону, Ростовская");
+            input.setText("offline");
+            assertNull(find("Ростов, Ярославская"));
+            assertNull(find("Ростов-на-Дону, Ростовская"));
+            waitFor("Сохранить без проверки");
+            input.setText("unknown");
+            assertNull(find("Сохранить без проверки"));
+            waitFor("Такой город не найден");
+            assertNull(find("Сохранить без проверки"));
+            assertFalse(prefs.contains("weather_city"));
+        } finally { c.pause().stop().destroy(); }
+    }
+
+    @Test public void lateForecastCannotOverwriteNewCityAndZeroTemperature() throws Exception {
+        var c=Robolectric.buildActivity(SettingsTestActivity.class).setup();
+        CountDownLatch started=new CountDownLatch(1),release=new CountDownLatch(1);
+        AtomicInteger forecasts=new AtomicInteger();
+        try {
+            Fake places=new Fake(){
+                @Override JSONObject forecast(Place p) throws Exception {
+                    forecasts.incrementAndGet();
+                    if (p.name.equals("Ростов")) {
+                        started.countDown();
+                        // A network read can finish after cancellation, even when interrupted.
+                        try { release.await(); } catch (InterruptedException ignored) { release.await(); }
+                        return new JSONObject("{temperature_2m:32,weather_code:0,is_day:1}");
+                    }
+                    return new JSONObject("{temperature_2m:0}");
+                }
+            };
+            openCitySearch(c.get(),places).setText("Рост");
+            waitFor("Ростов, Ярославская");
+            hit("Ростов, Ярославская");
+            assertTrue(started.await(3,TimeUnit.SECONDS));
+            hit("Выбрать другой город");
+            assertEquals("Рост",((EditText)rows.getChildAt(0)).getText().toString());
+            waitFor("Ростов-на-Дону, Ростовская");
+            hit("Ростов-на-Дону, Ростовская");
+            waitFor("Выбрано вручную");
+            TextView status=(TextView)find("Выбрано вручную");
+            String expected=c.get().getString(R.string.setup_weather_status,
+                    c.get().getString(R.string.ui_selected_manually),"0 °C");
+            assertEquals(expected,status.getText().toString());
+            assertNotNull(status.getCompoundDrawablesRelative()[0]);
+            SetupGuide guide=getField(c.get().panel,"setup");
+            ExecutorService worker=getField(guide,"worker");
+            worker.shutdown();
+            release.countDown();
+            assertTrue(worker.awaitTermination(3,TimeUnit.SECONDS));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(2,forecasts.get());
+            assertSame(status,find("Выбрано вручную"));
+            assertEquals(expected,status.getText().toString());
+            assertFalse(prefs.contains("weather_city"));
+        } finally {
+            release.countDown();
+            c.pause().stop().destroy();
+        }
+    }
+
+    @Test public void weatherIconMatchesHomeForDayNightAndPrecipitation() {
+        assertEquals(0,MainActivity.weatherIcon(-1,true));
+        assertEquals(R.drawable.soft_sun,MainActivity.weatherIcon(0,true));
+        assertEquals(R.drawable.soft_moon,MainActivity.weatherIcon(0,false));
+        assertEquals(R.drawable.soft_cloud,MainActivity.weatherIcon(2,true));
+        assertEquals(R.drawable.soft_rain,MainActivity.weatherIcon(51,false));
+        assertEquals(R.drawable.soft_snow,MainActivity.weatherIcon(71,true));
+        assertEquals(R.drawable.soft_snow,MainActivity.weatherIcon(86,false));
     }
 
     @Test public void cancelledDetectionDoesNotReplaceManualInput() throws Exception {
@@ -247,7 +483,7 @@ public class SetupGuideTest {
         a.panel.places=fake;
         rows.getChildAt(0).performClick();
         rows=getField(a.panel,"options");
-        hit("Показать погоду");hit("Ввести город");
+        assertTrue(rows.findViewWithTag("weatherToggle").performClick());hit("Ввести город");
         ((EditText)rows.getChildAt(0)).setText("Сочи");
         waitFor("Сохранить без проверки");
         assertFalse(prefs.contains("weather_city"));
@@ -424,7 +660,7 @@ public class SetupGuideTest {
         rows.getChildAt(2).performClick();
         hit("Определить город");waitFor("Всё верно");hit("Всё верно");
         assertFalse(prefs.contains("weather_updated_at"));
-        hit("Скрыть погоду");
+        assertTrue(rows.findViewWithTag("weatherToggle").performClick());
         assertFalse(prefs.getBoolean("weather_visible",true));
         assertEquals("55.75,37.62",WeatherPlaces.saved(prefs,"Москва").coords());
         assertNull(WeatherPlaces.saved(prefs,"Другой город"));

@@ -1,6 +1,6 @@
 <resources>
     <string name="iptv_refreshing">Actualizando la lista de canales…</string>
-    <string name="iptv_quick_favorites">★ Favoritos</string>
+    <string name="iptv_quick_favorites">Favoritos</string>
     <string name="iptv_hls_title">Canal M3U8</string>
     <string name="iptv_hls_hint">Es un solo canal. Ponle un nombre para añadirlo a favoritos y conservar tu lista actual.</string>
     <string name="iptv_hls_name">Nombre del canal</string>
@@ -9,5 +9,10 @@
     <string name="iptv_hls_url_hint">Lista M3U o un canal M3U8. Usa HTTPS o, para una IP local, también HTTP.</string>
     <string name="iptv_hls_file_hint">Este archivo corresponde a una emisión. Añade el enlace M3U8 directo al canal.</string>
     <string name="iptv_hls_delete">¿Eliminar el canal añadido?</string>
-    <string name="iptv_hls_replace">Una lista nueva sustituye a la actual. Un canal M3U8 individual se añade a favoritos.</string>
+    <string name="iptv_hls_replace">Una lista por enlace o archivo sustituye a la principal. Un canal M3U8 individual se añade a favoritos.</string>
+    <string name="soft_address">Dirección</string>
+    <string name="soft_update_error">Error al actualizar</string>
+    <string name="soft_selected">Seleccionado</string>
+    <string name="soft_checking">Comprobando…</string>
+    <string name="soft_channels">Canales</string>
 </resources>

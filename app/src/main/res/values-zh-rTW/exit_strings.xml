@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android 未說明程序結束的原因。</string>
+    <string name="proc_exit_exit_self">程序自行結束。</string>
+    <string name="proc_exit_signaled">程序因訊號 %1$d 結束。訊號來源不明。</string>
+    <string name="proc_exit_low_memory">Android 因記憶體不足而結束程序。</string>
+    <string name="proc_exit_crash">未處理的 Java 例外狀況。</string>
+    <string name="proc_exit_crash_native">原生程式碼當機。</string>
+    <string name="proc_exit_anr">Android 結束了沒有回應的程序。</string>
+    <string name="proc_exit_initialization_failure">程序初始化失敗。</string>
+    <string name="proc_exit_permission_change">應用程式權限已變更。</string>
+    <string name="proc_exit_excessive_resource_usage">Android 偵測到資源使用過多。</string>
+    <string name="proc_exit_user_requested">Android 回報使用者要求停止。</string>
+    <string name="proc_exit_user_stopped">使用者設定檔已停止。</string>
+    <string name="proc_exit_dependency_died">啟動器依賴的程序已結束。</string>
+    <string name="proc_exit_other">Android 回報其他原因，無詳細資料。</string>
+    <string name="proc_exit_freezer">Android 凍結應用程式時結束了程序。</string>
+    <string name="proc_exit_package_state_change">套件或元件狀態已變更。</string>
+    <string name="proc_exit_package_updated">Android 已更新應用程式。</string>
+    <string name="proc_exit_none">沒有上次程序結束的紀錄。</string>
+    <string name="proc_exit_restart">偵測到重新啟動。上次結束原因不明。</string>
+    <string name="proc_exit_local">啟動器記錄到未處理的例外狀況。</string>
+    <string name="proc_exit_oom">應用程式無法配置記憶體。</string>
+    <string name="proc_exit_unlinked">獨立 Android 紀錄。無法確定對應的工作階段。</string>
+    <string name="proc_exit_probable">可能符合此工作階段。</string>
+    <string name="proc_exit_exact">工作階段完全符合。</string>
+    <string name="proc_exit_conflict">證據衝突。已保留兩份紀錄。</string>
+    <string name="proc_exit_update_hint">此 Android 版本也可能以此表示應用程式更新。</string>
+    <string name="proc_exit_memory_hint">可能記憶體不足，尚未確認。</string>
+    <string name="proc_exit_no_sample">未測量</string>
+    <string name="proc_exit_unavailable">此 Android 版本不支援結束紀錄。</string>
+    <string name="proc_exit_pending">正在等待 Android 回應。</string>
+    <string name="proc_exit_empty">Android 未提供符合的紀錄。</string>
+    <string name="proc_exit_denied">Android 拒絕存取紀錄。</string>
+    <string name="proc_exit_error">無法讀取 Android 紀錄。</string>
+</resources>

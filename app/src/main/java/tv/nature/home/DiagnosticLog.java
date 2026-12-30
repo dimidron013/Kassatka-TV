@@ -35,28 +35,23 @@ final class DiagnosticLog {
     private DiagnosticLog() { }
 
     static void crash(Context context, Throwable failure) {
-        // Stack frames only: exception messages may contain URLs or user input.
-        synchronized (LOCK) {
-            drain();
-            writeCrash(context, failure);
-        }
+        crash(context,Thread.currentThread(),failure);
     }
 
-    private static void writeCrash(Context context, Throwable failure) {
-        write(context, "CRASH " + BuildConfig.VERSION_NAME + " SDK="
-                + android.os.Build.VERSION.SDK_INT + " " + failure.getClass().getName());
-        Throwable cause = failure;
-        for (int depth = 0; cause != null && depth < 4; depth++, cause = cause.getCause()) {
-            if (depth > 0) write(context, "Caused by " + cause.getClass().getName());
-            StackTraceElement[] frames = cause.getStackTrace();
-            for (int i = 0; i < Math.min(20, frames.length); i++)
-                write(context, "  at " + frames[i].toString().substring(0,
-                        Math.min(170, frames[i].toString().length())));
+    static void crash(Context context,Thread thread,Throwable failure) {
+        ExitCrash crash=ExitJournal.marker(thread,failure);
+        if (failure instanceof OutOfMemoryError && crash.start!=null) return;
+        synchronized (LOCK) {
+            drain();
+            write(context, crash.start==null?"CRASH "+BuildConfig.VERSION_NAME+" SDK="
+                    +android.os.Build.VERSION.SDK_INT+" "+crash.type:crash.header());
+            for (String line:crash.trace) write(context,line);
         }
     }
 
     static void add(Context context, String event) {
-        if (event == null || event.length() > 200) return;
+        if (event == null || event.length() > 200 || event.indexOf('\n')>=0 || event.indexOf('\r')>=0
+                || event.indexOf('\u2028')>=0 || event.indexOf('\u2029')>=0) return;
         // The key listener never waits for rotation or a disk flush.
         synchronized (pending) {
             if (pending.size() >= 256) pending.removeFirst();
@@ -88,7 +83,10 @@ final class DiagnosticLog {
         synchronized (LOCK) {
             try {
                 File file = new File(entry.app.getFilesDir(), FILE);
-                if (file.length() > LIMIT) {
+                String line = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
+                        .format(new Date(entry.time)) + " " + entry.event + "\n";
+                byte[] bytes=line.getBytes(StandardCharsets.UTF_8);
+                if (file.length()+bytes.length > LIMIT) {
                     byte[] data = readBytes(file);
                     int start = Math.max(0, data.length - LIMIT / 2);
                     while (start < data.length && data[start] != '\n') start++;
@@ -97,10 +95,8 @@ final class DiagnosticLog {
                         out.write(data, start, data.length - start);
                     }
                 }
-                String line = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT)
-                        .format(new Date(entry.time)) + " " + entry.event + "\n";
                 try (FileOutputStream out = new FileOutputStream(file, true)) {
-                    out.write(line.getBytes(StandardCharsets.UTF_8));
+                    out.write(bytes);
                 }
             } catch (Exception error) {
                 Log.w("KassatkaLog", "Diagnostic log unavailable", error);

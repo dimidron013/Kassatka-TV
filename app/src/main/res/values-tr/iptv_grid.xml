@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_grid">TV rehberi</string>
+    <string name="iptv_grid_search">Ara</string>
+    <string name="iptv_grid_reminders">Hatırlatmalar</string>
+    <string name="iptv_grid_settings">XMLTV</string>
+    <string name="iptv_grid_gap">Program yok</string>
+    <string name="iptv_grid_left">%1$d dk kaldı</string>
+    <string name="iptv_grid_watch">Kanalı izle</string>
+    <string name="iptv_grid_remind">Hatırlat</string>
+    <string name="iptv_grid_details">Ayrıntılar</string>
+    <string name="iptv_grid_pages">Kanal sayfaları</string>
+    <string name="iptv_grid_days">Tüm günler</string>
+    <string name="iptv_grid_today">Bugün</string>
+    <string name="iptv_grid_tomorrow">Yarın</string>
+    <string name="iptv_grid_all">Tüm kanallar</string>
+    <string name="iptv_grid_empty">Program bulunamadı</string>
+    <string name="iptv_grid_past">Geçmiş</string>
+    <string name="iptv_grid_next">Yaklaşan</string>
+    <string name="iptv_grid_title">Program adı</string>
+</resources>

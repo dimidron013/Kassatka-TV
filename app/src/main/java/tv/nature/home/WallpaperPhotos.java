@@ -2,6 +2,8 @@ package tv.nature.home;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.os.Handler;
 import android.util.DisplayMetrics;
 import android.widget.ImageView;
@@ -13,16 +15,23 @@ import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 /** Network stalls must never block a switch to an image that is already on disk. */
 final class WallpaperPhotos {
     private static final Executor disk=IdleWorkers.pool(1), downloads=IdleWorkers.pool(1);
     private volatile long generation;
+    private Consumer<Boolean> onShade;
 
-    void cancel() { generation++; }
+    void cancel() { generation++; onShade=null; }
 
     void load(ImageView target,Handler ui,File file,String url,int fallback) {
+        load(target,ui,file,url,fallback,null,null);
+    }
+
+    void load(ImageView target,Handler ui,File file,String url,int fallback,Bitmap strip,Consumer<Boolean> listener) {
         long request=++generation;
+        onShade=listener;
         boolean placeholder=target.getDrawable()==null;
         if (placeholder) target.setImageResource(fallback);
         DisplayMetrics metrics=target.getResources().getDisplayMetrics();
@@ -32,24 +41,38 @@ final class WallpaperPhotos {
             if (request!=generation) return;
             Bitmap cached=decode(file,width,height);
             if (request!=generation) return;
-            if (cached!=null || !placeholder) present(view,ui,request,cached,fallback);
+            if (cached!=null || !placeholder) present(view,ui,request,cached,fallback,strip,width);
             if (cached!=null || url==null) return;
             downloads.execute(()->{
                 if (request!=generation) return;
                 Bitmap image=decode(file,width,height);
                 if (image==null) image=download(file,url,width,height);
-                if (image!=null) present(view,ui,request,image,fallback);
+                if (image!=null) present(view,ui,request,image,fallback,strip,width);
             });
         });
     }
 
-    private void present(WeakReference<ImageView> view,Handler ui,long request,Bitmap image,int fallback) {
+    // CENTER_CROP leaves every row intact when the decoded photo already fills the
+    // display at native height. Reuse its pixels before upload, never the disk file.
+    static boolean shadePhoto(Bitmap image,Bitmap strip,int width) {
+        if (strip==null || image==null || !image.isMutable() || image.hasAlpha()
+                || image.getConfig()!=Bitmap.Config.ARGB_8888 || image.getHeight()!=strip.getHeight()
+                || image.getWidth()<width) return false;
+        new Canvas(image).drawBitmap(strip,null,new Rect(0,0,image.getWidth(),image.getHeight()),null);
+        return true;
+    }
+
+    private void present(WeakReference<ImageView> view,Handler ui,long request,Bitmap image,int fallback,
+                         Bitmap strip,int width) {
+        if (request!=generation) return;
+        boolean shaded=shadePhoto(image,strip,width);
         if (image!=null) image.prepareToDraw();
         ui.post(()->{
             ImageView target=view.get();
             if (request!=generation || target==null) return;
             if (image!=null) target.setImageBitmap(image);
             else target.setImageResource(fallback);
+            if (onShade!=null) onShade.accept(shaded);
         });
     }
 
@@ -66,6 +89,7 @@ final class WallpaperPhotos {
         int sample=1;
         while (sample<=1<<20 && sample*2*scale<=1) sample*=2;
         options.inJustDecodeBounds=false;
+        options.inMutable=true;
         options.inSampleSize=sample;
         options.inScaled=true;
         options.inDensity=10000;

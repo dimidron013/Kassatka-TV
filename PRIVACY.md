@@ -10,15 +10,23 @@
 
 **Журнал отправляется отдельно.** Перед подтверждением посмотрите отчёт на экране. Он может содержать модель, версию, коды клавиш, ошибки, замеры производительности и состояние главного экрана и службы кнопок при запуске, засыпании и пробуждении. При подтверждении отчёт уходит через `logs.kassatka.online/v1/tv-logs` в поддержку. Контакт — log_tv@kassatka.online.
 
+При расследовании вылета журнал может включать время и обстоятельства завершения процесса, последний экран, сведения о памяти, тип исключения и отфильтрованные строки стека. На Android 11 и новее приложение также запрашивает у Android доступные причины завершения собственных процессов. Эти подробности можно проверить до отправки журнала.
+
 ### IPTV
 
 На главном экране при наличии сети новый пустой каталог по умолчанию загружает плейлист DropTV с GitVerse. При выборе собственного источника телевизор запрашивает плейлист M3U и программу XMLTV по указанным адресам. Настройка **Обновлять раз в сутки** управляет повторными запросами к источникам по ссылке.
+
+Если подключить iptv-org, телевизор загружает русскоязычный список с `iptv-org.github.io`. Программа Кассатки (бета) загружается с `download.kassatka.online` при выборе этого источника. Для подключения Xtream Codes телевизор передаёт данные учётной записи указанному поставщику. Логотипы каналов и архивные передачи могут загружаться с адресов, предоставленных источником.
+
+**Добавить с телефона** открывает на телевизоре временную страницу в локальной сети. Телефон передаёт выбор открытого плейлиста по HTTP без шифрования. Сеанс действует до пяти минут, добавление подтверждается на ТВ. Используйте доверенную сеть, не публикуйте QR-код и вводите личные ссылки только на телевизоре.
 
 Выделение канала в избранном может открыть сетевой поток ещё до нажатия **OK**. Превью без звука, просмотр, проверка доступности и переход на резервный источник обращаются к серверам поставщиков. Эти серверы видят IP подключения и запрошенный адрес, который может содержать данные доступа. Предпочитайте HTTPS. Локальный HTTP передаёт запрос без шифрования.
 
 Для DropTV с резервными источниками Кассатка может загрузить общий файл рейтингов с `download.kassatka.online`. Телевизор сопоставляет адреса локально. Сервис рейтингов не получает от приложения выбранные каналы, адреса потоков и их хеши. Эту функцию можно отключить в разделе IPTV.
 
 Плейлист, адреса источников, избранные каналы и программа хранятся на телевизоре. Выберите **Настройки → Главный экран → IPTV → Удалить данные IPTV** и подтвердите удаление. Исходные файлы на флешке и у поставщика сохранятся. Не публикуйте личные ссылки, токены и снимки с данными доступа.
+
+Папки, напоминания и список недавно просмотренных каналов хранятся на телевизоре. В **Меню эфира → Недавние** можно отключить сохранение истории и очистить её.
 
 ### Остальные функции
 
@@ -41,6 +49,8 @@ Disable reporting in Settings → System → Usage statistics to erase the local
 
 **Diagnostics require separate confirmation.** Review the report first. It may include device model, version, remote key codes, errors, performance samples, and the state of Home and the remote service at startup, sleep and wake. Confirmation sends it via `logs.kassatka.online/v1/tv-logs` to support at log_tv@kassatka.online.
 
+To help explain a crash, the diagnostic log can include the time and circumstances of a process exit, the last screen, memory information, the exception type and filtered stack frames. On Android 11 and later, the app also asks Android for available exit reasons for its own processes. You can review these details before sending the log.
+
 - Android accessibility for remote controls is optional. The service receives window changes and key events for shortcuts, panels and idle detection. It does not request window contents.
 - The catalog uses installed apps. TV listings access enables supported viewing shelves. Artwork may come from provider URLs.
 - Network city detection contacts Sypex Geo. Open-Meteo processes city searches and coordinates for weather. Network services can see the connecting IP address.
@@ -52,8 +62,14 @@ Disable reporting in Settings → System → Usage statistics to erase the local
 
 When Home is online, an empty new catalog downloads the DropTV playlist from GitVerse by default. If you enter custom M3U or XMLTV URLs, the TV contacts those providers. **Refresh daily** controls recurring requests for linked sources.
 
+When enabled, iptv-org retrieves a Russian-language playlist from `iptv-org.github.io`. Selecting Kassatka TV’s guide (beta) requests schedule data from `download.kassatka.online`. For Xtream Codes, the TV submits account details to your chosen provider. Channel logos and archive playback can contact addresses supplied by the source.
+
+**Add from phone** opens a temporary page on your TV’s local network. Your phone sends a public playlist selection over unencrypted HTTP. The session lasts up to five minutes and you confirm the request on the TV. Use a trusted network, keep the QR code private and enter private links directly on the TV.
+
 Highlighting a channel in Favorite channels can start a network stream before you press **OK**. Muted previews, playback, availability checks and fallback streams contact provider servers. These servers see your IP address and the requested URL, which may contain access credentials. Prefer HTTPS. Local HTTP sends requests in clear text.
 
 For DropTV with backup sources, Kassatka TV can download a common ratings file from `download.kassatka.online`. The TV matches addresses locally. The app does not send channel selections, stream URLs or their hashes to the ratings service. You can turn ratings off in IPTV settings.
 
 The TV stores the playlist, source URLs, favorite channels and guide. To remove them from this TV, choose **Settings → Home screen → IPTV → Delete IPTV data** and confirm. Original files on USB drives or provider servers remain in place. Keep private links, tokens and screenshots containing access details out of public reports.
+
+Folders, reminders and recent channels are stored on your TV. To disable or clear viewing history, open **Live TV menu → Recent channels**.

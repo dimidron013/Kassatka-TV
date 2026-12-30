@@ -127,7 +127,8 @@ public final class WakeVideoActivity extends LocalizedActivity {
         title.setText(scene==null?UiLanguage.text(R.string.ui_download_a_video_in_screensaver,"Загрузите видео в разделе «Заставка»")
                 :volumePercent==0?scene.title+(" " + UiLanguage.text(R.string.ui_preview_568,"· просмотр")):(UiLanguage.text(R.string.ui_good_morning,"Доброе утро ·") + " ")+scene.title);
         title.setTextSize(18);
-        title.setTextColor(Color.WHITE);
+        title.setTextColor(SoftLight.TEXT);
+        SoftLight.type(title,650);
         controls.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         TextView stop = new TextView(this);
         stop.setText(UiLanguage.text(R.string.ui_close,"Закрыть"));
@@ -137,7 +138,7 @@ public final class WakeVideoActivity extends LocalizedActivity {
         stop.setPadding(dp(15), dp(9), dp(15), dp(9));
         stop.setFocusable(true);
         stop.setClickable(true);
-        stop.setBackgroundResource(R.drawable.selector_timer_item);
+        SoftLight.action(stop);
         stop.setOnClickListener(v -> finish());
         controls.addView(stop);
         FrameLayout.LayoutParams controlsParams = new FrameLayout.LayoutParams(

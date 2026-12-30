@@ -1,6 +1,6 @@
 <resources>
     <string name="iptv_refreshing">Updating channel list…</string>
-    <string name="iptv_quick_favorites">★ Favorites</string>
+    <string name="iptv_quick_favorites">Favorites</string>
     <string name="iptv_hls_title">M3U8 channel</string>
     <string name="iptv_hls_hint">This is a single channel. Name it to add it to your favorites and keep your current list.</string>
     <string name="iptv_hls_name">Channel name</string>
@@ -9,5 +9,10 @@
     <string name="iptv_hls_url_hint">M3U playlist or single M3U8 channel. Use HTTPS or, for a local IP address, HTTP.</string>
     <string name="iptv_hls_file_hint">This file describes a stream. Add a direct M3U8 link to the channel.</string>
     <string name="iptv_hls_delete">Delete the channel you added?</string>
-    <string name="iptv_hls_replace">A new playlist replaces the current one. A single M3U8 channel goes into your favorites.</string>
+    <string name="iptv_hls_replace">Importing a playlist by URL or file replaces the main list. A single M3U8 channel goes into favorites.</string>
+    <string name="soft_address">Address</string>
+    <string name="soft_update_error">Update failed</string>
+    <string name="soft_selected">Selected</string>
+    <string name="soft_checking">Checking…</string>
+    <string name="soft_channels">Channels</string>
 </resources>

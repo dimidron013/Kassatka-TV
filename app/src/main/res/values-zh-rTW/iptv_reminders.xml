@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Kassatka 內提醒</string>
+    <string name="iptv_remind_early">提前 5 分鐘提醒</string>
+    <string name="iptv_remind_start">開始時</string>
+    <string name="iptv_reminder_saved">提醒已儲存</string>
+    <string name="iptv_reminder_check">請核對時間</string>
+    <string name="iptv_reminders_empty">暫無提醒</string>
+    <string name="iptv_reminder_watch">觀看</string>
+</resources>

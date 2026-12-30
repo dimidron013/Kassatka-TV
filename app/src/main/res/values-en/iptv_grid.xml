@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_grid">TV guide</string>
+    <string name="iptv_grid_search">Search</string>
+    <string name="iptv_grid_reminders">Reminders</string>
+    <string name="iptv_grid_settings">XMLTV</string>
+    <string name="iptv_grid_gap">No listing</string>
+    <string name="iptv_grid_left">%1$d min left</string>
+    <string name="iptv_grid_watch">Watch channel</string>
+    <string name="iptv_grid_remind">Remind me</string>
+    <string name="iptv_grid_details">Details</string>
+    <string name="iptv_grid_pages">Channel pages</string>
+    <string name="iptv_grid_days">All days</string>
+    <string name="iptv_grid_today">Today</string>
+    <string name="iptv_grid_tomorrow">Tomorrow</string>
+    <string name="iptv_grid_all">All channels</string>
+    <string name="iptv_grid_empty">No programmes found</string>
+    <string name="iptv_grid_past">Past</string>
+    <string name="iptv_grid_next">Upcoming</string>
+    <string name="iptv_grid_title">Programme title</string>
+</resources>

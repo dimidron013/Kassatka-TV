@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_org_name">iptv-org · Em russo</string>
+    <string name="iptv_org_hint">Lista adicional. A lista principal e os favoritos serão mantidos.</string>
+    <string name="iptv_org_enable">Ativar iptv-org</string>
+    <string name="iptv_org_disable">Desativar iptv-org</string>
+    <string name="iptv_org_stats">Canais %1$d · Novos %2$d · Alternativas %3$d</string>
+    <string name="iptv_org_only">Canais do iptv-org</string>
+    <string name="iptv_org_stale">Falha ao atualizar o iptv-org. A versão anterior foi mantida.</string>
+    <string name="iptv_org_fail">Falha ao carregar o iptv-org. Seus canais foram mantidos.</string>
+    <string name="iptv_guide_beta">Kassatka TV · Guia de TV (beta)</string>
+    <string name="iptv_guide_confirm">Baixar o guia de TV do servidor da Kassatka? Se o download for concluído, ele substituirá o guia atual.</string>
+    <string name="iptv_guide_fail">Guia de TV indisponível no momento. Suas configurações foram mantidas.</string>
+    <string name="iptv_org_paused">As estrelas dos canais disponíveis apenas no iptv-org ficarão ocultas até você reativar a lista.</string>
+</resources>

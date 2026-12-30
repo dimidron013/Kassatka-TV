@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Dossiers</string>
+    <string name="iptv_folder_all">Tous les favoris</string>
+    <string name="iptv_folder_new">Créer un dossier</string>
+    <string name="iptv_folder_name">Nom du dossier</string>
+    <string name="iptv_folder_invalid">Choisissez un autre nom</string>
+    <string name="iptv_folder_rename">Renommer</string>
+    <string name="iptv_folder_remove">Retirer du dossier</string>
+    <string name="iptv_folder_add">Ajouter au dossier</string>
+    <string name="iptv_folder_channels">Ordre des chaînes</string>
+    <string name="iptv_folder_pick">Choisissez une chaîne à déplacer</string>
+    <string name="iptv_folder_delete">Supprimer le dossier ? Les chaînes resteront favorites.</string>
+    <string name="iptv_folder_empty">Dossier vide. Ajoutez une chaîne via Dossiers dans la liste des chaînes.</string>
+    <string name="iptv_folder_hint">Choisissez ou créez un dossier</string>
+    <string name="iptv_folder_move">↑ ↓ Déplacer · OK Enregistrer · Retour Annuler</string>
+    <string name="iptv_folder_unstar">Retirer l’étoile ? La chaîne quittera tous les dossiers (%1$d).</string>
+    <string name="iptv_folder_unmark">Retirer des favoris</string>
+    <string name="iptv_grid_available">Disponibles</string>
+    <string name="iptv_grid_from_start">Regarder depuis le début</string>
+    <string name="iptv_grid_replay">Rediffusion</string>
+    <string name="iptv_grid_depth">Rediffusion · %1$d j</string>
+    <string name="iptv_folder_member_count">Chaîne dans le dossier · %1$s au total</string>
+</resources>

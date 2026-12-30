@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_providers">Джерела</string>
+    <string name="iptv_provider_name">Назва джерела</string>
+    <string name="iptv_provider_add">Додати джерело</string>
+    <string name="iptv_provider_replace">Змінити джерело</string>
+    <string name="iptv_provider_counts">Канали · зірки · нагадування</string>
+    <string name="iptv_provider_file">Замінити файл</string>
+    <string name="iptv_provider_same">Джерело вже додано</string>
+    <string name="iptv_provider_lock">Введіть дані заново</string>
+    <string name="iptv_provider_login">Логін</string>
+    <string name="iptv_provider_pass">Пароль</string>
+    <string name="iptv_provider_expired">Передплата закінчилася</string>
+    <string name="iptv_provider_auth">Перевірте логін і пароль</string>
+    <string name="iptv_replay">Архів</string>
+    <string name="iptv_replay_error">Запис недоступний</string>
+    <string name="iptv_replay_ended">Запис завершено</string>
+    <string name="iptv_replay_live">До прямого ефіру</string>
+    <string name="iptv_replay_days">Днів у архіві</string>
+</resources>

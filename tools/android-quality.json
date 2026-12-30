@@ -1,5 +1,5 @@
 {
-  "min_tests": 426,
+  "min_tests": 726,
   "coverage_percent": {
     "LINE": 82,
     "BRANCH": 64
@@ -10,11 +10,11 @@
       "ApplySharedPref": 2,
       "DiscouragedApi": 1,
       "GradleDependency": 4,
-      "NewerVersionAvailable": 1,
+      "NewerVersionAvailable": 2,
       "InflateParams": 2,
       "InlinedApi": 1,
       "OldTargetApi": 1,
-      "RtlHardcoded": 6,
+      "RtlHardcoded": 3,
       "RtlSymmetry": 1,
       "UsableSpace": 4,
       "ViewConstructor": 7

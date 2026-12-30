@@ -84,6 +84,7 @@ final class HomeStatus extends BroadcastReceiver {
     @Override public void onReceive(Context context,Intent intent) {
         boolean wake=Intent.ACTION_SCREEN_ON.equals(intent.getAction());
         if (!wake && !Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) return;
+        ExitContext.power(wake);
         ui.removeCallbacks(settled);
         sample(wake?"wake":"sleep");
         if (wake) ui.postDelayed(settled,4000);
@@ -94,7 +95,9 @@ final class HomeStatus extends BroadcastReceiver {
         MotionDiagnostics.worker().post(()->{
             String service="unknown", action="unknown";
             try { service=buttons(app); action=key(app); } catch (RuntimeException ignored) { }
-            String line="Home state "+reason+" role="+role(app)+" resolved="+resolved(app)+" buttons="+service
+            String held=role(app),resolution=resolved(app);
+            ExitContext.home(held,resolution,service);
+            String line="Home state "+reason+" role="+held+" resolved="+resolution+" buttons="+service
                     +" key="+action+" visible="+visible;
             DiagnosticLog.add(app,line);
             android.util.Log.i("KassatkaHome",line);

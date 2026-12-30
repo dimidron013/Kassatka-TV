@@ -1,0 +1,21 @@
+2025-01-02 20:51:34 IPTV failed output=texture frame=false http=404
+2025-01-02 20:51:35 IPTV failed output=texture frame=false http=404
+2025-01-02 20:51:36 IPTV failed output=texture frame=false http=404
+2025-01-02 20:51:40 IPTV failed output=texture frame=false http=404
+2025-01-02 20:57:12 UI stall delayMs=933
+2025-01-02 20:57:13 Stock Home appeared: com.google.android.tvlauncher
+2025-01-02 20:59:48 Frames focus fps=44 intervals=8 missed=3 lost=0
+2025-01-02 21:00:18 App started 4.15 (196), SDK=30
+2025-01-02 21:00:18 TV model=Sample Television
+2025-01-02 21:00:18 Home state startup role=launcher resolved=other buttons=disconnected key=home visible=false
+2025-01-02 21:00:18 Service connected; companion=false; homePackages=1
+2025-01-02 21:00:18 Stock Home appeared: com.google.android.tvlauncher
+2025-01-02 21:00:19 Key code=3 scan=172
+2025-01-02 21:00:22 Home state settled role=launcher resolved=other buttons=connected key=home visible=false
+2025-01-02 21:00:23 Motion mode=system android=true scale=1.0
+2025-01-02 21:00:24 Launch home path=system result=sent toIntentMs=768 callMs=64
+2025-01-02 21:00:24 Frames jump fps=42 intervals=31 missed=16 lost=0
+2025-01-02 21:00:24 Launch toPauseMs=71
+2025-01-02 21:00:29 Key code=3 scan=172
+2025-01-02 21:00:30 Frames focus fps=62 intervals=9 missed=0 lost=0
+2025-01-02 21:00:41 Frames focus fps=54 intervals=9 missed=1 lost=0

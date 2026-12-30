@@ -5,10 +5,9 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
-import android.widget.ScrollView;
 
 /** D-pad focus changes immediately. Retarget the viewport from its current pixels on repeats. */
-final class MenuScrollView extends ScrollView {
+final class MenuScrollView extends EdgeScrollView {
     private final ValueAnimator pan = motion();
     private int startY, endY;
     private boolean movingFocus;
@@ -16,7 +15,6 @@ final class MenuScrollView extends ScrollView {
 
     MenuScrollView(Context context) {
         super(context);
-        setVerticalFadingEdgeEnabled(false);
         setOverScrollMode(OVER_SCROLL_NEVER);
         pan.addUpdateListener(a -> follow(a.getAnimatedFraction()));
     }

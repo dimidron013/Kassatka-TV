@@ -1,6 +1,6 @@
 <resources>
     <string name="iptv_refreshing">Обновляем список каналов…</string>
-    <string name="iptv_quick_favorites">★ Избранные</string>
+    <string name="iptv_quick_favorites">Избранные</string>
     <string name="iptv_hls_title">Канал M3U8</string>
     <string name="iptv_hls_hint">Это один канал. Укажите название, чтобы добавить его в избранное и сохранить текущий список.</string>
     <string name="iptv_hls_name">Название канала</string>
@@ -9,5 +9,10 @@
     <string name="iptv_hls_url_hint">Список M3U или один канал M3U8. Ссылка HTTPS, в локальной сети также HTTP по IP.</string>
     <string name="iptv_hls_file_hint">Это файл эфира. Добавьте прямую ссылку M3U8 на канал.</string>
     <string name="iptv_hls_delete">Удалить добавленный канал?</string>
-    <string name="iptv_hls_replace">Новый плейлист заменит прежний. Отдельный канал M3U8 добавится в избранное.</string>
+    <string name="iptv_hls_replace">Плейлист по ссылке или из файла заменит основной. Отдельный канал M3U8 добавится в избранное.</string>
+    <string name="soft_address">Адрес</string>
+    <string name="soft_update_error">Ошибка обновления</string>
+    <string name="soft_selected">Выбрано</string>
+    <string name="soft_checking">Проверяем…</string>
+    <string name="soft_channels">Каналы</string>
 </resources>

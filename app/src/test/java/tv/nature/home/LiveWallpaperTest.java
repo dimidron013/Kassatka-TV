@@ -117,7 +117,12 @@ public class LiveWallpaperTest {
         a.onBackPressed();
         panel.pause().stop().destroy();
         settings.resume();
-        assertEquals("Пейзаж по погоде: выкл",((TextView)getField(settings.get().panel,"weatherSceneToggle")).getText().toString());
+        LinearLayout scene=getField(settings.get().panel,"weatherSceneToggle");
+        assertEquals("Пейзаж по погоде",((TextView)scene.getChildAt(0)).getText().toString());
+        assertFalse(scene.createAccessibilityNodeInfo().isChecked());
+        TextView state=(TextView)scene.getChildAt(1);
+        assertEquals("",state.getText().toString());
+        assertNotNull(state.getCompoundDrawablesRelative()[2]);
         settings.pause().stop().destroy();
         home.resume().pause().stop().destroy();
     }

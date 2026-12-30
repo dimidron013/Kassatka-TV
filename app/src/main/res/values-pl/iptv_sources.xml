@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_org_name">iptv-org · Po rosyjsku</string>
+    <string name="iptv_org_hint">Dodatkowa playlista. Lista główna i ulubione zostaną zachowane.</string>
+    <string name="iptv_org_enable">Włącz iptv-org</string>
+    <string name="iptv_org_disable">Wyłącz iptv-org</string>
+    <string name="iptv_org_stats">Kanały %1$d · Nowe %2$d · Zapasowe %3$d</string>
+    <string name="iptv_org_only">Kanały iptv-org</string>
+    <string name="iptv_org_stale">Nie udało się zaktualizować iptv-org. Zachowano poprzednią wersję.</string>
+    <string name="iptv_org_fail">Nie udało się wczytać iptv-org. Zachowano Twoje kanały.</string>
+    <string name="iptv_guide_beta">Kassatka TV · Program TV (beta)</string>
+    <string name="iptv_guide_confirm">Pobrać program TV z serwera Kassatka? Po udanym pobraniu zastąpi obecny program.</string>
+    <string name="iptv_guide_fail">Program TV jest teraz niedostępny. Zachowano ustawienia.</string>
+    <string name="iptv_org_paused">Gwiazdki kanałów dostępnych tylko w iptv-org będą ukryte do ponownego włączenia listy.</string>
+</resources>

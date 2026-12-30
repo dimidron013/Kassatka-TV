@@ -3,6 +3,8 @@ package tv.nature.home;
 import android.app.Activity;
 import android.app.role.RoleManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -64,18 +66,19 @@ final class SettingsPanel extends ContextWrapper {
     private UsbSettings.Drive usbDrive;
     private String usbFocus;
     private SetupGuide setup;
+    private LinearLayout setupProgress;
     private int setupRow,cityRow;
     private boolean automaticSetup;
     WeatherPlaces places=new WeatherPlaces();
-    private TextView weatherToggle;
-    private TextView weatherSceneToggle;
+    private LinearLayout weatherSceneToggle;
     private TextView homeStatus;
     private TextView homeValue, buttonsValue;
     private int homeRow;
     private String homePath;
     private long homeStarted;
     private boolean homePaused;
-    private TextView homeButtonToggle;
+    private DocumentProbe documents;
+    private TextView homeButtonValue;
     private View contentRoot;
 
     SettingsPanel(Activity host, IntConsumer exit) {
@@ -88,39 +91,75 @@ final class SettingsPanel extends ContextWrapper {
     DolphinMark motionMark() { return dolphins; }
     boolean atRoot() { return page<0 && setup==null && languages==null && !busy; }
 
+    private Configuration preparedConfig;
+    private String preparedLanguage;
+
+    // Keep the hierarchy detached until OK. The first layout starts the morph.
+    void prepare(FrameLayout parent) {
+        preparedConfig=new Configuration(getResources().getConfiguration());
+        preparedLanguage=UiLanguage.code();
+        buildSurface();
+        display(-1,0);
+        contentRoot.measure(View.MeasureSpec.makeMeasureSpec(parent.getWidth(),View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(parent.getHeight(),View.MeasureSpec.EXACTLY));
+    }
+
+    boolean matches(FrameLayout parent) {
+        return preparedConfig!=null && preparedConfig.equals(getResources().getConfiguration())
+                && preparedLanguage.equals(UiLanguage.code())
+                && contentRoot.getMeasuredWidth()==parent.getWidth() && contentRoot.getMeasuredHeight()==parent.getHeight();
+    }
+
     void show(FrameLayout parent, boolean visibilityReturn) {
+        boolean ready=contentRoot!=null;
+        if (!ready) buildSurface();
+        parent.addView(contentRoot,new FrameLayout.LayoutParams(-1,-1));
+        dolphins.setSwimming(true);
+        if (!ready || visibilityReturn) {
+            display(visibilityReturn?0:-1,visibilityReturn?1:0);
+            return;
+        }
+        String[] states=sectionStates();
+        for (int i=0;i<sections.length;i++) {
+            LinearLayout row=(LinearLayout)options.getChildAt(i);
+            bindText((TextView)row.getChildAt(1),states[i]);
+        }
+        options.getChildAt(0).requestFocus();
+        options.postOnAnimationDelayed(prepareRows,80);
+        probeDocuments();
+    }
+
+    private void buildSurface() {
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.TRANSPARENT);
+        root.setBackground(SoftLight.shade(this,dp(540)));
         card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(22), dp(22), dp(22), dp(14));
         card.setClipChildren(true);
         card.setClipToPadding(true);
-        card.setBackgroundResource(R.drawable.bg_glass_card);
+        card.setBackground(null);
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
-                dp(510), -1, Gravity.START | Gravity.TOP);
+                Math.min(dp(510),getResources().getDisplayMetrics().widthPixels-dp(60)), -1, Gravity.START | Gravity.TOP);
         cardParams.leftMargin = dp(30);
         cardParams.topMargin = dp(24);
         cardParams.bottomMargin = dp(24);
         root.addView(card, cardParams);
         contentRoot = root;
-        parent.addView(root, new FrameLayout.LayoutParams(-1,-1));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(54), dp(54));
         mark.setMarginEnd(dp(12));
         dolphins = new DolphinMark(this);
-        dolphins.setSwimming(true);
         header.addView(dolphins, mark);
         LinearLayout captions = new LinearLayout(this);
         captions.setOrientation(LinearLayout.VERTICAL);
         header.addView(captions, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(header, -1, -2);
-        title = label(UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ"), 30, Color.WHITE);
+        title = label(UiLanguage.text(R.string.ui_kassatka_tv_settings,"Настройки Кассатка-ТВ"), 30, SoftLight.TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.glass_menu_title_text));
-        title.setTypeface(null, Typeface.BOLD);
+        SoftLight.type(title,700);
         captions.addView(title);
         description = label(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"), 14, 0xFFD4E3F3);
         LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
@@ -138,14 +177,12 @@ final class SettingsPanel extends ContextWrapper {
                 view.setClipBounds(new Rect(0, 0, right - left, bottom - top)));
         card.addView(viewport, new LinearLayout.LayoutParams(-1, 0, 1));
         options = (SettingsList)scroll.getChildAt(0);
-
-        if (visibilityReturn) display(0,1);
-        else display(-1,0);
     }
 
     private MenuScrollView newScroller() {
         MenuScrollView view=new MenuScrollView(this);
-        view.setVerticalScrollBarEnabled(false);
+        view.setVerticalScrollBarEnabled(true);
+        SoftLight.scrollGap(view);
         SettingsList list=new SettingsList(this);
         list.setPadding(0, dp(4), 0, dp(8));
         view.addView(list);
@@ -159,8 +196,8 @@ final class SettingsPanel extends ContextWrapper {
     private final Runnable prepareRows=new Runnable() {
         @Override public void run() {
             if (closed || page>0 || !options.isShown()) return;
-            int categories = page<0 ? 2 : sections.length;
-            int labels = page<0 ? 9 : 1;
+            int categories = page<0 ? HOME_PAIRS : sections.length;
+            int labels = page<0 ? 10 : 1;
             if (spareCategories.size()<categories) spareCategories.add(newCategory());
             else if (spareRows.size()<labels) spareRows.add(newOption());
             else {
@@ -205,32 +242,45 @@ final class SettingsPanel extends ContextWrapper {
                 }).start();
     }
 
+    private static final int HOME_PAIRS=5;
     private final Runnable prepareHome = () -> {
         if (closed || setup!=null || page>=0 || staged!=null || !options.isShown()
-                || spareRows.size()<8 || spareCategories.size()<2) return;
+                || spareRows.size()<5 || spareCategories.size()<HOME_PAIRS) return;
         staged=newScroller();
         staged.setVisibility(View.INVISIBLE);
         SettingsList list=(SettingsList)staged.getChildAt(0);
         String city=prefs().getString("weather_city","");
         String[] labels={getString(R.string.ui_wallpapers),getString(R.string.ui_app_visibility),
-                weatherLabel(city),sceneLabel(),getString(R.string.ui_continue_watching),"IPTV",
-                reflectionLabel(),getString(R.string.ui_back)};
+                getString(R.string.ui_continue_watching),"IPTV",getString(R.string.ui_back)};
         java.util.Iterator<TextView> rows=spareRows.iterator();
         for (String text : labels) {
             TextView row=rows.next();
             bindText(row,text);
-            list.addView(row,compactParams());
+            list.addView(row,compactParams(row));
         }
-        LinearLayout place=spareCategories.getFirst(), jump=spareCategories.getLast();
+        // Match the order of the paired rows in homeOptions. Attach actions only on entry.
+        java.util.Iterator<LinearLayout> pairs=spareCategories.iterator();
+        LinearLayout place=pairs.next(), weather=pairs.next(), scene=pairs.next(),
+                jump=pairs.next(), reflection=pairs.next();
         bindCategory(place,getString(R.string.ui_weather_city),city.isEmpty()?getString(R.string.ui_select_268):city);
+        bindCategory(weather,getString(R.string.ui_weather_436),"");
+        bindSwitch(weather,weatherVisible());
+        bindCategory(scene,getString(R.string.control_weather_scene),"");
+        bindSwitch(scene,prefs().getBoolean("auto_weather_wallpaper",false));
         bindCategory(jump,getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())));
-        list.addView(place,2,compactParams());
-        list.addView(jump,7,compactParams());
+        bindCategory(reflection,getString(R.string.control_reflection),"");
+        bindSwitch(reflection,TileReflection.enabled(prefs()));
+        list.addView(place,2,compactParams(place));
+        list.addView(weather,3,compactParams(weather));
+        list.addView(scene,4,compactParams(scene));
+        list.addView(jump,7,compactParams(jump));
+        list.addView(reflection,8,compactParams(reflection));
         ((FrameLayout)scroll.getParent()).addView(staged,-1,-1);
     };
 
-    private LinearLayout.LayoutParams compactParams() {
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(39));
+    private LinearLayout.LayoutParams compactParams(View row) {
+        row.setMinimumHeight(dp(39));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
         p.bottomMargin=dp(5);
         return p;
     }
@@ -249,8 +299,18 @@ final class SettingsPanel extends ContextWrapper {
         return false;
     }
 
+    private String[] sectionStates() {
+        String city = prefs().getString("weather_city","");
+        int minutes = ScreenSaverPrefs.minutes(this);
+        return new String[]{city.isEmpty() ? UiLanguage.text(R.string.ui_wallpaper_and_weather,"Обои и погода") : city,
+                minutes == 0 ? UiLanguage.text(R.string.ui_off_64,"Выкл") : minutes + (" " + UiLanguage.text(R.string.ui_min,"мин")),
+                serviceStatus(), UiLanguage.text(R.string.ui_input_names,"Имена входов"), BuildConfig.VERSION_NAME};
+    }
+
     private void display(int section, int focus) {
+        if (setupProgress!=null) showSetupStep(0);
         options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareSystem);
         options.removeCallbacks(prepareHome);
         diagnosticsPage=false;
         statsPage=false;
@@ -286,14 +346,22 @@ final class SettingsPanel extends ContextWrapper {
             case 3: inputOptions(); break;
             case 4: systemOptions(); break;
             default:
-                String city = prefs().getString("weather_city","");
-                int minutes = ScreenSaverPrefs.minutes(this);
-                String[] states = {city.isEmpty() ? UiLanguage.text(R.string.ui_wallpaper_and_weather,"Обои и погода") : city,
-                        minutes == 0 ? UiLanguage.text(R.string.ui_off_64,"Выкл") : minutes + (" " + UiLanguage.text(R.string.ui_min,"мин")),
-                        serviceStatus(), UiLanguage.text(R.string.ui_input_names,"Имена входов"), BuildConfig.VERSION_NAME};
+                String[] states=sectionStates();
+                int[] icons={R.drawable.soft_home,R.drawable.quick_play,R.drawable.quick_remote,
+                        R.drawable.quick_hdmi,R.drawable.quick_device};
                 for (int i=0; i<sections.length; i++) {
                     final int index = i;
-                    category(sections[i], states[i], () -> display(index,0));
+                    LinearLayout category=category(sections[i],i<states.length?states[i]:"",()->display(index,0));
+                    if (index==4) category.setOnFocusChangeListener((v,focused)->{
+                        options.removeCallbacks(prepareSystem);
+                        if (focused) options.postOnAnimationDelayed(prepareSystem,200);
+                    });
+                    ((TextView)category.getChildAt(0)).setTextSize(17);
+                    if(i<icons.length) SoftLight.leading((TextView)category.getChildAt(0),icons[i]);
+                    TextView value=(TextView)category.getChildAt(1);
+                    value.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,R.drawable.soft_next,0);
+                    value.setCompoundDrawablePadding(dp(12));
+                    value.setCompoundDrawableTintList(SoftLight.colors(SoftLight.SOFT,SoftLight.SUB_INK,SoftLight.FOCUS));
                 }
                 // Independent shortcut, outside the five configuration sections.
                 TextView timers = option(options,UiLanguage.text(R.string.ui_control_center,"Центр управления"), () -> {
@@ -309,7 +377,7 @@ final class SettingsPanel extends ContextWrapper {
             for (int i=0;i<options.getChildCount();i++) {
                 View row = options.getChildAt(i);
                 if (!row.isFocusable()) continue;
-                row.setLayoutParams(compactParams());
+                row.setLayoutParams(compactParams(row));
             }
         }
         View target = options.getChildAt(focus);
@@ -317,8 +385,10 @@ final class SettingsPanel extends ContextWrapper {
             for (int i=0; i<options.getChildCount(); i++)
                 if (options.getChildAt(i).isFocusable()) { target=options.getChildAt(i); break; }
         }
+        if (contentRoot.getParent()==null) return;
         if (target != null) target.requestFocus();
         if (section<=0) options.postOnAnimationDelayed(prepareRows,homeTransition ? 300 : 80);
+        if (section<0) probeDocuments();
     }
 
     private void cancelPageMotion() {
@@ -330,7 +400,17 @@ final class SettingsPanel extends ContextWrapper {
         scroll.setAlpha(1);
     }
 
+    private void serverMessage(String message,boolean error) {
+        ServiceUi.icon(description,error?R.drawable.service_warning:R.drawable.soft_clock,
+                error?SoftLight.ERROR:SoftLight.MINT,18);
+        description.setTextColor(error?SoftLight.ERROR:SoftLight.MINT);
+        description.setText(message);
+    }
+
     private void pageTitle(String name) {
+        description.setCompoundDrawablesRelative(null,null,null,null);
+        description.setCompoundDrawablePadding(0);
+        description.setTextColor(0xFFD4E3F3);
         if ((outgoing!=null || scroll.isLaidOut()) && !name.contentEquals(title.getText())) {
             TvMotion.slide(scroll,goingBack);
         }
@@ -338,33 +418,91 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private LinearLayout newCategory() {
-        LinearLayout row = new LinearLayout(this);
+        LinearLayout row = new SoftLight.Pair(this);
+        row.setMinimumHeight(dp(50));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);
         row.setFocusable(true);
         row.setDefaultFocusHighlightEnabled(false);
-        row.addView(label("",16,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
-        TextView state = label("",14,0xFFD0E4F9);
-        state.setDuplicateParentStateEnabled(true);
-        state.setTextColor(getColorStateList(R.color.glass_value));
-        state.setSingleLine(true);
-        state.setMaxWidth(dp(195));
-        state.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView name=label("",15,SoftLight.TEXT);
+        SoftLight.child(name,false);
+        row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView state = label("",14,SoftLight.SOFT);
+        SoftLight.child(state,true);
+        state.setPaddingRelative(dp(10),0,0,0);
+        state.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         row.addView(state);
         return row;
     }
 
     private void bindCategory(LinearLayout row, String name, String value) {
-        bindText((TextView)row.getChildAt(0),name);
-        bindText((TextView)row.getChildAt(1),value);
+        // Rows for nested values may be taken from the prewarmed category pool.
+        TextView title=(TextView)row.getChildAt(0);
+        TextView state=(TextView)row.getChildAt(1);
+        title.setCompoundDrawablesRelative(null,null,null,null);
+        title.setCompoundDrawableTintList(null);
+        title.setCompoundDrawablePadding(0);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.glass_menu_row_text));
+        row.setAccessibilityDelegate(null);
+        state.setCompoundDrawablesRelative(null,null,null,null);
+        state.setCompoundDrawableTintList(null);
+        state.setCompoundDrawablePadding(0);
+        bindText(title,name);
+        bindText(state,value);
+    }
+
+    private void bindSwitch(LinearLayout row,boolean on) {
+        bindSwitch(row,on,0,0);
+    }
+
+    private void bindSwitch(LinearLayout row,boolean on,int onText,int offText) {
+        TextView state=(TextView)row.getChildAt(1);
+        int caption=on?onText:offText;
+        bindText(state,caption==0?"":getString(caption));
+        state.setCompoundDrawablePadding(caption==0?0:dp(10));
+        state.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,on?R.drawable.soft_on:R.drawable.soft_off,0);
+        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host,
+                    android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host,info);
+                info.setClassName(android.widget.Switch.class.getName());
+                info.setText(((TextView)row.getChildAt(0)).getText());
+                info.setCheckable(true);
+                info.setChecked(on);
+            }
+        });
+    }
+
+    private LinearLayout switchRow(String title,java.util.function.BooleanSupplier checked,Runnable action) {
+        return switchRow(title,0,0,checked,action);
+    }
+
+    private LinearLayout switchRow(String title,int onText,int offText,
+                                   java.util.function.BooleanSupplier checked,Runnable action) {
+        LinearLayout row=addPair(title,"");
+        bindSwitch(row,checked.getAsBoolean(),onText,offText);
+        row.setOnClickListener(v->{
+            if (busy) return;
+            action.run();
+            // Some actions open a chooser or rebuild the list. Only update a surviving row.
+            if (row.getParent()==options) bindSwitch(row,checked.getAsBoolean(),onText,offText);
+        });
+        return row;
     }
 
     private LinearLayout category(String name, String value, Runnable action) {
+        LinearLayout row=addPair(name,value);
+        row.setOnClickListener(v -> { if (!busy) action.run(); });
+        return row;
+    }
+
+    private LinearLayout addPair(String name,String value) {
         LinearLayout row = spareCategories.isEmpty() ? newCategory() : spareCategories.removeFirst();
         bindCategory(row,name,value);
-        row.setOnClickListener(v -> { if (!busy) action.run(); });
         if (row.getParent()==options) return row;
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,dp(50));
+        // A discarded premeasured Home page leaves compact rows in the pool.
+        row.setMinimumHeight(dp(50));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin=dp(8);
         options.addView(row,params);
         return row;
@@ -391,19 +529,8 @@ final class SettingsPanel extends ContextWrapper {
         }
     }
 
-    private String weatherLabel(String city) {
-        return !city.isEmpty() && prefs().getBoolean("weather_visible",true)
-                ? UiLanguage.text(R.string.ui_hide_weather,"Скрыть погоду") : UiLanguage.text(R.string.ui_show_weather,"Показать погоду");
-    }
-
-    private String sceneLabel() {
-        return prefs().getBoolean("auto_weather_wallpaper",false)
-                ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл");
-    }
-
-    private String reflectionLabel() {
-        return UiLanguage.text(R.string.ui_tile_reflection,"Отражение выбранной плитки:") + " "
-                + (TileReflection.enabled(prefs()) ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл"));
+    private boolean weatherVisible() {
+        return !prefs().getString("weather_city","").isEmpty() && prefs().getBoolean("weather_visible",true);
     }
 
     private void homeOptions() {
@@ -417,17 +544,17 @@ final class SettingsPanel extends ContextWrapper {
             setup.cityChoice();
         });
         cityRow=options.indexOfChild(place);
-        weatherToggle = option(options, weatherLabel(selected), () -> {
+        switchRow(getString(R.string.ui_weather_436),this::weatherVisible, () -> {
             if (selected.isEmpty()) {
                 options.getChildAt(cityRow).performClick();
                 return;
             }
             boolean visible = !prefs().getBoolean("weather_visible", true);
             prefs().edit().putBoolean("weather_visible", visible).apply();
-            weatherToggle.setText(visible ? UiLanguage.text(R.string.ui_hide_weather,"Скрыть погоду") : UiLanguage.text(R.string.ui_show_weather,"Показать погоду"));
-        });
+        }).setTag("weatherToggle");
         description.setText(UiLanguage.text(R.string.ui_weather_open_meteo_cc_by,"Погода · Open-Meteo · CC BY 4.0"));
-        weatherSceneToggle = option(options, sceneLabel(), () -> {
+        weatherSceneToggle = switchRow(getString(R.string.control_weather_scene),
+                ()->prefs().getBoolean("auto_weather_wallpaper",false), () -> {
             boolean enabled = !prefs().getBoolean("auto_weather_wallpaper", false);
             if (enabled && prefs().getString("weather_city", "").trim().isEmpty()) {
                 Toast.makeText(this, UiLanguage.text(R.string.ui_save_a_city_first,"Сначала сохраните город"), Toast.LENGTH_SHORT).show();
@@ -435,18 +562,13 @@ final class SettingsPanel extends ContextWrapper {
             }
             prefs().edit().putBoolean("auto_weather_wallpaper", enabled).apply();
             MainActivity.wallpaperSelectionChanged();
-            weatherSceneToggle.setText(enabled ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл"));
         });
         watchRow=options.indexOfChild(option(options,UiLanguage.text(R.string.ui_continue_watching,"Продолжить просмотр"),()->watchOptions(0)));
         option(options,"IPTV",()->nested(new Intent(this,IptvSettingsActivity.class))).setTag("iptvSettings");
         if (BuildConfig.DEBUG && !EmbyServer.configured(this)) {
-            TextView shelf = option(options, getString(R.string.ui_continue_watching_emby_demo,
-                    toggleState(prefs().getBoolean(EmbyResume.DEMO,false))), () -> { });
-            shelf.setOnClickListener(v -> {
-                boolean enabled = !prefs().getBoolean(EmbyResume.DEMO,false);
-                prefs().edit().putBoolean(EmbyResume.DEMO,enabled).apply();
-                shelf.setText(getString(R.string.ui_continue_watching_emby_demo, toggleState(enabled)));
-            });
+            switchRow(getString(R.string.ui_continue_watching)+" · Emby Demo",
+                    ()->prefs().getBoolean(EmbyResume.DEMO,false), ()->
+                    prefs().edit().putBoolean(EmbyResume.DEMO,!prefs().getBoolean(EmbyResume.DEMO,false)).apply());
         }
         LinearLayout jump=category(getString(R.string.ui_launch_bounce),TvMotion.label(TvMotion.mode(prefs())),()->{});
         jump.setTag("jumpMode");
@@ -455,12 +577,8 @@ final class SettingsPanel extends ContextWrapper {
             prefs().edit().putInt(TvMotion.MODE,mode).apply();
             ((TextView)jump.getChildAt(1)).setText(TvMotion.label(mode));
         });
-        TextView effect = option(options,reflectionLabel(), () -> { });
-        effect.setOnClickListener(v -> {
-            boolean enabled = !TileReflection.enabled(prefs());
-            prefs().edit().putBoolean(TileReflection.ENABLED,enabled).apply();
-            effect.setText(reflectionLabel());
-        });
+        switchRow(getString(R.string.control_reflection),()->TileReflection.enabled(prefs()),()->
+                prefs().edit().putBoolean(TileReflection.ENABLED,!TileReflection.enabled(prefs())).apply());
     }
 
     private boolean directEmby() {
@@ -497,7 +615,7 @@ final class SettingsPanel extends ContextWrapper {
                 : system && prefs().getBoolean(ContextShelf.ENABLED,true)
                 ? UiLanguage.text(R.string.ui_focus_on_an_app_for,"Остановитесь на приложении на 1,5 с. Стрелка ↑ открывает полку")
                 : UiLanguage.text(R.string.ui_select_an_app_on_home,"На главной нажмите ↑ над приложением"));
-        option(options,getString(on ? R.string.watch_disable : R.string.watch_enable),()->{
+        switchRow(getString(R.string.ui_continue_watching),()->WatchNext.enabled(prefs()),()->{
             prefs().edit().putBoolean(WatchNext.ENABLED,!on).putBoolean(EmbyResume.DEMO,false).apply();
             watchOptions(0);
         });
@@ -527,7 +645,7 @@ final class SettingsPanel extends ContextWrapper {
                 if (LampaChannels.installed(this)) option(options,"Lampa",this::lampaOptions);
                 boolean auto=prefs().getBoolean(ContextShelf.ENABLED,true);
                 int autoRow=options.getChildCount();
-                category(UiLanguage.text(R.string.ui_context_shelf,"Контекстная полка"),auto ? UiLanguage.text(R.string.ui_on,"Вкл") : UiLanguage.text(R.string.ui_off_64,"Выкл"),()->{
+                switchRow(getString(R.string.ui_context_shelf),()->prefs().getBoolean(ContextShelf.ENABLED,true),()->{
                     prefs().edit().putBoolean(ContextShelf.ENABLED,!auto).apply();
                     watchOptions(autoRow);
                 });
@@ -547,14 +665,6 @@ final class SettingsPanel extends ContextWrapper {
         options.getChildAt(Math.min(options.getChildCount()-1,focus)).requestFocusFromTouch();
     }
 
-    private String toggleState(boolean enabled) {
-        return getString(enabled ? R.string.ui_on_276 : R.string.ui_off_277);
-    }
-
-    private String toggleLabel(String name, boolean enabled) {
-        return getString(R.string.ui_toggle_caption, name, toggleState(enabled));
-    }
-
     private int sourceRow;
     private void lampaOptions() {
         sourcesPage=true;
@@ -567,21 +677,12 @@ final class SettingsPanel extends ContextWrapper {
         description.setText(direct ? UiLanguage.text(R.string.ui_press_ok_for_vimu_if,"В истории OK откроет ViMu, если доступно. Удерживайте OK для выбора в Lampa.")
                 : UiLanguage.text(R.string.ui_press_to_switch_shelves,"На полке нажмите ↑ для смены раздела."));
         for (LampaChannels.Group group : LampaChannels.Group.values()) {
-            TextView row=option(options,toggleLabel(group.display(),group.enabled(prefs())),()->{});
-            row.setOnClickListener(v->{
-                boolean enabled=!group.enabled(prefs());
-                prefs().edit().putBoolean(group.key,enabled).apply();
-                row.setText(toggleLabel(group.display(),enabled));
-            });
+            switchRow(group.display(),()->group.enabled(prefs()),()->
+                    prefs().edit().putBoolean(group.key,!group.enabled(prefs())).apply());
         }
         if (direct) {
-            String label=UiLanguage.text(R.string.ui_resume_directly,"Сразу продолжать просмотр");
-            TextView quick=option(options,toggleLabel(label,prefs().getBoolean(TorrResume.KEY,false)),()->{});
-            quick.setOnClickListener(v->{
-                boolean enabled=!prefs().getBoolean(TorrResume.KEY,false);
-                prefs().edit().putBoolean(TorrResume.KEY,enabled).apply();
-                quick.setText(toggleLabel(label,enabled));
-            });
+            switchRow(getString(R.string.ui_resume_directly),()->prefs().getBoolean(TorrResume.KEY,false),()->
+                    prefs().edit().putBoolean(TorrResume.KEY,!prefs().getBoolean(TorrResume.KEY,false)).apply());
         }
         backButton(this::onBackPressed);
         options.getChildAt(0).requestFocusFromTouch();
@@ -605,12 +706,8 @@ final class SettingsPanel extends ContextWrapper {
                         : UiLanguage.text(R.string.ui_resume_playback_and_see_recommendations,"Продолжение просмотра и рекомендации на плитках приложений"));
                 for (String pkg : sources.keySet()) {
                     String app=sources.get(pkg);
-                    TextView row=option(options,toggleLabel(app,WatchNext.included(prefs(),pkg)),()->{});
-                    row.setOnClickListener(v->{
-                        boolean enabled=!WatchNext.included(prefs(),pkg);
-                        prefs().edit().putBoolean(WatchNext.SOURCE+pkg,enabled).apply();
-                        row.setText(toggleLabel(app,enabled));
-                    });
+                    switchRow(app,()->WatchNext.included(prefs(),pkg),()->
+                            prefs().edit().putBoolean(WatchNext.SOURCE+pkg,!WatchNext.included(prefs(),pkg)).apply());
                 }
                 backButton(this::onBackPressed);
                 options.getChildAt(0).requestFocusFromTouch();
@@ -628,12 +725,14 @@ final class SettingsPanel extends ContextWrapper {
         EditText address=textField(UiLanguage.text(R.string.ui_ip_and_port_or_https,"IP и порт или https://…"),false);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        SoftLight.type(address,500);
+        SoftFieldLabel.attach(address,getString(R.string.soft_address));
         address.setText(current);
         address.setSelection(current.length());
         TextView save=option(options,UiLanguage.text(R.string.ui_save_address,"Сохранить адрес"),()->{
             String next=server.normalize(address.getText().toString());
             if (next==null) {
-                description.setText(UiLanguage.text(R.string.ui_check_ip_and_port_or,"Проверьте IP и порт или HTTPS. Уберите путь, логин и пароль."));
+                serverMessage(UiLanguage.text(R.string.ui_check_ip_and_port_or,"Проверьте IP и порт или HTTPS. Уберите путь, логин и пароль."),true);
                 address.requestFocus();
                 return;
             }
@@ -651,12 +750,13 @@ final class SettingsPanel extends ContextWrapper {
             if (server==MediaServer.EMBY) option(options,directEmby()?UiLanguage.text(R.string.ui_manage_emby,"Управление Emby"):UiLanguage.text(R.string.ui_sign_in_to_emby,"Войти в Emby"),()->{
                 if (embyBusy) return;
                 if (!current.equals(server.normalize(address.getText().toString())) && !directEmby()) {
-                    description.setText(UiLanguage.text(R.string.ui_save_the_address_first,"Сначала сохраните адрес."));
+                    serverMessage(UiLanguage.text(R.string.ui_save_the_address_first,"Сначала сохраните адрес."),true);
                     return;
                 }
                 embyOptions();
             });
-            option(options,UiLanguage.text(R.string.ui_clear_address,"Очистить адрес"),()->saveServer(server,""));
+            option(options,UiLanguage.text(R.string.ui_clear_address,"Очистить адрес"),()->saveServer(server,""))
+                    .setTextColor(SoftLight.colors(SoftLight.ERROR,SoftLight.ERROR_INK,SoftLight.FOCUS));
         }
         backButton(this::onBackPressed);
         address.requestFocusFromTouch();
@@ -694,7 +794,8 @@ final class SettingsPanel extends ContextWrapper {
         field.setTextSize(16);
         field.setTextColor(Color.WHITE);
         field.setHintTextColor(0xFFD4E3F3);
-        field.setBackgroundResource(R.drawable.selector_timer_item);
+        field.setBackgroundResource(R.drawable.soft_field);
+        SoftLight.type(field,500);
         field.setPadding(dp(16),0,dp(16),0);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1,dp(48));
         lp.bottomMargin = dp(8);
@@ -722,6 +823,8 @@ final class SettingsPanel extends ContextWrapper {
         description.setText(origin.startsWith("http://") ? getString(R.string.ui_unencrypted_http, origin) : origin);
         EditText user = textField(UiLanguage.text(R.string.ui_emby_user,"Пользователь Emby"),false);
         EditText password = textField(UiLanguage.text(R.string.ui_emby_password,"Пароль Emby"),true);
+        SoftFieldLabel.attach(user,user.getHint().toString());
+        SoftFieldLabel.attach(password,password.getHint().toString());
         TextView login = option(options,UiLanguage.text(R.string.ui_connect_emby,"Подключить Emby"), () -> {
             String name = user.getText().toString().trim();
             if (name.isEmpty()) { user.requestFocus(); return; }
@@ -744,7 +847,7 @@ final class SettingsPanel extends ContextWrapper {
     private void embyAction(EmbyServer server,String name,String password) {
         if (embyBusy) return;
         embyBusy=true;
-        description.setText(name==null ? UiLanguage.text(R.string.ui_disconnecting,"Отключение…") : UiLanguage.text(R.string.ui_connecting_316,"Подключение…"));
+        serverMessage(name==null ? UiLanguage.text(R.string.ui_disconnecting,"Отключение…") : UiLanguage.text(R.string.ui_connecting_316,"Подключение…"),false);
         new Thread(() -> {
             String error = null;
             try {
@@ -762,7 +865,7 @@ final class SettingsPanel extends ContextWrapper {
             runOnUiThread(() -> {
                 embyBusy=false;
                 if (isDestroyed() || isFinishing() || !embyPage) return;
-                if (result!=null) { description.setText(result); return; }
+                if (result!=null) { serverMessage(result,true); return; }
                 releaseSecureFlag();
                 if (name!=null) {
                     prefs().edit().putBoolean(WatchNext.ENABLED,true).putBoolean(WatchNext.SYSTEM,false).apply();
@@ -793,6 +896,14 @@ final class SettingsPanel extends ContextWrapper {
         return UiLanguage.text(R.string.ui_home_kassatka_tv,"Кнопка Home: Кассатка-ТВ");
     }
 
+    private String homeActionValue() {
+        String action=RemoteButtonConfig.action(this,"home");
+        if (RemoteButtonConfig.SYSTEM.equals(action)) return getString(R.string.control_home_system);
+        if (RemoteButtonConfig.TIMERS.equals(action)) return getString(R.string.ui_control_center);
+        if (action.startsWith("app:")) return getString(R.string.control_home_app);
+        return getString(R.string.ui_kassatka_tv);
+    }
+
     private TextView volumeTest;
     private final Runnable finishTest=this::stopVolumeTest;
 
@@ -809,26 +920,23 @@ final class SettingsPanel extends ContextWrapper {
         LinearLayout remote=category(getString(R.string.ui_remote_buttons),HomeStatus.buttonsLabel(this),
                 () -> nested(new Intent(this,RemoteButtonsActivity.class)));
         buttonsValue=(TextView)remote.getChildAt(1);
-        homeButtonToggle = option(options,homeActionLabel(), () -> {
+        LinearLayout home = category(getString(R.string.ui_home_button),homeActionValue(), () -> {
             boolean system = RemoteButtonConfig.SYSTEM.equals(
                     RemoteButtonConfig.action(this, "home"));
             RemoteButtonConfig.setAction(this, "home", system
                     ? RemoteButtonConfig.HOME : RemoteButtonConfig.SYSTEM);
-            homeButtonToggle.setText(system ? UiLanguage.text(R.string.ui_home_kassatka_tv,"Кнопка Home: Кассатка-ТВ")
-                    : UiLanguage.text(R.string.ui_home_system_launcher,"Кнопка Home: штатный экран"));
+            homeButtonValue.setText(homeActionValue());
             DiagnosticLog.add(this, "Home action changed: "
                     + (system ? "Kassatka" : "system"));
             if (system && !RemoteKeyService.isConnected())
                 message(UiLanguage.text(R.string.ui_enable_remote_service_for_home,"Для кнопки Home включите службу кнопок"));
         });
-        TextView hold=option(options,"",()->{});
-        hold.setText(VolumeKeyWindow.enabled(this)?R.string.volume_hold_on:R.string.volume_hold_off);
-        hold.setOnClickListener(v->{
+        homeButtonValue=(TextView)home.getChildAt(1);
+        switchRow(getString(R.string.control_hold),()->VolumeKeyWindow.enabled(this),()->{
             stopVolumeTest();
             boolean enabled=!VolumeKeyWindow.enabled(this);
             RemoteButtonConfig.prefs(this).edit().putBoolean(VolumeKeyWindow.ENABLED,enabled).apply();
             RemoteKeyService.refreshVolumeMode();
-            hold.setText(enabled?R.string.volume_hold_on:R.string.volume_hold_off);
         });
         options.addView(label(getString(R.string.volume_hold_hint),14,0xFFD4E3F3));
         TextView test=option(options,getString(R.string.volume_filter_test),()->{});
@@ -844,14 +952,14 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void saverOptions() {
-        option(options,UiLanguage.text(R.string.ui_screensaver_catalog,"Каталог заставок"), () -> nested(new Intent(this,SceneLibraryActivity.class))).setTag("sceneCatalog");
-        TextView saverTime = option(options, "", () -> {
+        category(getString(R.string.ui_screensaver_catalog),"", () -> nested(new Intent(this,SceneLibraryActivity.class))).setTag("sceneCatalog");
+        LinearLayout saverTime = category(getString(R.string.control_delay), "", () -> {
             int minutes = ScreenSaverPrefs.next(ScreenSaverPrefs.minutes(this),
                     ScreenSaverPrefs.MINUTES);
             ScreenSaverPrefs.get(this).edit().putInt("minutes", minutes).apply();
             updateSaverLabels();
         });
-        TextView saverVolume = option(options, "", () -> {
+        LinearLayout saverVolume = category(getString(R.string.control_volume), "", () -> {
             int volume = ScreenSaverPrefs.next(ScreenSaverPrefs.volume(this),
                     ScreenSaverPrefs.VOLUMES);
             ScreenSaverPrefs.get(this).edit().putInt("volume", volume).apply();
@@ -859,7 +967,7 @@ final class SettingsPanel extends ContextWrapper {
         });
         saverTime.setTag("saverTime");
         saverVolume.setTag("saverVolume");
-        option(options,"", () -> {
+        category(getString(R.string.control_rotation),"", () -> {
             SceneStore scenes=new SceneStore(this);
             int next=(scenes.mode()+1)%SceneStore.modes().length;
             scenes.prefs.edit().putInt("mode",next).apply();
@@ -876,20 +984,16 @@ final class SettingsPanel extends ContextWrapper {
                     .putExtra(WakeVideoActivity.EXTRA_SCREENSAVER,true)
                     .putExtra("wake_video_volume",ScreenSaverPrefs.volume(this)));
         });
-        int scopeRow=options.getChildCount();
-        category(UiLanguage.text(R.string.ui_home_screen_only,"Только на главном экране"),ScreenSaverPrefs.homeOnly(this)?UiLanguage.text(R.string.ui_on,"Вкл"):UiLanguage.text(R.string.ui_off_64,"Выкл"),()->{
-            ScreenSaverPrefs.get(this).edit()
-                    .putBoolean(ScreenSaverPrefs.HOME_ONLY,!ScreenSaverPrefs.homeOnly(this)).apply();
-            display(1,scopeRow);
-            options.getChildAt(scopeRow).requestFocusFromTouch();
-        });
-        options.getChildAt(scopeRow).setTag("saverScope");
+        switchRow(getString(R.string.ui_home_screen_only),()->ScreenSaverPrefs.homeOnly(this),()->
+                ScreenSaverPrefs.get(this).edit().putBoolean(ScreenSaverPrefs.HOME_ONLY,
+                        !ScreenSaverPrefs.homeOnly(this)).apply()).setTag("saverScope");
         exclusionsRow=options.getChildCount();
         option(options,UiLanguage.text(R.string.ui_app_exclusions,"Исключения для приложений"),this::showSaverExclusions).setTag("saverExclusions");
         option(options,UiLanguage.text(R.string.ui_screensaver_storage,"Память заставок"),()->nested(new Intent(this,SceneLibraryActivity.class)
                 .putExtra(SceneLibraryActivity.STORAGE,true))).setTag("saverStorage");
-        option(options,"",()->{
-            SceneNews.toggle(new SceneStore(this).prefs);
+        SharedPreferences scenePrefs=new SceneStore(this).prefs;
+        switchRow(getString(R.string.control_news),()->SceneNews.enabled(scenePrefs),()->{
+            SceneNews.toggle(scenePrefs);
             updateSaverLabels();
         }).setTag("sceneNews");
         updateSaverLabels();
@@ -930,20 +1034,16 @@ final class SettingsPanel extends ContextWrapper {
                         ScreenSaverPrefs.homeOnly(this) ? UiLanguage.text(R.string.ui_screensaver_currently_runs_on_home,"Сейчас заставка работает только на главном экране") :
                         UiLanguage.text(R.string.ui_press_ok_to_block_or,"OK — запретить или разрешить заставку в приложении"));
                 for (String pkg:apps) {
-                    boolean fixed=protectedApps.contains(pkg);
-                    boolean blocked=ScreenSaverPrefs.excluded(this,pkg);
-                    category(labels.get(pkg),fixed ? UiLanguage.text(R.string.ui_protected,"Защищено") : blocked ? UiLanguage.text(R.string.ui_excluded,"Исключено") : UiLanguage.text(R.string.ui_allowed,"Разрешено"),()->{});
-                    LinearLayout row=(LinearLayout)options.getChildAt(options.getChildCount()-1);
+                    LinearLayout row;
+                    if (protectedApps.contains(pkg)) {
+                        row=category(labels.get(pkg),getString(R.string.ui_protected),
+                                ()->message(getString(R.string.ui_live_tv_and_hdmi_are_341)));
+                    } else {
+                        row=switchRow(labels.get(pkg),R.string.ui_excluded,R.string.ui_allowed,
+                                ()->ScreenSaverPrefs.excluded(this,pkg),()->ScreenSaverPrefs.get(this).edit()
+                                        .putBoolean(ScreenSaverPrefs.EXCLUDE+pkg,!ScreenSaverPrefs.excluded(this,pkg)).apply());
+                    }
                     row.setTag(pkg);
-                    TextView name=(TextView)row.getChildAt(0);
-                    name.setSingleLine(true);
-                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    row.setOnClickListener(v->{
-                        if (fixed) {message(UiLanguage.text(R.string.ui_live_tv_and_hdmi_are_341,"LiveTV и HDMI защищены автоматически"));return;}
-                        boolean exclude=!ScreenSaverPrefs.excluded(this,pkg);
-                        ScreenSaverPrefs.get(this).edit().putBoolean(ScreenSaverPrefs.EXCLUDE+pkg,exclude).apply();
-                        ((TextView)row.getChildAt(1)).setText(exclude ? UiLanguage.text(R.string.ui_excluded,"Исключено") : UiLanguage.text(R.string.ui_allowed,"Разрешено"));
-                    });
                 }
                 backButton(this::onBackPressed);
                 options.getChildAt(0).requestFocusFromTouch();
@@ -953,17 +1053,13 @@ final class SettingsPanel extends ContextWrapper {
 
     private void inputOptions() {
         description.setText(UiLanguage.text(R.string.ui_select_an_input_to_rename,"Выберите вход, чтобы изменить имя"));
-        boolean highlight = prefs().getBoolean(HdmiInputs.HIGHLIGHT,false);
-        option(options,(UiLanguage.text(R.string.ui_highlight_last_input,"Выделять последний использованный:") + " ") + (highlight ? UiLanguage.text(R.string.ui_on_276,"вкл") : UiLanguage.text(R.string.ui_off_277,"выкл")), () -> {
-            prefs().edit().putBoolean(HdmiInputs.HIGHLIGHT,!highlight).apply();
-            display(3,0);
-        });
+        switchRow(getString(R.string.control_highlight),()->prefs().getBoolean(HdmiInputs.HIGHLIGHT,false),()->
+                prefs().edit().putBoolean(HdmiInputs.HIGHLIGHT,!prefs().getBoolean(HdmiInputs.HIGHLIGHT,false)).apply());
         java.util.List<HdmiInputs.Port> ports = HdmiInputs.list(this);
         if (ports.isEmpty()) options.addView(label(UiLanguage.text(R.string.ui_tv_did_not_provide_inputs,"ТВ не предоставил список входов"),14,0xFFD4E3F3));
         for (HdmiInputs.Port port : ports) {
-            TextView row = option(options,port.display(this), () -> editInput(port));
-            row.setTag(port.id);
-            row.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            category(prefs().getString(HdmiInputs.ALIAS+port.id,port.label),
+                    port.disconnected?getString(R.string.control_no_signal):"",()->editInput(port)).setTag(port.id);
         }
         option(options,UiLanguage.text(R.string.ui_open_hdmi_inputs,"Открыть HDMI"), () -> nested(new Intent(this,InputSourceActivity.class)));
     }
@@ -978,8 +1074,9 @@ final class SettingsPanel extends ContextWrapper {
         name.setSingleLine(true);
         name.setTextColor(Color.WHITE);
         name.setTextSize(16);
+        SoftLight.type(name,550);
         name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32)});
-        name.setBackgroundResource(R.drawable.selector_timer_item);
+        name.setBackgroundResource(R.drawable.soft_field);
         name.setPadding(dp(16),0,dp(16),0);
         String key = HdmiInputs.ALIAS + port.id;
         name.setText(prefs().getString(key,port.label));
@@ -1001,6 +1098,28 @@ final class SettingsPanel extends ContextWrapper {
         name.requestFocus();
     }
 
+    // Only reuse the spare views after navigation has settled on System.
+    // These are layout hints, never the source of visibility, actions or status.
+    private final Runnable prepareSystem=()->{
+        if (closed || page>=0 || !options.isShown() || options.getWidth()==0
+                || options.getChildCount()<=4 || !options.getChildAt(4).isFocused()
+                || spareRows.size()<10 || documents==null || documents.available==null) return;
+        options.removeCallbacks(prepareHome);
+        takeStagedHome(false);
+        int[] labels={R.string.ui_system_settings,R.string.ui_diagnostic_log,
+                R.string.ui_back_up_settings,R.string.ui_restore_settings,
+                R.string.ui_usb_backups,R.string.ui_updates,R.string.ui_usage_statistics,
+                R.string.ui_tv_diagnostics,R.string.ui_initial_setup,R.string.ui_back};
+        int width=View.MeasureSpec.makeMeasureSpec(options.getWidth(),View.MeasureSpec.EXACTLY);
+        java.util.Iterator<TextView> rows=spareRows.iterator();
+        for (int id:labels) {
+            if (!documents.available && (id==R.string.ui_back_up_settings || id==R.string.ui_restore_settings)) continue;
+            TextView row=rows.next();
+            bindText(row,getString(id));
+            row.measure(width,View.MeasureSpec.UNSPECIFIED);
+        }
+    };
+
     private void systemOptions() {
         description.setText(getString(R.string.ui_kassatka_tv_350, BuildConfig.VERSION_NAME));
         homeStatus = label("", 13, 0xFFD4E3F3);
@@ -1013,12 +1132,11 @@ final class SettingsPanel extends ContextWrapper {
         homeValue=(TextView)row.getChildAt(1);
         option(options,UiLanguage.text(R.string.ui_system_settings,"Системные настройки"), () -> nested(new Intent(Settings.ACTION_SETTINGS)));
         option(options,UiLanguage.text(R.string.ui_diagnostic_log,"Журнал диагностики"), () -> nested(new Intent(this,DiagnosticsActivity.class)));
-        if (!documentStub(Intent.ACTION_CREATE_DOCUMENT,"application/json")
-                && !documentStub(Intent.ACTION_OPEN_DOCUMENT,"*/*")) {
+        if (documentsAvailable()) {
             option(options,UiLanguage.text(R.string.ui_back_up_settings,"Сохранить копию настроек"), () -> document(EXPORT));
             option(options,UiLanguage.text(R.string.ui_restore_settings,"Загрузить копию настроек"), () -> document(IMPORT));
         }
-        option(options, getString(R.string.ui_language) + "  ·  " + UiLanguage.label(),this::chooseLanguage).setTag("language");
+        category(getString(R.string.ui_language),UiLanguage.label(),this::chooseLanguage).setTag("language");
         usbRow=options.getChildCount();
         option(options,UiLanguage.text(R.string.ui_usb_backups,"Копии на USB"), () -> scanUsb(null,null));
         updatesRow=options.getChildCount();
@@ -1039,9 +1157,12 @@ final class SettingsPanel extends ContextWrapper {
     private TextView reading(String name,String value) {
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(6),dp(4),dp(6),dp(4));
-        row.addView(label(name,14,0xFFC7DBED),new LinearLayout.LayoutParams(dp(132),-2));
-        TextView result=label(value,14,Color.WHITE);
+        row.setPadding(dp(16),dp(5),dp(16),dp(5));
+        if (options.getChildCount()%2==0) row.setBackground(SoftLight.plate(this,0x661e364c,9));
+        row.addView(label(name,14,SoftLight.SOFT),new LinearLayout.LayoutParams(dp(132),-2));
+        TextView result=label(value,14,SoftLight.TEXT);
+        SoftLight.type(result,600);
+        result.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         row.addView(result,new LinearLayout.LayoutParams(0,-2,1));
         options.addView(row);
         return result;
@@ -1063,8 +1184,9 @@ final class SettingsPanel extends ContextWrapper {
         TextView fps=reading(UiLanguage.text(R.string.ui_animation,"Анимация"),"…");
         TextView delivery=reading(UiLanguage.text(R.string.ui_statistics,"Статистика"),"…");
         delivery.setTag("delivery");
-        delivery.setPadding(0,0,0,dp(8));
+        ((LinearLayout.LayoutParams)((View)delivery.getParent()).getLayoutParams()).bottomMargin=dp(8);
         TextView refresh=option(options,UiLanguage.text(R.string.ui_refresh_values,"Обновить показатели"),()->{});
+        SoftLight.leading(refresh,R.drawable.soft_refresh);
         refresh.setTag("refreshTv");
         backButton(this::onBackPressed);
         refresh.setOnClickListener(v->{
@@ -1106,17 +1228,22 @@ final class SettingsPanel extends ContextWrapper {
         pageTitle(UiLanguage.text(R.string.ui_usage_statistics,"Статистика использования"));
         UsageStats stats=UsageStats.get(this);
         description.setText(stats.deliveryDetails());
-        TextView details=label(getString(R.string.stats_summary),
-                15,0xFFE1EAF5);
-        details.setPadding(dp(6),dp(6),dp(6),dp(16));
-        options.addView(details);
+        TextView details=label(getString(R.string.stats_summary),14,0xFFE1EAF5);
+        serviceNote(details,0,SoftLight.MINT);
+        // Keep Back in view even with a two-line delivery status.
+        details.setPadding(dp(13),dp(8),dp(13),dp(8));
+        details.setLineSpacing(0,1f);
+        details.setIncludeFontPadding(false);
         TextView toggle=option(options,stats.enabled()?UiLanguage.text(R.string.ui_disable_and_remove_id,"Отключить и удалить ID с ТВ"):UiLanguage.text(R.string.ui_enable_reporting,"Включить отправку"),()->{
             if (stats.enabled()) stats.disable();
             else stats.enable();
             showStats();
         });
+        SoftLight.leading(toggle,stats.enabled()?R.drawable.soft_trash:R.drawable.service_chart);
         toggle.setTag("statsToggle");
-        option(options,getString(R.string.stats_policy),()->showStatsPolicy(0)).setTag("statsPolicy");
+        TextView policy=option(options,getString(R.string.stats_policy),()->showStatsPolicy(0));
+        SoftLight.leading(policy,R.drawable.soft_backup);
+        policy.setTag("statsPolicy");
         backButton(this::onBackPressed);
         toggle.requestFocusFromTouch();
     }
@@ -1130,9 +1257,8 @@ final class SettingsPanel extends ContextWrapper {
         pageTitle(headings[index]);
         description.setText(getString(R.string.stats_policy_position,index+1,pages.length));
         TextView body=label(pages[index],15,0xFFE1EAF5);
-        body.setPadding(dp(6),dp(6),dp(6),dp(16));
         body.setTag("statsPolicyText");
-        options.addView(body);
+        serviceNote(body,0,SoftLight.MINT);
         boolean last=index==pages.length-1;
         TextView next=option(options,getString(last?R.string.stats_policy_return:R.string.stats_policy_next),()->{
             if (last) onBackPressed();
@@ -1151,6 +1277,13 @@ final class SettingsPanel extends ContextWrapper {
         next.requestFocusFromTouch();
     }
 
+    private void serviceNote(TextView view,int icon,int tint) {
+        ServiceUi.note(view,icon,tint);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+        p.bottomMargin=dp(10);
+        options.addView(view,p);
+    }
+
     void renderUpdates() {
         if (updates==null || isFinishing() || isDestroyed()) return;
         View selected=options.findFocus();
@@ -1164,8 +1297,8 @@ final class SettingsPanel extends ContextWrapper {
                 new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",getResources().getConfiguration().getLocales().get(0))
                         .format(new java.util.Date(last))));
         TextView state=label(updates.status(),16,Color.WHITE);
-        state.setPadding(dp(6),dp(6),dp(6),dp(10));
-        options.addView(state);
+        SoftLight.type(state,600);
+        serviceNote(state,R.drawable.soft_refresh,SoftLight.MINT);
         UpdateFeed.Release release=updates.offer();
         if (release!=null) {
             String details=(UiLanguage.text(R.string.ui_version,"Версия") + " ")+release.name+"  ·  "+android.text.format.Formatter.formatFileSize(this,release.bytes);
@@ -1182,20 +1315,20 @@ final class SettingsPanel extends ContextWrapper {
         first.setAlpha(updates.busy() ? 0.5f : 1f);
         if (updates.downloading()) {
             first=option(options,UiLanguage.text(R.string.ui_cancel_download,"Отменить загрузку"),updates::cancel);
+            SoftLight.leading(first,R.drawable.quick_close);
             first.setTag("stop");
         } else if (release!=null && !updates.busy()) {
             if (updates.allowed()) {
                 option(options,UiLanguage.text(R.string.ui_update,"Обновить"),updates::install).setTag("install");
             } else {
                 TextView hint=label(UiLanguage.text(R.string.ui_allow_installs_from_this_source,"В Android разрешите установку из этого источника. Затем вернитесь и выберите «Обновить»."),14,0xFFD4E3F3);
-                hint.setPadding(dp(6),0,dp(6),dp(10));
-                options.addView(hint);
+                serviceNote(hint,R.drawable.service_warning,SoftLight.GOLD);
                 option(options,UiLanguage.text(R.string.ui_android_permission,"Разрешение в Android"), () -> nested(new Intent(
                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         android.net.Uri.parse("package:"+getPackageName())))).setTag("install");
             }
         }
-        TextView auto=option(options,(UiLanguage.text(R.string.ui_auto_check_for_updates,"Автопроверка обновлений:") + " ")+(updates.auto()?UiLanguage.text(R.string.ui_on_276,"вкл"):UiLanguage.text(R.string.ui_off_277,"выкл")), () -> {
+        LinearLayout auto=switchRow(getString(R.string.control_updates),updates::auto, () -> {
             updates.toggle();
             renderUpdates();
         });
@@ -1207,9 +1340,36 @@ final class SettingsPanel extends ContextWrapper {
         target.requestFocus();
     }
 
-    private boolean documentStub(String action,String type) {
+    // Resolve the two TV document stubs off the input path. The probe never
+    // captures the panel and cannot update a later screen after returning.
+    private static final class DocumentProbe {
+        volatile Boolean available;
+    }
+    private void probeDocuments() {
+        if (documents!=null) return;
+        DocumentProbe probe=new DocumentProbe();
+        documents=probe;
+        PackageManager manager=getApplicationContext().getPackageManager();
+        MotionDiagnostics.worker().post(()->probe.available=documentsAvailable(manager));
+    }
+
+    private boolean documentsAvailable() {
+        Boolean result=documents==null ? null : documents.available;
+        return result!=null ? result : documentsAvailable(getPackageManager());
+    }
+
+    private static boolean documentsAvailable(PackageManager manager) {
+        try {
+            return !documentStub(manager,Intent.ACTION_CREATE_DOCUMENT,"application/json")
+                    && !documentStub(manager,Intent.ACTION_OPEN_DOCUMENT,"*/*");
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private static boolean documentStub(PackageManager manager,String action,String type) {
         Intent intent=new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
-        android.content.ComponentName target=intent.resolveActivity(getPackageManager());
+        android.content.ComponentName target=intent.resolveActivity(manager);
         return target!=null && "com.android.tv.frameworkpackagestubs".equals(target.getPackageName());
     }
 
@@ -1250,9 +1410,8 @@ final class SettingsPanel extends ContextWrapper {
         description.setText(error!=null ? error : drives.isEmpty() ? UiLanguage.text(R.string.ui_connect_a_usb_drive_and,"Подключите флешку и обновите список.")
                 : UiLanguage.text(R.string.ui_select_a_drive_to_save,"Выберите накопитель для сохранения или восстановления настроек"));
         for (UsbSettings.Drive drive : drives) {
-            TextView row=option(options,drive.label+(drive.writable ? "" : (" " + UiLanguage.text(R.string.ui_read_only,"· только чтение"))),
-                    () -> scanUsb(drive.id,null));
-            row.setTag(drive.id);
+            category(drive.label,drive.writable?"":getString(R.string.control_read_only),
+                    ()->scanUsb(drive.id,null)).setTag(drive.id);
         }
         option(options,UiLanguage.text(R.string.ui_refresh_list,"Обновить список"), () -> scanUsb(null,null));
         backButton(this::onBackPressed);
@@ -1390,18 +1549,21 @@ final class SettingsPanel extends ContextWrapper {
 
     private void confirmImport(SettingsCopy.Plan plan) {
         importPlan=plan;
+        pageTitle(getString(R.string.ui_restore_settings));
         TvMotion.pop(scroll);
         options.removeAllViews();
         scroll.scrollTo(0,0);
-        description.setText(usbMode ? (UiLanguage.text(R.string.ui_restore_settings_from_usb,"Восстановить настройки из копии на USB?") + "\n")+usbFocus
+        description.setText(usbMode ? UiLanguage.text(R.string.ui_restore_settings_from_usb,"Восстановить настройки из копии на USB?") + "\n"
+                + (usbDrive==null?"":usbDrive.label+" · ")+usbFocus
                 : UiLanguage.text(R.string.ui_restore_settings_from_file,"Восстановить настройки из файла?"));
         String scope=plan.version==2?UiLanguage.text(R.string.ui_order_visibility_shelves_and_screensaver,"Будут заменены порядок, видимость, настройки полок и исключения заставки.")
                 :UiLanguage.text(R.string.ui_an_older_backup_will_preserve,"Старая копия сохранит текущие настройки полок и исключения заставки.");
         TextView info=label(plan.summary() + "\n\n"+scope+(" " + UiLanguage.text(R.string.ui_no_apps_will_be_installed,"Приложения не устанавливаются.")),15,0xFFD4E3F3);
-        info.setPadding(0,0,0,dp(18));
-        options.addView(info);
-        option(options,UiLanguage.text(R.string.ui_cancel,"Отмена"),this::onBackPressed).requestFocus();
-        option(options,UiLanguage.text(R.string.ui_apply,"Применить"), () -> {
+        serviceNote(info,R.drawable.service_warning,SoftLight.GOLD);
+        TextView cancel=option(options,UiLanguage.text(R.string.ui_cancel,"Отмена"),this::onBackPressed);
+        SoftLight.leading(cancel,R.drawable.quick_close);
+        cancel.requestFocusFromTouch();
+        TextView apply=option(options,UiLanguage.text(R.string.ui_apply,"Применить"), () -> {
             if (busy || importPlan != plan) return;
             busy=true;
             new Thread(() -> {
@@ -1411,6 +1573,7 @@ final class SettingsPanel extends ContextWrapper {
                 } catch (java.io.IOException error) { completed(UiLanguage.text(R.string.ui_cannot_restore_settings,"Не удалось восстановить настройки"),5); }
             },"apply-settings").start();
         });
+        ServiceUi.icon(apply,R.drawable.soft_backup,SoftLight.GOLD,21);
     }
 
     void onBackPressed() {
@@ -1527,6 +1690,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void pause() {
+        documents=null;
         if (nestedPending) {
             cancelPageMotion();
             if (nestedTarget==null) contentRoot.setVisibility(View.INVISIBLE);
@@ -1543,6 +1707,7 @@ final class SettingsPanel extends ContextWrapper {
     void dispose() {
         if (homeRequestPending()) recordHomeResult("interrupted","closed");
         options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareSystem);
         options.removeCallbacks(prepareHome);
         spareRows.clear();
         spareCategories.clear();
@@ -1569,6 +1734,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     void resume() {
+        if (atRoot()) probeDocuments();
         dolphins.setSwimming(true);
         // Some TV settings activities return without delivering a result.
         if (homeRequestPending() && homePaused) finishHomeRequest("resume");
@@ -1589,14 +1755,17 @@ final class SettingsPanel extends ContextWrapper {
             updates.attach(this);
             renderUpdates();
         }
-        if (page == 0 && weatherSceneToggle != null)
-            weatherSceneToggle.setText(prefs().getBoolean("auto_weather_wallpaper",false)
-                    ? UiLanguage.text(R.string.ui_weather_scenes_on,"Пейзаж по погоде: вкл") : UiLanguage.text(R.string.ui_weather_scenes_off,"Пейзаж по погоде: выкл"));
-        if (page == 1) updateSaverLabels();
+        if (page == 0 && weatherSceneToggle != null && weatherSceneToggle.getParent()==options)
+            bindSwitch(weatherSceneToggle,prefs().getBoolean("auto_weather_wallpaper",false));
+        if (page == 1) {
+            updateSaverLabels();
+            LinearLayout scope=options.findViewWithTag("saverScope");
+            if (scope!=null) bindSwitch(scope,ScreenSaverPrefs.homeOnly(this));
+        }
         if (page == 2) {
             description.setText(serviceStatus());
             buttonsValue.setText(HomeStatus.buttonsLabel(this));
-            homeButtonToggle.setText(homeActionLabel());
+            homeButtonValue.setText(homeActionValue());
         }
         refreshHomeStatus();
     }
@@ -1624,6 +1793,7 @@ final class SettingsPanel extends ContextWrapper {
 
     void startSetup(boolean automatic) {
         options.removeCallbacks(prepareRows);
+        options.removeCallbacks(prepareSystem);
         options.removeCallbacks(prepareHome);
         takeStagedHome(false);
         automaticSetup=automatic;
@@ -1668,7 +1838,18 @@ final class SettingsPanel extends ContextWrapper {
         TvMotion.slide(scroll,true);
     }
 
-    void setupPage(String name,String hint) {
+    private void showSetupStep(int step) {
+        if (step!=0 && setupProgress==null) {
+            setupProgress=SetupStyle.progress(this);
+            ((LinearLayout)description.getParent()).addView(setupProgress,dp(144),-2);
+        }
+        if (setupProgress!=null) SetupStyle.step(setupProgress,step);
+        // Leave room for the optional system Home action without hiding Skip.
+        card.setPadding(dp(22),dp(step==1?10:22),dp(22),dp(step==1?6:14));
+    }
+
+    void setupPage(String name,String hint,int step) {
+        showSetupStep(step);
         homeStatus=null;
         options.removeAllViews();
         scroll.scrollTo(0,0);
@@ -1676,15 +1857,46 @@ final class SettingsPanel extends ContextWrapper {
         description.setText(hint);
     }
 
+    void alignSetupNotice(TextView notice,TextView action) {
+        // ScrollView may expose only the last few pixels of the Home notice above the initial focus.
+        scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View view,int l,int t,int r,int b,
+                                                 int oldL,int oldT,int oldR,int oldB) {
+                view.removeOnLayoutChangeListener(this);
+                if (!action.hasFocus() || notice.getParent()!=options || view!=scroll) return;
+                int top=view.getScrollY()-options.getTop();
+                if (top<=notice.getTop() || top>=notice.getBottom()) return;
+                int target=action.getBottom()-notice.getTop()<=view.getHeight()
+                        ?notice.getTop():notice.getBottom();
+                view.scrollTo(0,options.getTop()+target);
+            }
+        });
+    }
+
     TextView setupText(String value) {
-        TextView text=label(value,16,0xFFE0EEFA);
-        text.setPadding(dp(4),dp(5),dp(4),dp(14));
+        TextView text=label(value,14,SoftLight.SOFT);
+        text.setPadding(dp(12),dp(4),dp(12),dp(7));
+        text.setLineSpacing(dp(1),1f);
         options.addView(text,new LinearLayout.LayoutParams(-1,-2));
         return text;
     }
 
-    TextView setupButton(String value,Runnable run) { return option(options,value,run); }
-    EditText setupInput() { return textField(UiLanguage.text(R.string.ui_example_london,"Например, Ростов"),false); }
+    TextView setupButton(int icon,String value,Runnable run) {
+        TextView row=option(options,value,run);
+        row.setMinimumHeight(dp(38));
+        ((LinearLayout.LayoutParams)row.getLayoutParams()).bottomMargin=dp(3);
+        SoftLight.type(row,600);
+        if (icon!=0) SoftLight.leading(row,icon);
+        return row;
+    }
+
+    EditText setupInput() {
+        EditText field=textField(UiLanguage.text(R.string.ui_example_london,"Например, Ростов"),false);
+        field.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.setup_search,0,0,0);
+        field.setCompoundDrawablePadding(dp(10));
+        field.setCompoundDrawableTintList(SoftLight.colors(SoftLight.SOFT,SoftLight.MINT,SoftLight.FOCUS));
+        return field;
+    }
 
     boolean isHome() {
         return "launcher".equals(HomeStatus.home(this));
@@ -1766,13 +1978,13 @@ final class SettingsPanel extends ContextWrapper {
 
     private TextView newOption() {
         TextView row = new TextView(this);
-        row.setTextColor(Color.WHITE);
+        SoftLight.type(row,550);
+        row.setTextColor(SoftLight.colors(SoftLight.TEXT,SoftLight.INK,SoftLight.FOCUS));
         row.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.glass_menu_row_text));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), 0, dp(16), 0);
-        row.setSingleLine(true);
-        row.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.setMinimumHeight(getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
         row.setFocusable(true);
         row.setClickable(true);
         row.setDefaultFocusHighlightEnabled(false);
@@ -1784,8 +1996,8 @@ final class SettingsPanel extends ContextWrapper {
         bindText(row,title);
         row.setOnClickListener(v -> { if (!busy) action.run(); });
         if (row.getParent()==parent) return row;
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
-                getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        row.setMinimumHeight(getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
         params.bottomMargin = getResources().getDimensionPixelSize(R.dimen.glass_menu_row_gap);
         parent.addView(row, params);
         return row;
@@ -1794,6 +2006,7 @@ final class SettingsPanel extends ContextWrapper {
     private TextView label(String value, int size, int color) {
         TextView text = new TextView(this);
         text.setText(value);
+        SoftLight.type(text,500);
         text.setTextSize(size);
         text.setTextColor(color);
         return text;
@@ -1805,17 +2018,15 @@ final class SettingsPanel extends ContextWrapper {
 
     private void updateSaverLabels() {
         SceneStore scenes=new SceneStore(this);
-        TextView notices=contentRoot.findViewWithTag("sceneNews");
+        LinearLayout notices=options.findViewWithTag("sceneNews");
         if (notices!=null) {
-            notices.setText(SceneNews.enabled(scenes.prefs)?R.string.scene_news_enabled:R.string.scene_news_disabled);
+            bindSwitch(notices,SceneNews.enabled(scenes.prefs));
             int count=SceneNews.unread(scenes.prefs).size();
-            TextView catalog=contentRoot.findViewWithTag("sceneCatalog");
-            catalog.setText(count==0 ? getString(R.string.ui_screensaver_catalog)
-                    : getString(R.string.ui_screensaver_catalog_new, count));
+            saverValue("sceneCatalog").setText(count==0?"":getString(R.string.control_new,count));
         }
-        TextView mode=contentRoot.findViewWithTag("mode");
+        TextView mode=saverValue("mode");
         if (mode!=null) {
-            mode.setText(getString(R.string.ui_switch_on_start, SceneStore.modes()[scenes.mode()]));
+            mode.setText(SceneStore.modes()[scenes.mode()]);
             int included=0;
             for (SceneCatalog.Scene s:scenes.local()) if (scenes.included(s)) included++;
             SceneCatalog.Scene fixed=scenes.forRole(SceneStore.IDLE);
@@ -1823,14 +2034,16 @@ final class SettingsPanel extends ContextWrapper {
                     : included==0 ? getString(R.string.ui_add_videos_to_rotation_in)
                     : getString(R.string.ui_in_rotation, included));
         }
-        View time = contentRoot.findViewWithTag("saverTime");
-        View volume = contentRoot.findViewWithTag("saverVolume");
-        int minutes = ScreenSaverPrefs.minutes(this);
-        if (time instanceof TextView)
-            ((TextView) time).setText(minutes == 0 ? UiLanguage.text(R.string.ui_screensaver_off,"Заставка: выключена")
-                    : getString(R.string.ui_start_after, minutes, getString(R.string.ui_min)));
-        if (volume instanceof TextView)
-            ((TextView) volume).setText(getString(R.string.ui_screensaver_sound, ScreenSaverPrefs.volume(this)));
+        TextView time=saverValue("saverTime"), volume=saverValue("saverVolume");
+        int minutes=ScreenSaverPrefs.minutes(this);
+        if (time!=null) time.setText(minutes==0 ? getString(R.string.ui_off_64)
+                : minutes+" "+getString(R.string.ui_min));
+        if (volume!=null) volume.setText(getString(R.string.ui_percent_value,ScreenSaverPrefs.volume(this)));
+    }
+
+    private TextView saverValue(String tag) {
+        LinearLayout row=options.findViewWithTag(tag);
+        return row==null?null:(TextView)row.getChildAt(1);
     }
 
     private int dp(float value) {

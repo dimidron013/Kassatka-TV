@@ -78,10 +78,17 @@ final class MotionDiagnostics {
 
     private void checkDelay() {
         long delay=SystemClock.uptimeMillis()-due;
-        if (delay>=250) report("UI stall delayMs="+delay);
+        if (delay>=250) worker().post(()->{
+            long now=SystemClock.uptimeMillis();
+            if (lastStall>=0 && now-lastStall<5000) return;
+            lastStall=now;
+            ExitContext.late(delay);
+            write("UI stall delayMs="+delay);
+        });
     }
 
     void begin(boolean home,String path) {
+        ExitContext.begin("launch");
         source=(home?"home":"catalog")+" path="+path;
         click=SystemClock.uptimeMillis();
         dispatch=-1;
@@ -91,6 +98,7 @@ final class MotionDiagnostics {
 
     void launched(boolean ok) {
         long now=SystemClock.uptimeMillis();
+        ExitContext.sent("launch",ok);
         report("Launch "+source+" result="+(ok?"sent":"failed")
                 +" toIntentMs="+(dispatch-click)+" callMs="+(now-dispatch));
         click=-1;
@@ -98,6 +106,7 @@ final class MotionDiagnostics {
     }
 
     void cancel() {
+        if (click>=0) ExitContext.finish("launch","cancel");
         if (click>=0) report("Launch "+source+" result=cancelled elapsedMs="+(SystemClock.uptimeMillis()-click));
         click=-1;
     }
@@ -122,11 +131,6 @@ final class MotionDiagnostics {
     }
 
     private void write(String text) {
-        if (text.startsWith("UI stall")) {
-            long now=SystemClock.uptimeMillis();
-            if (lastStall>=0 && now-lastStall<5000) return;
-            lastStall=now;
-        }
         DiagnosticLog.add(app,text);
         Log.i("KassatkaMotion",text);
     }

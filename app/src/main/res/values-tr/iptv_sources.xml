@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_org_name">iptv-org · Rusça</string>
+    <string name="iptv_org_hint">Ek oynatma listesi. Ana listeniz ve favorileriniz korunur.</string>
+    <string name="iptv_org_enable">iptv-org listesini etkinleştir</string>
+    <string name="iptv_org_disable">iptv-org listesini devre dışı bırak</string>
+    <string name="iptv_org_stats">Kanal %1$d · Yeni %2$d · Yedek %3$d</string>
+    <string name="iptv_org_only">iptv-org kanalları</string>
+    <string name="iptv_org_stale">iptv-org güncellenemedi. Önceki sürüm korundu.</string>
+    <string name="iptv_org_fail">iptv-org yüklenemedi. Kanallarınız korundu.</string>
+    <string name="iptv_guide_beta">Kassatka TV · TV rehberi (beta)</string>
+    <string name="iptv_guide_confirm">TV rehberi Kassatka sunucusundan indirilsin mi? İndirme başarılı olursa mevcut rehberin yerini alır.</string>
+    <string name="iptv_guide_fail">TV rehberi şu anda kullanılamıyor. Ayarlarınız korundu.</string>
+    <string name="iptv_org_paused">Yalnızca iptv-org listesinde bulunan kanalların yıldızları, liste tekrar etkinleştirilene kadar gizlenir.</string>
+</resources>

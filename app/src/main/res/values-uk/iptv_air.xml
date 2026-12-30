@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_air_menu">Меню ефіру</string>
+    <string name="iptv_more">Ще</string>
+    <string name="iptv_previous">Попередній канал</string>
+    <string name="iptv_recent">Нещодавні</string>
+    <string name="iptv_enter_number">За номером</string>
+    <string name="iptv_invalid_number">Каналу з таким номером немає</string>
+    <string name="iptv_log_recent">Зберігати історію</string>
+    <string name="iptv_clear_recent">Очистити історію</string>
+    <string name="iptv_remove_recent">Вилучити з нещодавніх</string>
+    <string name="iptv_back_to_live">Повернутися до ефіру</string>
+</resources>

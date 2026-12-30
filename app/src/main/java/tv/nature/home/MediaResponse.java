@@ -23,13 +23,20 @@ final class MediaResponse implements Closeable {
     final int status;
     final long length;
     final InputStream stream;
+    final String etag,lastModified;
     private final Closeable connection;
 
     private MediaResponse(int status,long length,InputStream stream,Closeable connection) {
+        this(status,length,stream,connection,null,null);
+    }
+
+    private MediaResponse(int status,long length,InputStream stream,Closeable connection,String etag,String modified) {
         this.status=status;
         this.length=length;
         this.stream=stream;
         this.connection=connection;
+        this.etag=etag;
+        this.lastModified=modified;
     }
 
     static MediaResponse buffered(byte[] data) {
@@ -64,7 +71,8 @@ final class MediaResponse implements Closeable {
                 }
                 int code=c.getResponseCode();
                 return new MediaResponse(code,c.getContentLengthLong(),
-                        code>=200 && code<300 ? c.getInputStream() : null,c::disconnect);
+                        code>=200 && code<300 ? c.getInputStream() : null,c::disconnect,
+                        c.getHeaderField("ETag"),c.getHeaderField("Last-Modified"));
             } catch (IOException | RuntimeException e) { c.disconnect(); throw e; }
         }
         // Android's XML allowlist is static. Confine HTTP to the user-selected LAN
@@ -95,7 +103,9 @@ final class MediaResponse implements Closeable {
             int code=response.getStatusLine().getStatusCode();
             HttpEntity entity=response.getEntity();
             return new MediaResponse(code,entity==null ? 0 : entity.getContentLength(),
-                    entity==null ? null : entity.getContent(),socket);
+                    entity==null ? null : entity.getContent(),socket,
+                    response.containsHeader("ETag")?response.getFirstHeader("ETag").getValue():null,
+                    response.containsHeader("Last-Modified")?response.getFirstHeader("Last-Modified").getValue():null);
         } catch (Exception failed) {
             socket.close();
             throw new IOException();

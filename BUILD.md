@@ -1,12 +1,14 @@
 # Building Kassatka TV
 
-This tree contains the Android launcher, version 4.15 (versionCode 196). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
+This tree contains the Android launcher, version 4.22 (versionCode 203). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
 
 ## Prerequisites
 
 - JDK 17, Gradle 8.13 on PATH, Python 3.9 or later and Android SDK command-line tools.
 - Install packages with `sdkmanager "platforms;android-34" "build-tools;35.0.0"`. Set `ANDROID_HOME` to your SDK directory.
 - The first build needs access to Gradle plugins, Google Maven, Maven Central and Android platform images used by Robolectric. The checkout does not include a Gradle wrapper or vendored dependencies.
+
+The process exit tests exercise Android 11 (API 30) as well as newer versions. To prepare all six pinned runtimes, run `python3 .github/robolectric.py /path/to/robolectric-jars` and set `ROBOLECTRIC_DIR` to that directory. The script reuses JARs whose SHA-256 matches and downloads any missing or damaged runtimes.
 
 ## Check and build
 
@@ -37,7 +39,7 @@ Gradle manages the build dependencies. Robolectric uses a separate directory for
 
 The workflow sets `ORG_GRADLE_PROJECT_robolectricDir` for the build so Robolectric can run offline while Gradle can still fetch missing dependencies. When a test needs another SDK or Robolectric changes, update the runtime versions and verify their checksums. Editing the preparation script automatically changes the cache key.
 
-To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.15`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
+To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.22`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
 
 ## Test installation
 

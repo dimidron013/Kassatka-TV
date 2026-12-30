@@ -113,6 +113,32 @@ public class MediaServerTest {
         assertEquals(EMBY,rows.findFocus().getTag());
     }
 
+    @Test public void finishServers() throws Exception {
+        install(EmbyResume.CLIENT);
+        install(LampaChannels.PACKAGE);
+        EMBY.save(app,"https://media.example.org");
+        open();
+        rows.findViewWithTag(TORR).performClick();
+        ((EditText)rows.getChildAt(0)).setText("demo.invalid/path");
+        rows.getChildAt(1).performClick();
+        serverShot("torr");
+        screen.onBackPressed();
+        rows.findViewWithTag(EMBY).performClick();
+        serverShot("server");
+        rows.getChildAt(2).performClick();
+        ((EditText)rows.getChildAt(0)).setText("demo");
+        ((EditText)rows.getChildAt(1)).setText("demo");
+        rows.getChildAt(1).requestFocusFromTouch();
+        serverShot("login");
+        screen.onBackPressed();
+        assertEquals("https://media.example.org",((EditText)rows.getChildAt(0)).getText().toString());
+    }
+
+    private void serverShot(String name) throws Exception {
+        shadowOf(Looper.getMainLooper()).idleFor(500,java.util.concurrent.TimeUnit.MILLISECONDS);
+        IptvAirMenuTest.frame(screen.getWindow().getDecorView(),"finish-"+name);
+    }
+
     @Test public void bothRows() throws Exception {
         install(EmbyResume.CLIENT);
         install(LampaChannels.PACKAGE);

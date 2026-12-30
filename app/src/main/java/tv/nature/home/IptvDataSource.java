@@ -30,8 +30,17 @@ final class IptvDataSource extends BaseDataSource {
     // may use the short timeout, never segments or playlist refreshes after that.
     static HlsDataSourceFactory factory(String channel,boolean fast,IptvWarmup warmup,
                                         IptvWarmup.Manifest prepared,IptvStartup startup) {
+        return factory(channel,fast,warmup,prepared,startup,false);
+    }
+    private boolean sameOrigin;
+    static HlsDataSourceFactory factory(String channel,boolean fast,IptvWarmup warmup,
+                                        IptvWarmup.Manifest prepared,IptvStartup startup,boolean sameOrigin){
         AtomicBoolean first=new AtomicBoolean(fast);
-        return type->new IptvDataSource(channel,first,warmup,prepared,startup,type);
+        return type->{
+            IptvDataSource data=new IptvDataSource(channel,first,warmup,prepared,startup,type);
+            data.sameOrigin=sameOrigin;
+            return data;
+        };
     }
 
     private IptvDataSource(String channel,AtomicBoolean first,IptvWarmup warmup,
@@ -75,7 +84,7 @@ final class IptvDataSource extends BaseDataSource {
     @Override public long open(DataSpec spec) throws IOException {
         transferInitializing(spec);
         String url=spec.uri.toString();
-        if(spec.httpMethod!=DataSpec.HTTP_METHOD_GET) throw new Blocked();
+        if(spec.httpMethod!=DataSpec.HTTP_METHOD_GET || sameOrigin && !url.startsWith(origin+"/"))throw new Blocked();
         String range="bytes="+spec.position+"-"+(spec.length==C.LENGTH_UNSET?"":spec.position+spec.length-1);
         String[] headers=spec.position==0 && spec.length==C.LENGTH_UNSET
                 ? new String[]{"Accept-Encoding","identity"}

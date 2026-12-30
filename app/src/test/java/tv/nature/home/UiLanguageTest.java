@@ -14,6 +14,12 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34,application=Application.class,qualifiers="ru-w960dp-h540dp-land-xhdpi")
 public class UiLanguageTest {
+    private final Object previous=org.robolectric.util.ReflectionHelpers.getStaticField(UiLanguage.class,"active");
+
+    @org.junit.After public void restoreLanguage() {
+        org.robolectric.util.ReflectionHelpers.setStaticField(UiLanguage.class,"active",previous);
+    }
+
     @Test public void followsScriptAndKeepsUnsupportedDevicesInEnglish() {
         assertEquals("zh-CN",UiLanguage.resolve("auto",Locale.forLanguageTag("zh-SG")));
         assertEquals("zh-TW",UiLanguage.resolve("auto",Locale.forLanguageTag("zh-HK")));

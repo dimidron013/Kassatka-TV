@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_weather_scene">天氣場景</string>
+    <string name="control_reflection">所選圖磚的倒影</string>
+    <string name="control_highlight">醒目顯示上次使用的輸入來源</string>
+    <string name="control_updates">自動檢查更新</string>
+    <string name="control_rotation">啟動時切換</string>
+    <string name="control_volume">螢幕保護程式音量</string>
+    <string name="control_news">新螢幕保護程式通知</string>
+    <string name="control_hold">長按音量鍵</string>
+    <string name="control_home_system">系統主畫面</string>
+    <string name="control_home_app">啟動應用程式</string>
+    <string name="control_delay">啟動延遲</string>
+    <string name="control_no_signal">無訊號</string>
+    <string name="control_read_only">唯讀</string>
+    <string name="control_new">新增 %1$d</string>
+</resources>

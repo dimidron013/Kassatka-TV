@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">Programm im Senderverzeichnis gefunden</string>
+    <string name="iptv_connect">Verbinden</string>
+    <string name="iptv_later">Später</string>
+    <string name="iptv_epg_clear">Programm trennen</string>
+    <string name="iptv_epg_match">Sender zuordnen</string>
+    <string name="iptv_epg_shift">Zeitversatz, Min.</string>
+    <string name="iptv_epg_partial">Deutlich weniger Sendungen. Programm ersetzen?</string>
+    <string name="iptv_epg_unmatched">Keine passenden Sender</string>
+    <string name="iptv_epg_size">Programm zu groß</string>
+    <string name="iptv_epg_limit">Zu viele Einträge</string>
+    <string name="iptv_epg_space">Zu wenig Speicher</string>
+    <string name="iptv_epg_updated">Sender aktualisiert</string>
+    <string name="iptv_epg_range">Programmzeitraum</string>
+    <string name="iptv_epg_success">Letztes Update</string>
+    <string name="iptv_epg_clear_match">Automatisch zuordnen</string>
+    <string name="iptv_epg_apply">Ersetzen</string>
+</resources>

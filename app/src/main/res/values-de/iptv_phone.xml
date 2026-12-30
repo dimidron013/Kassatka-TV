@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">Vom Smartphone hinzufügen</string>
+    <string name="iptv_phone_hint">Verbinde dein Smartphone mit dem Netzwerk des TVs. Scanne den Code und wähle eine öffentliche Liste. Private Links am TV eingeben.</string>
+    <string name="iptv_phone_help">Prüfe bei Verbindungsproblemen die WLAN-Geräteisolierung. Du kannst einen Link am TV eingeben oder eine USB-Datei wählen.</string>
+    <string name="iptv_phone_public">Neue öffentliche Liste. Bisherige Quellen bleiben erhalten.</string>
+    <string name="iptv_phone_add">Hinzufügen</string>
+    <string name="iptv_phone_reject">Ablehnen</string>
+    <string name="iptv_phone_wait">Warten auf Bestätigung am TV</string>
+    <string name="iptv_phone_saved">Liste hinzugefügt</string>
+    <string name="iptv_phone_rejected">Anfrage abgelehnt</string>
+    <string name="iptv_phone_expired">Sitzung beendet. Neuen Code am TV öffnen.</string>
+</resources>

@@ -27,6 +27,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private final List<Scene> sceneRows=new ArrayList<>();
     private final Set<String> wantedThumbs=new HashSet<>();
     private int thumbStart=-1;
+    private int firstSceneRow;
     private volatile int windowVersion;
     private final Map<String,Scene> installed=new LinkedHashMap<>();
     private long freeable;
@@ -38,9 +39,12 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private List<Scene> online=new ArrayList<>();
     private SceneTransfer feed, transfer;
     private Scene active;
-    private LinearLayout rows;
+    private LinearLayout rows,roles;
+    private ProgressBar progress;
     private ScrollView scroll;
     private ImageView hero;
+    private TileSurface poster;
+    private TextView percent;
     private LinearLayout breakdown, meter;
     private TextView occupied, retained, reclaimable;
     private TextView title, info, message, space, heading;
@@ -78,19 +82,25 @@ public class SceneLibraryActivity extends LocalizedActivity {
         title.setSingleLine();
         title.setEllipsize(TextUtils.TruncateAt.END);
         left.addView(title);
+        int heightDp=getResources().getConfiguration().screenHeightDp;
+        if (heightDp<450) {
+            root.setPadding(dp(22),dp(10),dp(22),dp(10));
+            left.setPadding(dp(14),dp(10),dp(14),dp(10));
+        }
         hero=new ImageView(this) {
             @Override protected void onMeasure(int width,int height) {
                 int w=MeasureSpec.getSize(width);
-                int h=Math.min(MeasureSpec.getSize(height),w*9/16);
+                int max=dp(Math.max(72,heightDp-(heightDp<450?225:255)));
+                int h=Math.min(max,Math.min(MeasureSpec.getSize(height),w*9/16));
                 super.onMeasure(width,MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));
             }
         };
         hero.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        hero.setBackgroundResource(R.drawable.timer_overlay_idle);
-        hero.setClipToOutline(true);
+        poster=new TileSurface(this,dp(11),SoftLight.plate(this,SoftLight.INK,11));
+        poster.addView(hero,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams picture=new LinearLayout.LayoutParams(-1,-2);
         picture.setMargins(0,dp(14),0,dp(12));
-        left.addView(hero,picture);
+        left.addView(poster,picture);
         breakdown=new LinearLayout(this);
         breakdown.setOrientation(LinearLayout.VERTICAL);
         breakdown.setPadding(0,dp(22),0,dp(18));
@@ -101,7 +111,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         bar.setMargins(0,dp(14),0,dp(14));
         breakdown.addView(meter,bar);
         retained=label("",16,true);
-        retained.setTextColor(0xFF9BDBFF);
+        retained.setTextColor(SoftLight.MINT);
         reclaimable=label("",16,true);
         reclaimable.setPadding(0,dp(8),0,0);
         breakdown.addView(retained);
@@ -109,17 +119,41 @@ public class SceneLibraryActivity extends LocalizedActivity {
         breakdown.setVisibility(View.GONE);
         left.addView(breakdown);
         info=label("",15,false);
-        info.setLines(2);
+        info.setMaxLines(2);
         left.addView(info);
+        roles=new LinearLayout(this);
+        roles.setPadding(0,dp(6),0,dp(8));
+        roles.setVisibility(View.GONE);
+        badge(R.string.ui_wallpaper,R.drawable.soft_home);
+        badge(R.string.ui_screensaver,R.drawable.soft_moon);
+        badge(R.string.ui_alarm,R.drawable.soft_clock);
+        left.addView(roles);
         message=label("",15,true);
         message.setLines(2);
-        message.setTextColor(0xFFAFDEFF);
+        message.setTextColor(SoftLight.SOFT);
         left.addView(message);
         space=label("",13,false);
         left.addView(new View(this),new LinearLayout.LayoutParams(-1,0,1));
         left.addView(space);
         heading=label(UiLanguage.text(R.string.ui_screensavers,"Заставки"),25,true);
-        right.addView(heading);
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        percent=label("",19,true);
+        percent.setTextColor(SoftLight.MINT);
+        percent.setFontFeatureSettings("tnum");
+        header.addView(percent);
+        right.addView(header);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(false);
+        progress.setMax(100);
+        progress.setBackground(SoftLight.plate(this,0x33496888,3));
+        progress.setProgressDrawable(new android.graphics.drawable.ClipDrawable(
+                SoftLight.plate(this,SoftLight.MINT,3),Gravity.START,android.graphics.drawable.ClipDrawable.HORIZONTAL));
+        progress.setVisibility(View.GONE);
+        LinearLayout.LayoutParams track=new LinearLayout.LayoutParams(-1,dp(5));
+        track.topMargin=dp(12);
+        right.addView(progress,track);
         scroll=new MenuScrollView(this);
         scroll.setFocusable(false);
         scroll.setVerticalScrollBarEnabled(false);
@@ -160,7 +194,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         t.setText(name);
         t.setTextSize(size);
         t.setTextColor(bold?Color.WHITE:0xFFD4E3F3);
-        if (bold) t.setTypeface(null,Typeface.BOLD);
+        SoftLight.type(t,bold?650:500);
         return t;
     }
     private String size(long n) {
@@ -189,14 +223,22 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private void image(ImageView target,Scene s) {
         Bitmap bitmap=images.get(s.previewSha);
         if (bitmap!=null) target.setImageDrawable(new BitmapDrawable(getResources(),bitmap));
-        else target.setImageResource(android.R.drawable.ic_media_play);
+        else target.setImageResource(R.drawable.soft_scene);
     }
 
     // Keep at most 24 decoded 160x90 thumbnails, including the references held by row views.
     // The compressed previews on disk are shared with the home wallpaper.
     private void updateThumbs() {
-        if (!visible || sceneRows.isEmpty() || isFinishing() || isDestroyed()) return;
-        int first=Math.max(0,scroll.getScrollY()/(dp(74)+dp(7))-6);
+        if (!visible || sceneRows.isEmpty() || isFinishing() || isDestroyed()
+                || rows.getChildCount()<firstSceneRow+sceneRows.size()) return;
+        // A long title or a translated size can wrap. Follow the measured rows.
+        int top=scroll.getScrollY(), low=0, high=sceneRows.size();
+        while (top>0 && low<high) {
+            int mid=(low+high)>>>1;
+            if (rows.getChildAt(firstSceneRow+mid).getBottom()<=top) low=mid+1;
+            else high=mid;
+        }
+        int first=Math.max(0,low-6);
         int start=Math.min(first,Math.max(0,sceneRows.size()-THUMB_COUNT));
         if (start==thumbStart) return;
         thumbStart=start;
@@ -210,7 +252,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
             if (wantedThumbs.contains(key)) continue;
             images.remove(key);
             List<ImageView> targets=thumbs.get(key);
-            if (targets!=null) for (ImageView t:targets) t.setImageResource(android.R.drawable.ic_media_play);
+            if (targets!=null) for (ImageView t:targets) t.setImageResource(R.drawable.soft_scene);
         }
         int version=++windowVersion;
         if (missing.isEmpty()) return;
@@ -242,7 +284,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
     }
 
     private void showSelected() {
-        if (!visible || active==null || hero.getVisibility()!=View.VISIBLE
+        if (!visible || active==null || poster.getVisibility()!=View.VISIBLE
                 || active.previewSha.equals(heroKey)) return;
         clearHero();
         image(hero,active);
@@ -268,7 +310,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
             if (bitmap==null) return;
             previewUi.post(()->{
                 if (!visible || isFinishing() || isDestroyed() || active==null
-                        || !active.previewSha.equals(scene.previewSha) || hero.getVisibility()!=View.VISIBLE
+                        || !active.previewSha.equals(scene.previewSha) || poster.getVisibility()!=View.VISIBLE
                         || (fallback && images.containsKey(scene.previewSha))) return;
                 hero.setImageDrawable(new BitmapDrawable(getResources(),bitmap));
                 if (!fallback) heroKey=scene.previewSha;
@@ -278,24 +320,53 @@ public class SceneLibraryActivity extends LocalizedActivity {
     private void select(Scene s) {
         breakdown.setVisibility(View.GONE);
         if (active!=s && !details && !refreshing) message.setText("");
-        hero.setVisibility(View.VISIBLE);
+        poster.setVisibility(View.VISIBLE);
         active=s;
         title.setText(s.displayTitle());
         showSelected();
-        String roles="";
-        boolean ready=downloaded(s);
-        if (ready) {
-            if (getSharedPreferences("MainActivity",0).getInt("wallpaper_index",0)==6 &&
-                    !getSharedPreferences("MainActivity",0).getBoolean("auto_weather_wallpaper",false) &&
-                    s.id.equals(store.selected(SceneStore.HOME))) roles+=(UiLanguage.text(R.string.ui_wallpaper,"Фон") + "  ");
-            if (s.id.equals(store.selected(SceneStore.IDLE)) && store.mode()==0) roles+=(UiLanguage.text(R.string.ui_screensaver,"Заставка") + "  ");
-            if (s.id.equals(store.selected(SceneStore.WAKE))) roles+=UiLanguage.text(R.string.ui_alarm,"Будильник");
-        }
+        int selected=assignments(s);
+        roles.setVisibility(selected==0 ? View.GONE : View.VISIBLE);
+        for (int i=0;i<roles.getChildCount();i++)
+            roles.getChildAt(i).setVisibility((selected & (1<<i))!=0 ? View.VISIBLE : View.GONE);
+        String status=selected!=0 || transfer!=null ? "" : getString(downloaded(s)?R.string.ui_downloaded_to_tv:R.string.ui_available_to_download);
         info.setText(getString(R.string.scene_details_summary,
                 String.format(Locale.ROOT,"%d:%02d",s.seconds/60,s.seconds%60),size(s.bytes),
-                getString(s.audio?R.string.ui_with_sound:R.string.ui_muted),
-                roles.isEmpty()?getString(ready?R.string.ui_downloaded_to_tv:R.string.ui_available_to_download):roles));
+                getString(s.audio?R.string.ui_with_sound:R.string.ui_muted),status).trim());
     }
+
+    private static final int HOME=1, IDLE=2, ALARM=4;
+
+    private int assignments(Scene scene) {
+        if (!downloaded(scene)) return 0;
+        android.content.SharedPreferences prefs=getSharedPreferences("MainActivity",MODE_PRIVATE);
+        int selected=0;
+        if (prefs.getInt("wallpaper_index",0)==6 && !prefs.getBoolean("auto_weather_wallpaper",false)
+                && scene.id.equals(store.selected(SceneStore.HOME))) selected|=HOME;
+        if (scene.id.equals(store.selected(SceneStore.IDLE)) && store.mode()==0) selected|=IDLE;
+        if (scene.id.equals(store.selected(SceneStore.WAKE))) selected|=ALARM;
+        return selected;
+    }
+
+    private void badge(int text,int icon) {
+        boolean narrow=getResources().getConfiguration().screenWidthDp<830;
+        int pad=dp(narrow?4:9);
+        TextView chip=label(getString(text),13,true);
+        chip.setSingleLine();
+        chip.setGravity(Gravity.CENTER);
+        chip.setTextColor(SoftLight.MINT);
+        chip.setBackground(SoftLight.plate(this,0x2089e7da,8));
+        chip.setPadding(pad,0,pad,0);
+        android.graphics.drawable.Drawable art=getDrawable(icon).mutate();
+        art.setTint(SoftLight.MINT);
+        art.setBounds(0,0,dp(16),dp(16));
+        chip.setCompoundDrawablesRelative(art,null,null,null);
+        chip.setCompoundDrawablePadding(dp(narrow?2:5));
+        chip.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(-2,dp(28));
+        box.setMarginEnd(dp(narrow?3:6));
+        roles.addView(chip,box);
+    }
+
     private int pageDepth=-1;
     private void clear(String caption) {
         int depth=confirm || confirmBulk ? 2 : details ? 1 : 0;
@@ -304,10 +375,15 @@ public class SceneLibraryActivity extends LocalizedActivity {
             else TvMotion.slide(scroll,depth<pageDepth);
         }
         pageDepth=depth;
+        percent.setText("");
+        percent.setContentDescription(null);
+        progress.setVisibility(View.GONE);
+        if (!details) roles.setVisibility(View.GONE);
         breakdown.setVisibility(View.GONE);
         message.setText("");
-        hero.setVisibility(View.VISIBLE);
+        poster.setVisibility(View.VISIBLE);
         heading.setText(caption);
+        heading.setCompoundDrawablesRelative(null,null,null,null);
         rows.removeAllViews();
         thumbs.clear();
         sceneRows.clear();
@@ -318,11 +394,18 @@ public class SceneLibraryActivity extends LocalizedActivity {
         return row(getString(R.string.ui_back),null,null,action);
     }
 
+    private View deleteRow(String caption,String value,Runnable action) {
+        LinearLayout row=row(caption,value,null,action);
+        ServiceUi.destructive((TextView)row.getChildAt(0));
+        return row;
+    }
+
     private LinearLayout row(String caption,String value,Scene scene,Runnable action) {
-        LinearLayout r=new LinearLayout(this);
+        LinearLayout r=scene==null?new SoftLight.Pair(this):new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(12),dp(6),dp(12),dp(6));
-        r.setBackgroundResource(R.drawable.selector_timer_item);
+        r.setBackground(scene==null ? SoftLight.row(this,SoftLight.FOCUS) : SoftLight.posterRow(this));
+        r.setDefaultFocusHighlightEnabled(false);
         r.setFocusable(true);
         r.setFocusableInTouchMode(true);
         r.setOnFocusChangeListener((v,focus)->{
@@ -330,28 +413,45 @@ public class SceneLibraryActivity extends LocalizedActivity {
             else if (focus && storage && !details && !confirmBulk) storageSummary();
         });
         r.setOnClickListener(v -> { if (!cleaning) action.run(); });
+        LinearLayout labels=r;
         if (scene!=null) {
+            if (sceneRows.isEmpty()) firstSceneRow=rows.getChildCount();
             sceneRows.add(scene);
             ImageView thumb=new ImageView(this);
             thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            TileSurface tile=new TileSurface(this,dp(6),SoftLight.plate(this,SoftLight.INK,6));
+            tile.addView(thumb,new FrameLayout.LayoutParams(-1,-1));
             image(thumb,scene);
             thumbs.computeIfAbsent(scene.previewSha,key->new ArrayList<>()).add(thumb);
             LinearLayout.LayoutParams thumbBox=new LinearLayout.LayoutParams(dp(96),dp(54));
             thumbBox.rightMargin=dp(12);
-            r.addView(thumb,thumbBox);
+            r.addView(tile,thumbBox);
+            labels=new SoftLight.Pair(this);
+            labels.setDuplicateParentStateEnabled(true);
+            r.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         }
         TextView name=label(caption,15,true);
-        name.setMaxLines(scene==null?1:2);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        SoftLight.child(name,false);
+        if (scene!=null) {
+            name.setMaxLines(2);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+        }
+        labels.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         if (value==null) {
             name.setGravity(Gravity.CENTER);
         } else {
             TextView status=label(value,13,false);
+            SoftLight.child(status,true);
             status.setPadding(dp(5),0,0,0);
-            r.addView(status);
+            if (scene!=null && assignments(scene)!=0) {
+                status.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.soft_check,0,0,0);
+                status.setCompoundDrawablePadding(dp(5));
+                status.setCompoundDrawableTintList(SoftLight.colors(SoftLight.MINT,0xff155655,SoftLight.FOCUS));
+            }
+            labels.addView(status);
         }
-        LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(-1,dp(scene==null?44:74));
+        r.setMinimumHeight(dp(scene==null?44:74));
+        LinearLayout.LayoutParams box=new LinearLayout.LayoutParams(-1,-2);
         box.bottomMargin=dp(7);
         rows.addView(r,box);
         return r;
@@ -383,7 +483,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
             title.setText(UiLanguage.text(R.string.ui_screensavers,"Заставки"));
             info.setText(UiLanguage.text(R.string.ui_downloaded_videos_work_offline,"Скачанные ролики работают без интернета"));
             clearHero();
-            hero.setImageResource(android.R.drawable.ic_media_play);
+            hero.setImageResource(R.drawable.soft_scene);
         }
         View memory=row(UiLanguage.text(R.string.ui_screensaver_storage,"Память заставок"),"",null,()->storage(null));
         View reload=row(UiLanguage.text(R.string.ui_refresh_catalog,"Обновить каталог"),"↻",null,this::refresh);
@@ -407,9 +507,10 @@ public class SceneLibraryActivity extends LocalizedActivity {
     }
 
     private void storageSummary() {
+        roles.setVisibility(View.GONE);
         active=null;
         clearHero();
-        hero.setVisibility(View.GONE);
+        poster.setVisibility(View.GONE);
         title.setText(UiLanguage.text(R.string.ui_screensaver_storage,"Память заставок"));
         Collection<Scene> files=installed.values();
         long used=total(files);
@@ -432,7 +533,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         clear(UiLanguage.text(R.string.ui_downloads,"Скачанные заставки"));
         freeable=total(store.removable(installed.values()));
         storageSummary();
-        View target=row(UiLanguage.text(R.string.ui_clear_unused_videos,"Очистить неиспользуемые"),size(freeable),null,this::askClear);
+        View target=deleteRow(UiLanguage.text(R.string.ui_clear_unused_videos,"Очистить неиспользуемые"),size(freeable),this::askClear);
         for (Scene s:installed.values()) {
             View item=row(s.displayTitle(),size(s.bytes),s,()->actions(s));
             if (s.id.equals(wanted)) target=item;
@@ -455,21 +556,31 @@ public class SceneLibraryActivity extends LocalizedActivity {
         }
         confirmBulk=true;
         clear(UiLanguage.text(R.string.ui_clear_storage,"Очистить память?"));
-        hero.setVisibility(View.GONE);
+        ServiceUi.icon(heading,R.drawable.service_warning,SoftLight.GOLD,24);
+        poster.setVisibility(View.GONE);
         title.setText(UiLanguage.text(R.string.ui_free_up_space,"Очистка памяти"));
         info.setText(UiLanguage.text(R.string.ui_only_videos_listed_on_the,"Удалим только ролики из списка справа. Их можно снова скачать из каталога."));
         breakdown.setVisibility(View.VISIBLE);
-        focus(row(UiLanguage.text(R.string.ui_cancel,"Отмена"),"",null,()->storage(null)));
+        LinearLayout cancel=row(UiLanguage.text(R.string.ui_cancel,"Отмена"),"",null,()->storage(null));
+        SoftLight.leading((TextView)cancel.getChildAt(0),R.drawable.quick_close);
+        focus(cancel);
         for (Scene s:approved) {
-            TextView t=label(s.displayTitle()+"  ·  "+size(s.bytes),14,false);
-            t.setPadding(dp(12),dp(6),dp(12),dp(6));
-            rows.addView(t);
+            SoftLight.Pair line=new SoftLight.Pair(this);
+            line.setPadding(dp(12),dp(7),dp(12),dp(7));
+            if (rows.getChildCount()%2==1) line.setBackground(SoftLight.plate(this,0x681e364c,9));
+            TextView bytes=label(size(s.bytes),14,false);
+            bytes.setTextColor(SoftLight.SOFT);
+            bytes.setGravity(Gravity.END);
+            bytes.setPadding(dp(10),0,0,0);
+            line.addView(label(s.displayTitle(),14,false),new LinearLayout.LayoutParams(0,-2,1));
+            line.addView(bytes,-2,-2);
+            rows.addView(line);
         }
-        row(UiLanguage.text(R.string.ui_remove_from_tv,"Удалить с ТВ"),size(total(approved)),null,()->{
+        deleteRow(UiLanguage.text(R.string.ui_remove_from_tv,"Удалить с ТВ"),size(total(approved)),()->{
             if (cleaning) return;
             cleaning=true;
             clear(UiLanguage.text(R.string.ui_cleaning,"Очистка…"));
-            hero.setVisibility(View.GONE);
+            poster.setVisibility(View.GONE);
             videoWorker.execute(()->{
                 long freed=store.clearUnused(approved);
                 readStorage(()->{
@@ -552,7 +663,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
                 actions(s);
                 focus(rows.getChildAt(rows.getChildCount()-3));
             });
-            row(UiLanguage.text(R.string.ui_remove_from_tv,"Удалить с ТВ"),size(local.bytes),null,()->remove(s,local));
+            deleteRow(UiLanguage.text(R.string.ui_remove_from_tv,"Удалить с ТВ"),size(local.bytes),()->remove(s,local));
         }
         backRow(()->returnToList(s.id));
         focus(rows.getChildAt(0));
@@ -584,8 +695,10 @@ public class SceneLibraryActivity extends LocalizedActivity {
         confirm=true;
         clear(UiLanguage.text(R.string.ui_remove_from_tv_223,"Удалить с телевизора?"));
         message.setText(UiLanguage.text(R.string.ui_selected_video_will_be_replaced,"Если ролик выбран, его заменит Ривенделл или статичный пейзаж."));
-        View no=row(UiLanguage.text(R.string.ui_keep,"Оставить"),"",null,()->actions(listed));
-        row(UiLanguage.text(R.string.ui_delete,"Удалить"),size(local.bytes),null,()->{
+        ServiceUi.icon(heading,R.drawable.service_warning,SoftLight.GOLD,24);
+        LinearLayout no=row(UiLanguage.text(R.string.ui_keep,"Оставить"),"",null,()->actions(listed));
+        SoftLight.leading((TextView)no.getChildAt(0),R.drawable.quick_close);
+        deleteRow(UiLanguage.text(R.string.ui_delete,"Удалить"),size(local.bytes),()->{
             cleaning=true;
             videoWorker.execute(()->{
                 boolean currentBackground=local.id.equals(store.selected(SceneStore.HOME));
@@ -605,13 +718,21 @@ public class SceneLibraryActivity extends LocalizedActivity {
         SceneTransfer job=newTransfer();
         transfer=job;
         clear(UiLanguage.text(R.string.ui_downloading,"Загрузка"));
+        select(s);
+        progress.setProgress(0);
+        progress.setVisibility(View.VISIBLE);
         message.setText(UiLanguage.text(R.string.ui_connecting,"Подключаемся…"));
         focus(row(UiLanguage.text(R.string.ui_cancel_download,"Отменить загрузку"),"",null,this::cancel));
         videoWorker.execute(()->{
             String problem=null;
             try {
                 job.download(s,p->runOnUiThread(()->{
-                    if (transfer==job) message.setText(p==100?UiLanguage.text(R.string.ui_verifying_video,"Проверяем видео…"):(UiLanguage.text(R.string.ui_downloading_233,"Загрузка  ·") + "  ")+p+"%");
+                    if (transfer!=job) return;
+                    progress.setProgress(p);
+                    String value=getString(R.string.ui_percent_value,p);
+                    percent.setText(value);
+                    percent.setContentDescription(getString(R.string.ui_downloading_233)+" "+value);
+                    message.setText(p==100?UiLanguage.text(R.string.ui_verifying_video,"Проверяем видео…"):"");
                 }));
             } catch (Exception e) {
                 problem=e instanceof SceneTransfer.Problem?e.getMessage():UiLanguage.text(R.string.ui_download_failed_try_again,"Не удалось скачать видео. Повторите попытку.");
@@ -656,7 +777,7 @@ public class SceneLibraryActivity extends LocalizedActivity {
         for (String key:images.keySet()) {
             List<ImageView> targets=thumbs.get(key);
             if (targets!=null) for (ImageView thumb:targets)
-                thumb.setImageResource(android.R.drawable.ic_media_play);
+                thumb.setImageResource(R.drawable.soft_scene);
         }
         images.clear();
         if (current.get()==this) {

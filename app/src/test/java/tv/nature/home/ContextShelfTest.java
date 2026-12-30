@@ -81,8 +81,11 @@ public class ContextShelfTest {
             assertEquals(1,shelf.getChildCount());
             assertSame(second,f.root.findFocus());
             assertFalse(shelf.isOpen());
+            android.view.View preview=shelf.getChildAt(0);
+            preview.setLayerType(android.view.View.LAYER_TYPE_HARDWARE,null);
             f.press(KEYCODE_DPAD_UP);
             assertTrue(shelf.isOpen());
+            assertEquals(android.view.View.LAYER_TYPE_NONE,preview.getLayerType());
             f.press(KEYCODE_DPAD_RIGHT);
             assertTrue(f.root.findFocus().getContentDescription().toString().startsWith("Film1"));
             setField(shelf,"profile","watch");
@@ -101,8 +104,22 @@ public class ContextShelfTest {
             worker.submit(()->{}).get(5,TimeUnit.SECONDS);
             f.tick();
             assertEquals(1,shelf.getChildCount());
+            android.view.View outgoing=shelf.getChildAt(0);
             first.requestFocusFromTouch();
+            assertFalse(shelf.isOpen());
+            assertNull(getField(shelf,"owner"));
+            // Opening the full shelf during the fade must not let late cleanup
+            // of the old preview detach the newly focused cards.
+            f.press(KEYCODE_DPAD_UP);
+            assertTrue(shelf.isOpen());
+            android.view.View selected=f.root.findFocus();
             advance(300);
+            assertNull(outgoing.getParent());
+            assertSame(selected,f.root.findFocus());
+            assertTrue(shelf.isOpen());
+            assertEquals(1,shelf.getChildCount());
+            f.press(KEYCODE_DPAD_DOWN);
+            assertSame(first,f.root.findFocus());
             assertEquals(0,shelf.getChildCount());
             w.prefs.edit().putBoolean(ContextShelf.ENABLED,false).apply();
             second.requestFocusFromTouch();

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_region_notice">Возможны ограничения по региону</string>
+    <string name="iptv_hours_notice">Эфир не круглосуточный</string>
+    <string name="iptv_tv_limit">Поток превышает возможности ТВ</string>
+    <string name="iptv_decoder_failed">Сбой декодера</string>
+    <string name="iptv_auth_required">Требуется авторизация</string>
+    <string name="iptv_not_found">Ресурс не найден</string>
+    <string name="iptv_removed">Ресурс удалён</string>
+    <string name="iptv_legal_limit">Доступ ограничен по закону</string>
+</resources>

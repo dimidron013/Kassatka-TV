@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">Telefondan ekle</string>
+    <string name="iptv_phone_hint">Telefonu TV ile aynı ağa bağlayın. Kodu tarayıp herkese açık bir liste seçin. Özel bağlantıları TV’de girin.</string>
+    <string name="iptv_phone_help">Telefon TV’yi bulamıyorsa Wi-Fi cihaz yalıtımını kontrol edin. Bağlantıyı TV’de girebilir veya USB’den dosya seçebilirsiniz.</string>
+    <string name="iptv_phone_public">Yeni herkese açık liste. Mevcut kaynaklar korunur.</string>
+    <string name="iptv_phone_add">Ekle</string>
+    <string name="iptv_phone_reject">Reddet</string>
+    <string name="iptv_phone_wait">TV’de onay bekleniyor</string>
+    <string name="iptv_phone_saved">Liste eklendi</string>
+    <string name="iptv_phone_rejected">İstek reddedildi</string>
+    <string name="iptv_phone_expired">Oturum sona erdi. TV’de yeni kod açın.</string>
+</resources>

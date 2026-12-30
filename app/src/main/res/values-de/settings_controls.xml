@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_weather_scene">Wetterszenen</string>
+    <string name="control_reflection">Spiegelung der gewählten Kachel</string>
+    <string name="control_highlight">Letzten Eingang hervorheben</string>
+    <string name="control_updates">Automatisch nach Updates suchen</string>
+    <string name="control_rotation">Wechsel beim Start</string>
+    <string name="control_volume">Lautstärke des Bildschirmschoners</string>
+    <string name="control_news">Neue Bildschirmschoner melden</string>
+    <string name="control_hold">Lautstärketasten gedrückt halten</string>
+    <string name="control_home_system">Systemstartbildschirm</string>
+    <string name="control_home_app">App starten</string>
+    <string name="control_delay">Start nach</string>
+    <string name="control_no_signal">Kein Signal</string>
+    <string name="control_read_only">Schreibgeschützt</string>
+    <string name="control_new">%1$d neu</string>
+</resources>

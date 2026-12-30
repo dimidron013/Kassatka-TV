@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Папки</string>
+    <string name="iptv_folder_all">Усі обрані</string>
+    <string name="iptv_folder_new">Створити папку</string>
+    <string name="iptv_folder_name">Назва папки</string>
+    <string name="iptv_folder_invalid">Укажіть іншу назву папки</string>
+    <string name="iptv_folder_rename">Перейменувати</string>
+    <string name="iptv_folder_remove">Прибрати з папки</string>
+    <string name="iptv_folder_add">Додати до папки</string>
+    <string name="iptv_folder_channels">Порядок каналів</string>
+    <string name="iptv_folder_pick">Виберіть канал для переміщення</string>
+    <string name="iptv_folder_delete">Видалити папку? Канали залишаться в обраних.</string>
+    <string name="iptv_folder_empty">Папка порожня. Додайте канал через «Папки» у списку каналів.</string>
+    <string name="iptv_folder_hint">Виберіть папку або створіть нову</string>
+    <string name="iptv_folder_move">↑ ↓ Перемістити · OK Зберегти · Назад Скасувати</string>
+    <string name="iptv_folder_unstar">Прибрати зірочку? Канал зникне з усіх папок (%1$d).</string>
+    <string name="iptv_folder_unmark">Прибрати з обраних</string>
+    <string name="iptv_grid_available">Можна дивитися</string>
+    <string name="iptv_grid_from_start">Дивитися з початку</string>
+    <string name="iptv_grid_replay">Повтор</string>
+    <string name="iptv_grid_depth">Повтор · %1$d дн.</string>
+    <string name="iptv_folder_member_count">Канал у папці · усього %1$s</string>
+</resources>

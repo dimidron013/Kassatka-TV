@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android не вказав причину завершення процесу.</string>
+    <string name="proc_exit_exit_self">Процес завершився самостійно.</string>
+    <string name="proc_exit_signaled">Процес завершено сигналом %1$d. Джерело сигналу невідоме.</string>
+    <string name="proc_exit_low_memory">Android завершив процес через брак пам’яті.</string>
+    <string name="proc_exit_crash">Необроблений виняток Java.</string>
+    <string name="proc_exit_crash_native">Збій нативного коду.</string>
+    <string name="proc_exit_anr">Android завершив процес через відсутність відповіді.</string>
+    <string name="proc_exit_initialization_failure">Не вдалося ініціалізувати процес.</string>
+    <string name="proc_exit_permission_change">Змінилися дозволи застосунку.</string>
+    <string name="proc_exit_excessive_resource_usage">Android виявив надмірне використання ресурсів.</string>
+    <string name="proc_exit_user_requested">Android повідомив про зупинку за запитом користувача.</string>
+    <string name="proc_exit_user_stopped">Профіль користувача зупинено.</string>
+    <string name="proc_exit_dependency_died">Завершився процес, від якого залежить лаунчер.</string>
+    <string name="proc_exit_other">Android указав іншу причину без уточнення.</string>
+    <string name="proc_exit_freezer">Android завершив процес під час заморожування.</string>
+    <string name="proc_exit_package_state_change">Змінився стан пакета або компонента.</string>
+    <string name="proc_exit_package_updated">Android оновив застосунок.</string>
+    <string name="proc_exit_none">Немає даних про попереднє завершення.</string>
+    <string name="proc_exit_restart">Повторний запуск. Причина попереднього завершення невідома.</string>
+    <string name="proc_exit_local">Лаунчер зафіксував необроблений виняток.</string>
+    <string name="proc_exit_oom">Не вдалося виділити пам’ять у застосунку.</string>
+    <string name="proc_exit_unlinked">Окрема подія Android. Зв’язок із запуском не встановлено.</string>
+    <string name="proc_exit_probable">Імовірний зв’язок із запуском.</string>
+    <string name="proc_exit_exact">Запуск визначено точно.</string>
+    <string name="proc_exit_conflict">Дані суперечать одне одному. Обидва записи збережено.</string>
+    <string name="proc_exit_update_hint">У цій версії Android так могло позначатися й оновлення.</string>
+    <string name="proc_exit_memory_hint">Можливий брак пам’яті, але це не підтверджено.</string>
+    <string name="proc_exit_no_sample">немає виміру</string>
+    <string name="proc_exit_unavailable">На цій версії Android історія завершень недоступна.</string>
+    <string name="proc_exit_pending">Очікуємо на відповідь Android.</string>
+    <string name="proc_exit_empty">Android не надав відповідного запису.</string>
+    <string name="proc_exit_denied">Android заборонив доступ до історії.</string>
+    <string name="proc_exit_error">Не вдалося прочитати історію Android.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_region_notice">Bölgesel kısıtlamalar olabilir</string>
+    <string name="iptv_hours_notice">Kesintisiz yayın yapmıyor</string>
+    <string name="iptv_tv_limit">Akış TV kapasitesini aşıyor</string>
+    <string name="iptv_decoder_failed">Kod çözücü hatası</string>
+    <string name="iptv_auth_required">Kimlik doğrulama gerekli</string>
+    <string name="iptv_not_found">Kaynak bulunamadı</string>
+    <string name="iptv_removed">Kaynak kaldırıldı</string>
+    <string name="iptv_legal_limit">Erişim yasal nedenlerle kısıtlı</string>
+</resources>

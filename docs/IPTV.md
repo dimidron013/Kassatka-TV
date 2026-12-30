@@ -1,10 +1,10 @@
-# IPTV in Kassatka TV 4.15
+# IPTV in Kassatka TV 4.22
 
 [Video guide recorded on 4.14 · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
 ## Two ways to open IPTV
 
-**To manage channels**, open the control center using the switches by the clock. From the gear, press <kbd>↓</kbd> five times, then <kbd>OK</kbd>. **IPTV** occupies the full row below **Remote** and **Android TV**. From **Wallpaper dimming**, press <kbd>↑</kbd> once. You can also use **Settings → Home screen → IPTV**.
+**To manage channels**, open the control center using the switches by the clock. From the first settings row, press <kbd>↓</kbd> five times, then <kbd>OK</kbd>. **IPTV** sits below **Remote**. When you have favorite channels, **Live TV menu** appears next to it. You can also use **Settings → Home screen → IPTV**.
 
 **To watch**, choose **IPTV** at the top left of Home. This shortcut appears once you star a channel. Highlight a channel to see a preview, then press <kbd>OK</kbd> for full screen with sound. Press <kbd>Back</kbd> to return to the list and again to close the panel.
 
@@ -15,6 +15,17 @@ IPTV is on by default. When you first open Home with an empty catalog and a netw
 If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. After deleting your IPTV data, you can start the download manually. To switch from your own playlist to DropTV, open **M3U playlist → DropTV · IPTVMIR → Replace**.
 
 [RUVIPIEN](https://gitverse.ru/RUVIPIEN) publishes DropTV in the public [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) project on GitVerse. [View the playlist on the main branch](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Channel availability can change.
+
+## Multiple sources and phone setup
+
+- To supplement your main playlist, open **M3U playlist → iptv-org · In Russian → Enable iptv-org**. The [iptv-org project](https://github.com/iptv-org/iptv) publishes this [Russian-language playlist](https://iptv-org.github.io/iptv/languages/rus.m3u). Disabling it temporarily hides stars for channels exclusive to that source. Enable it again to see them.
+- To keep a second playlist, open **Sources → Add source**. You can add an M3U link, a file from USB, an Xtream Codes account or an individual HLS stream. Manage updates for individual playlists in **Sources**.
+- On a trusted network, open **Sources → Add from phone**. Connect your phone to the same network, scan the QR code, choose a public playlist and confirm on the TV. The code is valid for up to five minutes. Enter private links and account details directly on your TV.
+- To organize favorites, select **Folders → Create folder**. Use **Folders** in the live TV menu to switch between folders and all favorites.
+
+## Live TV menu
+
+Hold <kbd>OK</kbd> on a channel in the side panel or during full-screen playback. Select **By number** for the on-screen keypad or **Recent channels** to return to a channel. You can also disable or clear history there. During full-screen playback, **Audio and subtitles** appears when tracks are available. Highlight an option and press <kbd>OK</kbd> to apply it.
 
 ## Manage favorites
 
@@ -31,11 +42,15 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 2. In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel to see the current and upcoming shows in your TV’s time zone. The date changes after midnight.
 3. Press <kbd>Back</kbd> to return to that channel. Its star stays unchanged.
 
+**XMLTV guide** also offers **Kassatka TV · TV guide (beta)**. Availability depends on the server. After you confirm, only a successful download replaces the current schedule.
+
+In **Live TV menu → TV guide**, choose a future program to set a reminder for five minutes before the start or at the start. Use **Reminders** above the grid to review and remove reminders. If your provider makes a past program available in its archive, choose **Watch from start**. An XMLTV schedule alone cannot provide access to recordings.
+
 If no programs appear, check the TV’s date and time zone and make sure the channel ID or name matches the guide. Holding <kbd>OK</kbd> on an individually added M3U8 stream opens a removal confirmation.
 
-![Example schedule for a sample channel on the Android TV emulator](../media/guide-4.14.png)
+![Kassatka TV 4.22 program grid with a selected show and the Reminders button](../media/guide-4.22.png)
 
-*The recording uses sample guide data. Your channel lineup and schedule depend on your source.*
+*The screenshot uses sample guide data. Your channel lineup and schedule depend on your source.*
 
 ## Add a single M3U8 channel
 
@@ -47,7 +62,7 @@ The channel stays on your TV when you refresh or replace the playlist. Adding th
 
 ## Import your own playlist and program guide
 
-An `.m3u8` link can point to a channel list or a single live stream. Kassatka TV checks the contents. **Importing a full playlist replaces the current playlist.** When changing sources, stars from the old playlist carry over for channels with a unique matching stream address. If the download or import fails, your saved list stays in place.
+An `.m3u8` link can point to a channel list or a single live stream. Kassatka TV checks the contents. **Importing a full list through “M3U playlist” replaces the primary playlist. To keep both lists, use “Sources”.** When changing sources, stars from the old playlist carry over for channels with a unique matching stream address. If the download or import fails, your saved list stays in place.
 
 - **From a link.** Go to **M3U playlist → Add from URL**, enter a direct playlist link and select **Download and add**.
 - **From USB or TV storage.** Open **M3U playlist → Choose file · USB** and select a UTF-8 `.m3u` or `.m3u8` file. If the file contains segments of a single live stream, enter the direct stream link so the TV can retrieve new segments.

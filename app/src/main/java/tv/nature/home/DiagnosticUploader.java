@@ -44,8 +44,13 @@ final class DiagnosticUploader {
     boolean sending;
     private long blockedUntil,firstAttempt=-1;
 
+    static DiagnosticUploader active() { return active; }
+
     static DiagnosticUploader open(Context context) {
-        if (active!=null) return active;
+        return active!=null ? active : capture(context);
+    }
+
+    static DiagnosticUploader capture(Context context) {
         Context app=context.getApplicationContext();
         return new DiagnosticUploader(DiagnosticReport.capture(app), new Http(app));
     }

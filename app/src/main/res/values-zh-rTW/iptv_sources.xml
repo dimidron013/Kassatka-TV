@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_org_name">iptv-org · 俄語</string>
+    <string name="iptv_org_hint">附加播放清單。系統會保留主清單和收藏。</string>
+    <string name="iptv_org_enable">啟用 iptv-org</string>
+    <string name="iptv_org_disable">停用 iptv-org</string>
+    <string name="iptv_org_stats">頻道 %1$d · 新增 %2$d · 備用來源 %3$d</string>
+    <string name="iptv_org_only">iptv-org 頻道</string>
+    <string name="iptv_org_stale">無法更新 iptv-org。已保留上一個版本。</string>
+    <string name="iptv_org_fail">無法載入 iptv-org。已保留您的頻道。</string>
+    <string name="iptv_guide_beta">Kassatka TV · 節目表（測試版）</string>
+    <string name="iptv_guide_confirm">要從 Kassatka 伺服器下載節目表嗎？下載成功後會取代目前的節目表。</string>
+    <string name="iptv_guide_fail">節目表暫時無法使用。已保留您的設定。</string>
+    <string name="iptv_org_paused">停用後，僅由 iptv-org 提供的頻道會隱藏星號，重新啟用後就會恢復。</string>
+</resources>

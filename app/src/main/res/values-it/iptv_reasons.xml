@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_region_notice">Possibili restrizioni regionali</string>
+    <string name="iptv_hours_notice">Non trasmette 24 ore su 24</string>
+    <string name="iptv_tv_limit">Il flusso supera le capacità della TV</string>
+    <string name="iptv_decoder_failed">Errore del decoder</string>
+    <string name="iptv_auth_required">Autenticazione richiesta</string>
+    <string name="iptv_not_found">Risorsa non trovata</string>
+    <string name="iptv_removed">Risorsa rimossa</string>
+    <string name="iptv_legal_limit">Accesso limitato per motivi legali</string>
+</resources>

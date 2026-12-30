@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Promemoria in Kassatka</string>
+    <string name="iptv_remind_early">Avvisami 5 minuti prima</string>
+    <string name="iptv_remind_start">All’inizio</string>
+    <string name="iptv_reminder_saved">Promemoria salvato</string>
+    <string name="iptv_reminder_check">Controlla l’orario</string>
+    <string name="iptv_reminders_empty">Nessun promemoria</string>
+    <string name="iptv_reminder_watch">Guarda</string>
+</resources>

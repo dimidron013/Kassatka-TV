@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_providers">Quellen</string>
+    <string name="iptv_provider_name">Quellenname</string>
+    <string name="iptv_provider_add">Quelle hinzufügen</string>
+    <string name="iptv_provider_replace">Quelle ändern</string>
+    <string name="iptv_provider_counts">Sender · Sterne · Erinnerungen</string>
+    <string name="iptv_provider_file">Datei ersetzen</string>
+    <string name="iptv_provider_same">Quelle bereits vorhanden</string>
+    <string name="iptv_provider_lock">Zugangsdaten erneut eingeben</string>
+    <string name="iptv_provider_login">Benutzername</string>
+    <string name="iptv_provider_pass">Passwort</string>
+    <string name="iptv_provider_expired">Abo abgelaufen</string>
+    <string name="iptv_provider_auth">Anmeldedaten prüfen</string>
+    <string name="iptv_replay">Archiv</string>
+    <string name="iptv_replay_error">Aufnahme nicht verfügbar</string>
+    <string name="iptv_replay_ended">Wiedergabe beendet</string>
+    <string name="iptv_replay_live">Zum Live-TV</string>
+    <string name="iptv_replay_days">Archivtage</string>
+</resources>

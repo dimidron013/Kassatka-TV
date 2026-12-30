@@ -89,11 +89,17 @@ class ReleaseGateTest(unittest.TestCase):
         for line in ('compileSdk 34', "compileOnly 'androidx.annotation:annotation-jvm:1.9.1'",
                      "implementation 'androidx.media3:media3-exoplayer:1.4.1'",
                      "implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'",
+                     "implementation 'com.google.zxing:core:3.5.3'",
                      "testImplementation 'org.robolectric:robolectric:4.14.1'"):
-            rule = 'NewerVersionAvailable' if line.startswith('testImplementation') else 'GradleDependency'
+            rule = 'NewerVersionAvailable' if 'org.robolectric:' in line or 'com.google.zxing:' in line else 'GradleDependency'
             warning = ET.SubElement(report, 'issue', id=rule, severity='Warning', errorLine1=line)
             ET.SubElement(warning, 'location', file='build.gradle')
         self.assertEqual([], gate.lint_errors(gate.APP, report, limits, known))
+        qr = report.findall('issue')[-2]
+        current = qr.get('errorLine1')
+        qr.set('errorLine1', "implementation 'com.google.zxing:core:3.6.0'")
+        self.assertTrue(gate.lint_errors(gate.APP, report, limits, known))
+        qr.set('errorLine1', current)
         warning.set('errorLine1', "testImplementation 'org.robolectric:robolectric:4.14.2'")
         self.assertTrue(gate.lint_errors(gate.APP, report, limits, known))
         warning.set('errorLine1', line)

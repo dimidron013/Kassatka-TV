@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">資料夾</string>
+    <string name="iptv_folder_all">所有收藏</string>
+    <string name="iptv_folder_new">建立資料夾</string>
+    <string name="iptv_folder_name">資料夾名稱</string>
+    <string name="iptv_folder_invalid">請選擇其他資料夾名稱</string>
+    <string name="iptv_folder_rename">重新命名</string>
+    <string name="iptv_folder_remove">從資料夾移除</string>
+    <string name="iptv_folder_add">新增至資料夾</string>
+    <string name="iptv_folder_channels">頻道排序</string>
+    <string name="iptv_folder_pick">選擇要移動的頻道</string>
+    <string name="iptv_folder_delete">刪除資料夾？頻道會保留在收藏中。</string>
+    <string name="iptv_folder_empty">資料夾為空。請在頻道清單中透過「資料夾」新增頻道。</string>
+    <string name="iptv_folder_hint">選擇或建立資料夾</string>
+    <string name="iptv_folder_move">↑ ↓ 移動 · OK 儲存 · 返回 取消</string>
+    <string name="iptv_folder_unstar">取消收藏？頻道會從所有資料夾（%1$d 個）中移除。</string>
+    <string name="iptv_folder_unmark">取消收藏</string>
+    <string name="iptv_grid_available">可觀看</string>
+    <string name="iptv_grid_from_start">從頭觀看</string>
+    <string name="iptv_grid_replay">重播</string>
+    <string name="iptv_grid_depth">重播 · %1$d 天</string>
+    <string name="iptv_folder_member_count">頻道已在資料夾中，共 %1$s 個頻道</string>
+</resources>

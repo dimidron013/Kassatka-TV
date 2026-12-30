@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_providers">来源</string>
+    <string name="iptv_provider_name">来源名称</string>
+    <string name="iptv_provider_add">添加来源</string>
+    <string name="iptv_provider_replace">编辑来源</string>
+    <string name="iptv_provider_counts">频道 · 收藏 · 提醒</string>
+    <string name="iptv_provider_file">替换文件</string>
+    <string name="iptv_provider_same">来源已存在</string>
+    <string name="iptv_provider_lock">请重新输入来源信息</string>
+    <string name="iptv_provider_login">用户名</string>
+    <string name="iptv_provider_pass">密码</string>
+    <string name="iptv_provider_expired">订阅已过期</string>
+    <string name="iptv_provider_auth">请检查用户名和密码</string>
+    <string name="iptv_replay">回看</string>
+    <string name="iptv_replay_error">无法回看</string>
+    <string name="iptv_replay_ended">回看已结束</string>
+    <string name="iptv_replay_live">返回直播</string>
+    <string name="iptv_replay_days">回看天数</string>
+</resources>

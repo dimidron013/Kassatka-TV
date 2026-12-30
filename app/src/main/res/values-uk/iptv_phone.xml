@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">Додати з телефона</string>
+    <string name="iptv_phone_hint">Підключіть телефон до мережі телевізора. Відскануйте код і виберіть відкритий список. Приватні посилання вводьте на ТВ.</string>
+    <string name="iptv_phone_help">Якщо телефон не бачить ТВ, перевірте ізоляцію пристроїв Wi-Fi. Можна ввести посилання на ТВ або вибрати файл із USB.</string>
+    <string name="iptv_phone_public">Новий відкритий список. Поточні джерела збережуться.</string>
+    <string name="iptv_phone_add">Додати</string>
+    <string name="iptv_phone_reject">Відхилити</string>
+    <string name="iptv_phone_wait">Чекаємо на підтвердження на телевізорі</string>
+    <string name="iptv_phone_saved">Список додано</string>
+    <string name="iptv_phone_rejected">Запит відхилено</string>
+    <string name="iptv_phone_expired">Сеанс завершено. Відкрийте новий код на ТВ.</string>
+</resources>

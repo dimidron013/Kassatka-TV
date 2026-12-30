@@ -1,11 +1,13 @@
 package tv.nature.home;
 
-import android.app.Activity;
+import android.content.Context;
 import android.view.KeyEvent;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -14,13 +16,26 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.Executor;
 
 public final class DiagnosticsActivity extends LocalizedActivity implements DiagnosticUploader.Observer {
     private static final String MAILBOX = "log_tv@kassatka.online";
+    // Reserve part of the two-second preparation window for local filtering.
+    private static final int HISTORY_WAIT_MS=1800;
+    private static final Executor READER=IdleWorkers.pool(1);
+    private static final Handler UI=new Handler(Looper.getMainLooper());
 
     private DiagnosticUploader uploader;
+    private int generation;
+    private long waitUntil;
+    private boolean volumeFinished;
+    private final Runnable prepare=this::prepareReport;
     private TextView status, primary, secondary, back, volume, body, serviceState;
     private ScrollView scroll;
+    private LinearLayout decision,tools;
+    private TextView prompt;
+    private boolean compact;
     private VolumeProbe probe;
     private final Runnable tick=new Runnable() {
         @Override public void run() {
@@ -40,66 +55,96 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
         root.setBackgroundColor(Color.TRANSPARENT);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(22), dp(22), dp(22), dp(22));
-        card.setBackgroundResource(R.drawable.bg_glass_card);
+        compact=getResources().getConfiguration().screenHeightDp<480;
+        int inset=dp(compact?10:22);
+        card.setPadding(dp(22), inset, dp(22), inset);
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(680), -1,
                 Gravity.START | Gravity.TOP);
         cp.leftMargin = dp(30);
-        cp.topMargin = dp(24);
-        cp.bottomMargin = dp(24);
-        root.addView(card, cp);
+        cp.topMargin = cp.bottomMargin = dp(compact?10:24);
+        SoftLight.menu(root,card,cp);
         TextView title = label(UiLanguage.text(R.string.ui_diagnostic_log,"Журнал диагностики"), 30);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+        if (compact) title.setTextSize(24);
+        else title.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.glass_menu_title_text));
-        title.setTypeface(null, Typeface.BOLD);
+        SoftLight.type(title,700);
+        ServiceUi.icon(title,R.drawable.service_log,SoftLight.MINT,28);
         card.addView(title);
         Object retained=getLastNonConfigurationInstance();
-        uploader=retained instanceof DiagnosticUploader?(DiagnosticUploader)retained:DiagnosticUploader.open(this);
-        DiagnosticReport report=uploader.report;
-        serviceState=label(report.header,14);
-        serviceState.setTextColor(0xFFD4E3F3);
-        serviceState.setPadding(0,dp(8),0,0);
+        uploader=retained instanceof DiagnosticUploader?(DiagnosticUploader)retained:DiagnosticUploader.active();
+        serviceState=label("",14);
+        serviceState.setTextColor(SoftLight.SOFT);
+        serviceState.setPadding(0,dp(compact?4:8),0,0);
         card.addView(serviceState);
         scroll=new ScrollView(this);
         scroll.setFocusable(true);
-        scroll.setBackgroundResource(R.drawable.selector_timer_item);
+        scroll.setBackgroundResource(R.drawable.soft_field);
+        scroll.setDefaultFocusHighlightEnabled(false);
+        SoftLight.scrollGap(scroll);
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1);
-        sp.topMargin=dp(10);
+        sp.topMargin=dp(compact?6:10);
         card.addView(scroll,sp);
-        body=label(report.log.isEmpty()?UiLanguage.text(R.string.ui_no_log_entries_yet,"Журнал пока пуст"):report.log,14);
-        body.setPadding(dp(13),dp(10),dp(13),dp(10));
+        body=label("",14);
+        body.setPadding(dp(13),dp(compact?6:10),dp(13),dp(compact?6:10));
         scroll.addView(body);
+        decision=new LinearLayout(this);
+        decision.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams area=new LinearLayout.LayoutParams(-1,-2);
+        area.topMargin=dp(compact?4:8);
+        card.addView(decision,area);
+        prompt=label(getString(R.string.ui_send_log),18);
+        SoftLight.type(prompt,700);
+        ServiceUi.icon(prompt,R.drawable.soft_backup,SoftLight.MINT,21);
+        decision.addView(prompt);
         status=label("",14);
-        status.setTextColor(0xFFBFE4FF);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(0,dp(6),0,0);
-        status.setLines(2);
         status.setGravity(Gravity.CENTER_VERTICAL);
-        card.addView(status);
+        decision.addView(status);
         LinearLayout actions = new LinearLayout(this);
         primary=button(UiLanguage.text(R.string.ui_send_log,"Отправить журнал"),this::primaryAction);
         secondary=button(UiLanguage.text(R.string.ui_share,"Поделиться…"),this::secondaryAction);
         volume=button(UiLanguage.text(R.string.ui_test_volume,"Проверить громкость"),this::toggleProbe);
         back=button(UiLanguage.text(R.string.ui_back,"Назад"),this::onBackPressed);
         back.setGravity(Gravity.CENTER);
-        LinearLayout tools=new LinearLayout(this);
+        SoftLight.leading(volume,R.drawable.timer_speaker);
+        tools=new LinearLayout(this);
         for (TextView button:new TextView[]{primary,secondary,volume,back}) {
             LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)button.getLayoutParams();
             p.width=0;
             p.weight=1;
+            if (compact) p.topMargin=dp(4);
             if (button==primary || button==volume) p.rightMargin=dp(8);
             (button==primary || button==secondary?actions:tools).addView(button);
         }
-        card.addView(actions);
+        decision.addView(actions);
+        presentDecision();
         card.addView(tools);
         setContentView(root);
-        changed();
-        focus(primary.isEnabled()?primary:volume.isEnabled()?volume:back);
+        if (uploader!=null) displayReport();
+        else changed();
+    }
+
+    private void presentDecision() {
+        prompt.setVisibility(confirming?View.VISIBLE:View.GONE);
+        tools.setVisibility(confirming?View.GONE:View.VISIBLE);
+        decision.setBackground(confirming?SoftLight.plate(this,0xfa14283d,14):null);
+        int inset=confirming?dp(compact?8:14):0;
+        decision.setPadding(inset,inset,inset,inset);
+        status.setMinLines(confirming || compact?1:2);
+        status.setTextColor(confirming?SoftLight.TEXT:SoftLight.SOFT);
+        SoftLight.leading(primary,confirming?R.drawable.quick_close:R.drawable.service_send);
+        ServiceUi.icon(secondary,confirming?R.drawable.service_send:R.drawable.service_share,
+                confirming?SoftLight.MINT:SoftLight.SOFT,21);
+        secondary.setTextColor(SoftLight.colors(confirming?SoftLight.MINT:SoftLight.TEXT,
+                SoftLight.INK,SoftLight.FOCUS));
     }
 
     private void toggleProbe() {
         if (probe!=null) { stopProbe(true); return; }
-        if (confirming || uploader.sending) return;
+        if (uploader==null || confirming || uploader.sending) return;
         status.removeCallbacks(refresh);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
         probe=new VolumeProbe(this);
         volume.setText(UiLanguage.text(R.string.ui_finish_test,"Завершить проверку"));
         primary.setEnabled(false);
@@ -113,20 +158,72 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
     private void stopProbe(boolean display) {
         if (probe==null) return;
         status.removeCallbacks(tick);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         for (String line:probe.finish()) DiagnosticLog.add(this,line);
         probe=null;
         volume.setText(UiLanguage.text(R.string.ui_test_volume,"Проверить громкость"));
         uploader.detach(this);
-        uploader=DiagnosticUploader.open(this);
+        uploader=null;
+        volumeFinished=display;
+        waitUntil=0;
+        if (display) prepareReport();
+    }
+
+    private void prepareReport() {
+        if (isFinishing() || isDestroyed() || uploader!=null) return;
+        uploader=DiagnosticUploader.active();
+        if (uploader!=null) { displayReport(); return; }
+        if (!ExitJournal.installed()) {
+            uploader=DiagnosticUploader.open(this);
+            displayReport();
+            return;
+        }
+        long now=SystemClock.uptimeMillis();
+        if (waitUntil==0) {
+            waitUntil=now+HISTORY_WAIT_MS;
+            changed();
+            focus(back);
+        }
+        if (now<waitUntil && ExitJournal.pending()) {
+            UI.postDelayed(prepare,Math.min(100,waitUntil-now));
+            return;
+        }
+        readReport(getApplicationContext(),new WeakReference<>(this),++generation);
+    }
+
+    // Keep file I/O off the UI thread. A stopped screen cannot receive a late snapshot.
+    private static void readReport(Context app,WeakReference<DiagnosticsActivity> screen,int request) {
+        READER.execute(()->{
+            DiagnosticUploader snapshot=DiagnosticUploader.capture(app);
+            UI.post(()->{
+                DiagnosticsActivity target=screen.get();
+                if (target==null || target.generation!=request || target.isFinishing()
+                        || target.isDestroyed() || target.uploader!=null) return;
+                DiagnosticUploader active=DiagnosticUploader.active();
+                target.uploader=active==null?snapshot:active;
+                target.displayReport();
+            });
+        });
+    }
+
+    private void displayReport() {
         uploader.attach(this);
         serviceState.setText(uploader.report.header);
-        body.setText(uploader.report.log);
+        boolean empty=uploader.report.log.isEmpty();
+        if (empty) SoftLight.type(body,500);
+        else body.setTypeface(android.graphics.Typeface.MONOSPACE);
+        body.setTextSize(empty?14:13);
+        body.setTextColor(empty?Color.WHITE:0xffdeedf7);
+        body.setLineSpacing(empty?0:dp(3),1f);
+        body.setText(empty?getString(R.string.ui_no_log_entries_yet):uploader.report.log);
+        scroll.scrollTo(0,0);
         changed();
-        if (display) {
+        if (volumeFinished && !uploader.sending) {
             status.setText(UiLanguage.text(R.string.ui_test_completed_result_added_to,"Проверка завершена. Результат добавлен в журнал."));
             focus(volume);
             scroll.post(()->scroll.scrollTo(0,body.getHeight()));
-        }
+        } else focus(primary.isEnabled()?primary:volume.isEnabled()?volume:back);
+        volumeFinished=false;
     }
 
     private void focus(TextView view) {
@@ -138,14 +235,17 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
 
     @Override protected void onStart() {
         super.onStart();
+        if (uploader==null) { prepareReport(); return; }
         uploader.attach(this);
         changed();
     }
 
     @Override protected void onStop() {
         stopProbe(false);
+        generation++;
+        UI.removeCallbacks(prepare);
         status.removeCallbacks(refresh);
-        uploader.detach(this);
+        if (uploader!=null) uploader.detach(this);
         confirming=false;
         super.onStop();
     }
@@ -153,6 +253,17 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
     @Override public void changed() {
         status.removeCallbacks(refresh);
         if (probe!=null) return;
+        if (confirming!=(prompt.getVisibility()==View.VISIBLE)) presentDecision();
+        if (uploader==null) {
+            status.setText(R.string.diagnostics_preparing);
+            for (TextView button:new TextView[]{primary,secondary,volume}) {
+                button.setEnabled(false);
+                button.setFocusable(false);
+                button.setAlpha(0.5f);
+            }
+            return;
+        }
+        volume.setAlpha(1f);
         volume.setEnabled(!confirming && !uploader.sending);
         volume.setFocusable(volume.isEnabled());
         DiagnosticReport report=uploader.report;
@@ -184,7 +295,7 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
     private void primaryAction() {
         if (!primary.isEnabled()) return;
         confirming=!confirming;
-        if (confirming) TvMotion.pop(status);
+        if (confirming) TvMotion.pop(decision);
         else TvMotion.slide(status,true);
         changed();
         focus(primary);
@@ -235,11 +346,9 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
         view.setPadding(dp(16), 0, dp(16), 0);
         view.setFocusable(true);
         view.setOnClickListener(v -> action.run());
-        view.setBackgroundResource(R.drawable.timer_overlay_idle);
-        view.setOnFocusChangeListener((v, focus) -> view.setBackgroundResource(focus
-                ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,
-                getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        SoftLight.action(view);
+        view.setMinHeight(getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.topMargin = getResources().getDimensionPixelSize(R.dimen.glass_menu_row_gap);
         view.setLayoutParams(p);
         return view;
@@ -250,6 +359,7 @@ public final class DiagnosticsActivity extends LocalizedActivity implements Diag
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(Color.WHITE);
+        SoftLight.type(view,500);
         return view;
     }
 

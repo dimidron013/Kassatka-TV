@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">Znaleziono program w liście</string>
+    <string name="iptv_connect">Połącz</string>
+    <string name="iptv_later">Później</string>
+    <string name="iptv_epg_clear">Odłącz program</string>
+    <string name="iptv_epg_match">Powiąż kanał</string>
+    <string name="iptv_epg_shift">Przesunięcie, min</string>
+    <string name="iptv_epg_partial">Dużo mniej audycji. Zastąpić program?</string>
+    <string name="iptv_epg_unmatched">Brak zgodnych kanałów</string>
+    <string name="iptv_epg_size">Za duży plik</string>
+    <string name="iptv_epg_limit">Za dużo wpisów</string>
+    <string name="iptv_epg_space">Brak miejsca</string>
+    <string name="iptv_epg_updated">Kanały zaktualizowane</string>
+    <string name="iptv_epg_range">Program</string>
+    <string name="iptv_epg_success">Ostatnia aktualizacja</string>
+    <string name="iptv_epg_clear_match">Dopasuj automatycznie</string>
+    <string name="iptv_epg_apply">Zastąp</string>
+</resources>

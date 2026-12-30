@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android не уточнил причину завершения.</string>
+    <string name="proc_exit_exit_self">Процесс завершился самостоятельно.</string>
+    <string name="proc_exit_signaled">Процесс завершён сигналом %1$d. Источник сигнала не установлен.</string>
+    <string name="proc_exit_low_memory">Android завершил процесс из-за нехватки памяти.</string>
+    <string name="proc_exit_crash">Необработанное исключение Java.</string>
+    <string name="proc_exit_crash_native">Нативный сбой процесса.</string>
+    <string name="proc_exit_anr">Android завершил процесс из-за отсутствия ответа.</string>
+    <string name="proc_exit_initialization_failure">Не удалось инициализировать процесс.</string>
+    <string name="proc_exit_permission_change">Изменились разрешения приложения.</string>
+    <string name="proc_exit_excessive_resource_usage">Android выявил чрезмерное использование ресурсов.</string>
+    <string name="proc_exit_user_requested">Android сообщил об остановке по запросу пользователя.</string>
+    <string name="proc_exit_user_stopped">Остановлен профиль пользователя.</string>
+    <string name="proc_exit_dependency_died">Завершился процесс, от которого зависит лаунчер.</string>
+    <string name="proc_exit_other">Android указал другую причину без уточнения.</string>
+    <string name="proc_exit_freezer">Android завершил процесс при работе механизма заморозки.</string>
+    <string name="proc_exit_package_state_change">Изменилось состояние пакета или компонента.</string>
+    <string name="proc_exit_package_updated">Android обновил приложение.</string>
+    <string name="proc_exit_none">Нет сведений о предыдущем завершении процесса.</string>
+    <string name="proc_exit_restart">Обнаружен повторный запуск. Причина завершения предыдущего процесса неизвестна.</string>
+    <string name="proc_exit_local">Лаунчер зарегистрировал необработанное исключение.</string>
+    <string name="proc_exit_oom">Не удалось выделить память в приложении.</string>
+    <string name="proc_exit_unlinked">Отдельная запись Android. Связь с запуском не установлена.</string>
+    <string name="proc_exit_probable">Связь с запуском вероятна.</string>
+    <string name="proc_exit_exact">Запуск определён точно.</string>
+    <string name="proc_exit_conflict">Сведения расходятся. Обе записи сохранены.</string>
+    <string name="proc_exit_update_hint">На этой версии Android так могло отображаться и обновление приложения.</string>
+    <string name="proc_exit_memory_hint">Нехватка памяти возможна, но не подтверждена.</string>
+    <string name="proc_exit_no_sample">нет замера</string>
+    <string name="proc_exit_unavailable">На этом Android история завершений недоступна.</string>
+    <string name="proc_exit_pending">Ожидается ответ Android.</string>
+    <string name="proc_exit_empty">Android не предоставил подходящей записи.</string>
+    <string name="proc_exit_denied">Android запретил доступ к истории.</string>
+    <string name="proc_exit_error">Не удалось прочитать историю Android.</string>
+</resources>

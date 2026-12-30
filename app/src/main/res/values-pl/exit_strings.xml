@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android nie podał przyczyny zakończenia procesu.</string>
+    <string name="proc_exit_exit_self">Proces zakończył się sam.</string>
+    <string name="proc_exit_signaled">Proces zakończony sygnałem %1$d z nieznanego źródła.</string>
+    <string name="proc_exit_low_memory">Android zakończył proces z powodu braku pamięci.</string>
+    <string name="proc_exit_crash">Nieobsłużony wyjątek Java.</string>
+    <string name="proc_exit_crash_native">Awaria kodu natywnego.</string>
+    <string name="proc_exit_anr">Android zakończył proces, który nie odpowiadał.</string>
+    <string name="proc_exit_initialization_failure">Błąd inicjalizacji procesu.</string>
+    <string name="proc_exit_permission_change">Zmieniono uprawnienia aplikacji.</string>
+    <string name="proc_exit_excessive_resource_usage">Android zgłosił nadmierne użycie zasobów.</string>
+    <string name="proc_exit_user_requested">Android zgłosił zatrzymanie na żądanie użytkownika.</string>
+    <string name="proc_exit_user_stopped">Zatrzymano profil użytkownika.</string>
+    <string name="proc_exit_dependency_died">Zakończył się wymagany proces.</string>
+    <string name="proc_exit_other">Android wskazał inną przyczynę bez szczegółów.</string>
+    <string name="proc_exit_freezer">Android zakończył proces w związku z zamrażaniem aplikacji.</string>
+    <string name="proc_exit_package_state_change">Zmieniono stan pakietu lub składnika.</string>
+    <string name="proc_exit_package_updated">Android zaktualizował aplikację.</string>
+    <string name="proc_exit_none">Brak danych o poprzednim zakończeniu procesu.</string>
+    <string name="proc_exit_restart">Wykryto ponowne uruchomienie. Przyczyna zamknięcia nieznana.</string>
+    <string name="proc_exit_local">Launcher zarejestrował nieobsłużony wyjątek.</string>
+    <string name="proc_exit_oom">Nie udało się przydzielić pamięci w aplikacji.</string>
+    <string name="proc_exit_unlinked">Osobne zdarzenie Androida bez powiązania z uruchomieniem.</string>
+    <string name="proc_exit_probable">Prawdopodobne powiązanie.</string>
+    <string name="proc_exit_exact">Uruchomienie rozpoznane jednoznacznie.</string>
+    <string name="proc_exit_conflict">Dane sprzeczne. Zachowano oba wpisy.</string>
+    <string name="proc_exit_update_hint">Ta wersja Androida może tak oznaczać aktualizację.</string>
+    <string name="proc_exit_memory_hint">Brak pamięci możliwy, niepotwierdzony.</string>
+    <string name="proc_exit_no_sample">brak pomiaru</string>
+    <string name="proc_exit_unavailable">Ta wersja Androida nie udostępnia historii zakończeń.</string>
+    <string name="proc_exit_pending">Oczekiwanie na Androida.</string>
+    <string name="proc_exit_empty">Android nie przekazał pasującego wpisu.</string>
+    <string name="proc_exit_denied">Android odmówił dostępu do historii.</string>
+    <string name="proc_exit_error">Nie udało się odczytać historii Androida.</string>
+</resources>

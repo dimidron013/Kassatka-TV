@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_weather_scene">Krajobraz według pogody</string>
+    <string name="control_reflection">Odbicie wybranego kafelka</string>
+    <string name="control_highlight">Wyróżnij ostatnio używane wejście</string>
+    <string name="control_updates">Automatycznie sprawdzaj aktualizacje</string>
+    <string name="control_rotation">Zmiana przy uruchomieniu</string>
+    <string name="control_volume">Głośność wygaszacza</string>
+    <string name="control_news">Powiadamiaj o nowych wygaszaczach</string>
+    <string name="control_hold">Przytrzymanie klawiszy głośności</string>
+    <string name="control_home_system">Ekran systemowy</string>
+    <string name="control_home_app">Uruchom aplikację</string>
+    <string name="control_delay">Uruchom po</string>
+    <string name="control_no_signal">Brak sygnału</string>
+    <string name="control_read_only">Tylko do odczytu</string>
+    <string name="control_new">Nowe %1$d</string>
+</resources>

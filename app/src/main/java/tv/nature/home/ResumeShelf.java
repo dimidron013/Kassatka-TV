@@ -7,7 +7,6 @@ import android.widget.Toast;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 
 /** Occupies the existing space above the apps without moving the dock. */
 final class ResumeShelf extends FrameLayout {
+    private static final long PREVIEW_FADE_MS=125L;
     private static final int[] DEMO_ART = {R.drawable.weather_cloud_day, R.drawable.weather_rain_night,
             R.drawable.weather_snow, R.drawable.ocean_sunset};
     private final ExecutorService worker = IdleWorkers.pool(1);
@@ -82,7 +82,7 @@ final class ResumeShelf extends FrameLayout {
                 if (generation!=shelf || !tile.isShown() || !tile.hasFocus() || !tile.hasWindowFocus()
                         || !WatchNext.granted(app)) return;
                 if (player!=null) try {
-                    getContext().startActivity(player);
+                    dispatch(player);
                     return;
                 } catch (RuntimeException unavailable) { }
                 Toast.makeText(app,UiLanguage.text(R.string.ui_direct_launch_unavailable_opening_lampa,"Прямой запуск недоступен. Открываем Lampa"),Toast.LENGTH_SHORT).show();
@@ -251,10 +251,27 @@ final class ResumeShelf extends FrameLayout {
         hint=null;
         View panel=getChildAt(getChildCount()-1);
         panel.animate().cancel();
-        if (animate) panel.animate().alpha(0f).translationY(dp(6)).setDuration(125)
-                .withEndAction(()->removeView(panel)).start();
+        if (animate && android.animation.ValueAnimator.areAnimatorsEnabled())
+            panel.animate().alpha(0f).translationY(dp(6)).setDuration(PREVIEW_FADE_MS)
+                    .withEndAction(()->{
+                        // The preview occupies a fixed spacer. Keep its now transparent
+                        // view out of input and defer the layout pass past the focus zoom.
+                        panel.setVisibility(INVISIBLE);
+                        ui.postDelayed(()->{
+                            if (panel.getParent()==this) removeView(panel);
+                        },TvMotion.FOCUS_MS-PREVIEW_FADE_MS+48L);
+                    }).start();
         else removeView(panel);
         return true;
+    }
+
+    private void dispatch(android.content.Intent intent) {
+        ExitContext.begin("launch");
+        boolean sent=false;
+        try {
+            getContext().startActivity(intent);
+            sent=true;
+        } finally {ExitContext.sent("launch",sent);}
     }
 
     void restoreFocus() {
@@ -272,6 +289,7 @@ final class ResumeShelf extends FrameLayout {
         loading=false;
         View previous = caller;
         caller = null;
+        ExitContext.screen("home");
         selectedCard = null;
         removeAllViews();
         previous.requestFocusFromTouch();
@@ -286,6 +304,9 @@ final class ResumeShelf extends FrameLayout {
         if (caller!=null) return false;
         if (owner!=null && previous==owner) {
             caller=previous;
+            ExitContext.screen("resume");
+            // Focused cards can grow beyond the bounds of the preview texture.
+            ((View)contextRow.getParent()).setLayerType(LAYER_TYPE_NONE,null);
             contextRow.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
             hint.setText(items.isEmpty() ? aboveLabel() : UiLanguage.text(R.string.ui_main_shelf,"↑  Общая полка"));
             if (!contextRow.getChildAt(0).requestFocusFromTouch()) dismiss();
@@ -310,6 +331,7 @@ final class ResumeShelf extends FrameLayout {
         if (items.isEmpty()) return false;
         clearPreview(false);
         caller = previous;
+        ExitContext.screen("resume");
         return render(items,selection);
     }
 
@@ -356,14 +378,26 @@ final class ResumeShelf extends FrameLayout {
             contextRow=row;
             row.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         }
+        boolean hasProgress=false;
+        for (int i=first; i<end; i++) {
+            if (entries.get(i).percent>0) {
+                hasProgress=true;
+                break;
+            }
+        }
         for (int i=first; i<end; i++) {
             LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0,dp(111),1);
             cell.setMargins(dp(4),0,dp(4),0);
-            row.addView(card(entries.get(i),i,request,first,end,nextSection,contextual),cell);
+            row.addView(card(entries.get(i),i,request,first,end,nextSection,contextual,hasProgress),cell);
         }
         // Keep one-item and partial rows at the same width as a full shelf.
         row.setWeightSum(4f);
         if (contextual) {
+            // Reuse the small, already composed strip during the fade out. Do not
+            // build a new layer on the frame that handles the next D-pad press.
+            if (isHardwareAccelerated() && getWidth()>0 && getWidth()<=2048
+                    && (long)getWidth()*dp(176)<=800_000L)
+                panel.setLayerType(LAYER_TYPE_HARDWARE,null);
             panel.setAlpha(0f);
             panel.setTranslationY(dp(8));
             panel.animate().alpha(1f).translationY(0).setDuration(210).start();
@@ -376,7 +410,7 @@ final class ResumeShelf extends FrameLayout {
         return true;
     }
 
-    private FrameLayout card(WatchNext.Item item, int index, int request,int first,int end,int nextSection,boolean contextual) {
+    private FrameLayout card(WatchNext.Item item, int index, int request,int first,int end,int nextSection,boolean contextual,boolean hasProgress) {
         FrameLayout tile = new FrameLayout(getContext());
         tile.setFocusable(true);
         tile.setFocusableInTouchMode(true);
@@ -385,25 +419,26 @@ final class ResumeShelf extends FrameLayout {
         String left=item.percent>0 ? item.minutesLeft+(" " + UiLanguage.text(R.string.ui_min,"мин")) : "";
         tile.setContentDescription(item.name + (left.isEmpty() ? "" : (UiLanguage.text(R.string.ui_remaining,", осталось") + " ")+left) + (UiLanguage.text(R.string.ui_open,". Открыть") + " ")+item.source);
         GradientDrawable edge = new GradientDrawable();
-        int stroke = dp(2);
+        int line = dp(2);
+        int stroke = line + Math.max(1, dp(1));
         edge.setColor(Color.TRANSPARENT);
-        edge.setCornerRadius(dp(10) + stroke);
+        edge.setCornerRadius(dp(10) + stroke - line / 2f);
         tile.setBackground(edge);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setColor(0xFF162839);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF28505B,0xFF162B40,0xFF122034});
         FrameLayout scene = new TileSurface(getContext(), dp(10), fill);
         LayoutParams inset = new LayoutParams(-1,-1);
         inset.setMargins(stroke,stroke,stroke,stroke);
         tile.addView(scene,inset);
         ImageView art = new ImageView(getContext());
-        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         scene.addView(art,new LayoutParams(-1,-1));
         EmbyServer remote = server;
         boolean system = watch!=null;
         ImageView badge = new ImageView(getContext());
         if (system) {
             badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            badge.setBackgroundColor(0x9A091524);
+            badge.setBackground(SoftLight.plate(getContext(),0xB307121E,6));
+            badge.setVisibility(INVISIBLE);
             badge.setPadding(dp(2),dp(2),dp(2),dp(2));
             LayoutParams icon = new LayoutParams(dp(23),dp(23),Gravity.TOP|Gravity.END);
             icon.setMargins(0,dp(6),dp(6),0);
@@ -411,9 +446,16 @@ final class ResumeShelf extends FrameLayout {
         }
         int epoch=artwork.epoch();
         Bitmap icon=system ? artwork.get(item.pkg) : null;
-        if(icon!=null) badge.setImageBitmap(icon);
+        if(icon!=null) {
+            badge.setImageBitmap(icon);
+            badge.setVisibility(VISIBLE);
+        }
         Bitmap known=artwork.get(item.artKey);
         if(known!=null) showArtwork(art,item,known);
+        else {
+            art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            art.setImageResource(R.drawable.shelf_placeholder);
+        }
         if(known==null || (system && icon==null)) (system ? images : worker).execute(() -> {
             if (request != artEpoch) return;
             if (system && icon==null) try {
@@ -423,6 +465,7 @@ final class ResumeShelf extends FrameLayout {
                     if(request!=artEpoch) return;
                     artwork.put(epoch,item.pkg,logo);
                     badge.setImageBitmap(logo);
+                    if (logo!=null) badge.setVisibility(VISIBLE);
                 });
             } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
             if(known!=null || request!=artEpoch) return;
@@ -446,8 +489,11 @@ final class ResumeShelf extends FrameLayout {
         LinearLayout details = new LinearLayout(getContext());
         details.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 contextual ? new int[]{0x00040C17,0x08040C17,0x70040C17,0xDC040C17,0xF5040C17,0xFA040C17}
-                        : new int[]{0x05031320,0x5003111C,0xF0040C17}));
-        details.setPadding(dp(11),dp(8),dp(11),dp(10));
+                        : new int[]{0x0007121E,0x1207121E,0x97050E19,0xE7050E19,0xF5050E19}));
+        // Align captions only within the visible page, including cards with no known position.
+        int barHeight=dp(3),barGap=dp(7);
+        int reserve=hasProgress && item.percent<=0 ? barHeight+barGap : 0;
+        details.setPadding(dp(11),dp(8),dp(11),dp(10)+reserve);
         details.setOrientation(LinearLayout.VERTICAL);
         details.setGravity(Gravity.BOTTOM);
         details.addView(label(item.name,16,true));
@@ -456,21 +502,23 @@ final class ResumeShelf extends FrameLayout {
                 : system ? item.source+(left.isEmpty() ? "" : ("  " + UiLanguage.text(R.string.ui_left,"·  осталось") + " ")+left) : (UiLanguage.text(R.string.ui_remaining_174,"Осталось") + " ")+left;
         TextView subtitle = label(info,12,false);
         details.addView(subtitle);
-        LinearLayout track = new LinearLayout(getContext());
-        track.setBackgroundColor(0x55FFFFFF);
-        track.setWeightSum(100);
-        View progress = new View(getContext());
-        progress.setBackgroundColor(0xFF6CE7DC);
-        track.addView(progress,new LinearLayout.LayoutParams(0,-1,item.percent));
-        LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(-1,dp(3));
-        bar.topMargin=dp(7);
-        if (item.percent>0) details.addView(track,bar);
+        if (item.percent>0) {
+            LinearLayout track = new LinearLayout(getContext());
+            track.setBackground(SoftLight.plate(getContext(),0x55D4E1F0,2));
+            track.setWeightSum(100);
+            View progress = new View(getContext());
+            progress.setBackground(SoftLight.plate(getContext(),SoftLight.MINT,2));
+            track.addView(progress,new LinearLayout.LayoutParams(0,-1,item.percent));
+            LinearLayout.LayoutParams bar = new LinearLayout.LayoutParams(-1,barHeight);
+            bar.topMargin=barGap;
+            details.addView(track,bar);
+        }
         scene.addView(details,new LayoutParams(-1,-1));
         Runnable manual=()->{
             if (system) {
                 try {
                     if (WatchNext.granted(getContext()) && WatchNext.resolves(getContext(),item.open)) {
-                        getContext().startActivity(item.open);
+                        dispatch(item.open);
                         return;
                     }
                 } catch (RuntimeException unavailable) { }
@@ -479,7 +527,7 @@ final class ResumeShelf extends FrameLayout {
             }
             if (remote!=null) {
                 try {
-                    getContext().startActivity(item.open);
+                    dispatch(item.open);
                     return;
                 } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
                     android.widget.Toast.makeText(getContext(),UiLanguage.text(R.string.ui_direct_launch_unavailable,"Прямое открытие недоступно"),
@@ -505,7 +553,8 @@ final class ResumeShelf extends FrameLayout {
                 if (!contextual) selection=index;
                 selectedCard=v;
             }
-            edge.setColor(focused ? Color.WHITE : Color.TRANSPARENT);
+            edge.setColor(focused ? SoftLight.INK : Color.TRANSPARENT);
+            edge.setStroke(line,focused ? Color.WHITE : Color.TRANSPARENT);
             float scale=focused ? 1.035f : 1f;
             v.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
             subtitle.setText(focused && !system ? left+("  " + UiLanguage.text(R.string.ui_open_emby,"·  Открыть Emby")) : info);
@@ -558,6 +607,7 @@ final class ResumeShelf extends FrameLayout {
             art.setPadding(dp(6),dp(6),dp(6),dp(51));
         } else if (EmbyResume.CLIENT.equals(item.pkg) && bitmap.getWidth()<bitmap.getHeight())
             art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        else art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.setImageBitmap(bitmap);
     }
 
@@ -565,9 +615,9 @@ final class ResumeShelf extends FrameLayout {
         TextView label = new TextView(getContext());
         label.setText(text);
         label.setTextSize(size);
-        label.setTextColor(bold ? Color.WHITE : 0xFFE2F1FF);
+        label.setTextColor(bold ? SoftLight.TEXT : SoftLight.SOFT);
         label.setShadowLayer(dp(4),0,dp(1),Color.BLACK);
-        if (bold) label.setTypeface(Typeface.DEFAULT_BOLD);
+        SoftLight.type(label,bold ? 650 : 500);
         label.setSingleLine(true);
         label.setEllipsize(TextUtils.TruncateAt.END);
         return label;

@@ -153,6 +153,7 @@ public class RemoteKeyService extends AccessibilityService {
         scheduleScreensaver();
         Log.i("NatureTVKey", "connected flags=" + info.flags
                 + " timerCompanion=" + hasTimerCompanion);
+        ExitContext.service(true);
         DiagnosticLog.add(this, "Service connected; manufacturer=" + Build.MANUFACTURER
                 + "; companion=" + hasTimerCompanion + "; homePackages="
                 + stockHomePackages.size());
@@ -209,6 +210,7 @@ public class RemoteKeyService extends AccessibilityService {
                 && SystemClock.elapsedRealtime() - lastStockRedirectAt > 5000L) {
             lastStockRedirectAt = SystemClock.elapsedRealtime();
             DiagnosticLog.add(this, "Stock Home appeared: " + pkg);
+            ExitContext.stock();
             ui.postDelayed(this::openHome, 100);
         }
         if (!hasTimerCompanion && "com.google.android.apps.tv.launcherx".equals(pkg)
@@ -243,6 +245,7 @@ public class RemoteKeyService extends AccessibilityService {
         if (currentService.get() == this) {
             currentService=new WeakReference<>(null);
             DiagnosticLog.add(this,"Service disconnected");
+            ExitContext.service(false);
         }
         if (screenReceiverRegistered) {
             try { unregisterReceiver(screenReceiver); } catch (RuntimeException ignored) { }
@@ -456,6 +459,15 @@ public class RemoteKeyService extends AccessibilityService {
         }
     }
 
+    private void dispatchApp(Intent intent) {
+        ExitContext.begin("launch");
+        boolean sent=false;
+        try {
+            startActivity(intent);
+            sent=true;
+        } finally {ExitContext.sent("launch",sent);}
+    }
+
     private void openApp(String pkg) {
         try {
             Intent launch = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
@@ -465,7 +477,7 @@ public class RemoteKeyService extends AccessibilityService {
                 return;
             }
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            startActivity(launch);
+            dispatchApp(launch);
         } catch (RuntimeException error) {
             Log.w("NatureTVKey", "Assigned app launch failed for " + pkg, error);
             Toast.makeText(this, UiLanguage.text(R.string.ui_cannot_open_app,"Не удалось открыть приложение"), Toast.LENGTH_SHORT).show();
@@ -473,6 +485,7 @@ public class RemoteKeyService extends AccessibilityService {
     }
 
     private void openHome() {
+        ExitContext.begin("home");
         try {
             Intent home = new Intent(Intent.ACTION_MAIN);
             home.addCategory(Intent.CATEGORY_HOME);
@@ -482,9 +495,11 @@ public class RemoteKeyService extends AccessibilityService {
                     | Intent.FLAG_ACTIVITY_NO_ANIMATION);
             Log.d("NatureTVKey", "Home request noWindowAnimation");
             startActivity(home);
+            ExitContext.sent("home",true);
             Log.i("NatureTVKey", "Home opened Kassatka-TV as HOME task");
         } catch (RuntimeException error) {
             Log.w("NatureTVKey", "Home launch failed", error);
+            ExitContext.sent("home",false);
             DiagnosticLog.add(this, "Home failed: " + error.getClass().getSimpleName());
         }
     }
@@ -560,7 +575,7 @@ public class RemoteKeyService extends AccessibilityService {
                 return;
             }
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            startActivity(launch);
+            dispatchApp(launch);
             Log.i("NatureTVKey", "Haier shortcut " + code + " opened " + pkg);
         } catch (RuntimeException error) {
             Log.w("NatureTVKey", "Haier shortcut failed for " + pkg, error);

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Ordner</string>
+    <string name="iptv_folder_all">Alle Favoriten</string>
+    <string name="iptv_folder_new">Ordner erstellen</string>
+    <string name="iptv_folder_name">Ordnername</string>
+    <string name="iptv_folder_invalid">Anderen Ordnernamen wählen</string>
+    <string name="iptv_folder_rename">Umbenennen</string>
+    <string name="iptv_folder_remove">Aus Ordner entfernen</string>
+    <string name="iptv_folder_add">Zum Ordner hinzufügen</string>
+    <string name="iptv_folder_channels">Senderreihenfolge</string>
+    <string name="iptv_folder_pick">Sender zum Verschieben wählen</string>
+    <string name="iptv_folder_delete">Ordner löschen? Sender bleiben in den Favoriten.</string>
+    <string name="iptv_folder_empty">Leerer Ordner. Sender über Ordner in der Senderliste hinzufügen.</string>
+    <string name="iptv_folder_hint">Ordner wählen oder erstellen</string>
+    <string name="iptv_folder_move">↑ ↓ Verschieben · OK Speichern · Zurück Abbrechen</string>
+    <string name="iptv_folder_unstar">Stern entfernen? Der Sender verschwindet aus allen Ordnern (%1$d).</string>
+    <string name="iptv_folder_unmark">Aus Favoriten entfernen</string>
+    <string name="iptv_grid_available">Verfügbar</string>
+    <string name="iptv_grid_from_start">Von Anfang an ansehen</string>
+    <string name="iptv_grid_replay">Wiederholung</string>
+    <string name="iptv_grid_depth">Wiederholung · %1$d T.</string>
+    <string name="iptv_folder_member_count">Kanal im Ordner · insgesamt %1$s</string>
+</resources>

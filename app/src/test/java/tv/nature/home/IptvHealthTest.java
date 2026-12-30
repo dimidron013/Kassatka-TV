@@ -99,6 +99,59 @@ public class IptvHealthTest {
         assertEquals(c.getString(R.string.iptv_network),IptvHealth.failure(new IptvDataSource.HttpFailure(-1)).text(c));
     }
 
+    @Test public void httpDetailsDistinguishUnavailableResourcesFromTemporaryErrors() {
+        Application c=RuntimeEnvironment.getApplication();
+        for (int[] row:new int[][] {
+                {401,R.string.iptv_auth_required,R.string.iptv_hint_access},
+                {404,R.string.iptv_not_found,R.string.iptv_hint_refresh},
+                {410,R.string.iptv_removed,R.string.iptv_hint_refresh},
+                {451,R.string.iptv_legal_limit,R.string.iptv_hint_access},
+                {408,R.string.iptv_timeout,R.string.iptv_hint_later},
+                {504,R.string.iptv_timeout,R.string.iptv_hint_later}}) {
+            IptvHealth.Result r=IptvHealth.failure(new IptvDataSource.HttpFailure(row[0]));
+            assertEquals(c.getString(R.string.iptv_http_detail,c.getString(row[1]),row[0]),r.text(c));
+            assertEquals(row[2],r.hint());
+        }
+    }
+
+    @Test public void decoderErrorsAreNotAllUnsupportedCodecs() {
+        Application c=RuntimeEnvironment.getApplication();
+        for (int[] row:new int[][] {
+                {PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,R.string.iptv_decoder_failed,R.string.iptv_hint_source},
+                {PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,R.string.iptv_decoder_failed,R.string.iptv_hint_later},
+                {PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,R.string.iptv_tv_limit,R.string.iptv_hint_source},
+                {PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,R.string.iptv_decoder,R.string.iptv_hint_source}}) {
+            IptvHealth.Result r=IptvHealth.failure(new PlaybackException(INDEX+"?secret",null,row[0]));
+            assertEquals(R.string.iptv_decoder,r.reason);
+            assertEquals(c.getString(row[1]),r.text(c));
+            assertEquals(row[2],r.hint("News [Geo-blocked] [Not 24/7]"));
+        }
+    }
+
+    @Test public void playlistLabelsAreHintsOnlyForMatchingFailures() throws Exception {
+        Application c=RuntimeEnvironment.getApplication();
+        List<IptvStore.Channel> channels=IptvParser.playlist(body("#EXTM3U\n"+
+                "#EXTINF:-1,News (720p) [Geo-blocked]\n"+BASE+"news\n"+
+                "#EXTINF:-1,Sports (1080p) [Not 24/7]\n"+BASE+"sport\n"),INDEX);
+        String region=channels.get(0).name,hours=channels.get(1).name;
+        assertEquals(c.getString(R.string.iptv_region_notice),IptvHealth.restriction(c,region));
+        assertEquals(c.getString(R.string.iptv_hours_notice),IptvHealth.restriction(c,hours));
+        assertEquals("",IptvHealth.restriction(c,"Geo-blocked News 24/7"));
+        assertEquals("",IptvHealth.restriction(c,INDEX+"?name=[Geo-blocked]"));
+        String both=IptvHealth.restriction(c,"secret [geo-blocked] [NOT 24/7]");
+        assertTrue(both.contains(c.getString(R.string.iptv_region_notice)));
+        assertTrue(both.contains(c.getString(R.string.iptv_hours_notice)));
+        assertFalse(both.contains("secret"));
+        IptvHealth.Result denied=IptvHealth.failure(new IptvDataSource.HttpFailure(403));
+        assertEquals(R.string.iptv_region_notice,denied.hint(region));
+        assertEquals(R.string.iptv_hint_access,denied.hint(hours));
+        assertEquals(R.string.iptv_hint_access,denied.hint("News"));
+        assertEquals(R.string.iptv_hours_notice,IptvHealth.failure(new SocketTimeoutException()).hint(hours));
+        assertEquals(R.string.iptv_hint_network,IptvHealth.failure(new UnknownHostException()).hint(hours));
+        assertEquals(R.string.iptv_hint_later,IptvHealth.failure(new IptvDataSource.HttpFailure(429)).hint(region));
+        assertEquals(R.string.iptv_hint_refresh,IptvHealth.failure(new IptvDataSource.HttpFailure(410)).hint(hours));
+    }
+
     @Test public void checksRelativeHlsAndOneByteWithoutRequestingKeys() {
         List<String> visited=new ArrayList<>();
         ByteArrayInputStream segment=new ByteArrayInputStream(new byte[512]);

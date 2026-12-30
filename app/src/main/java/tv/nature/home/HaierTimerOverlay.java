@@ -65,6 +65,7 @@ final class HaierTimerOverlay {
         controls = new ControlCenter(root, true, this::hide);
         panel.setBackgroundResource(R.drawable.bg_glass_card);
         panel.getLayoutParams().width = dp(430);
+        TimerLook.panel(root);
         int[] ids = {R.id.btnTurnOnTv, R.id.btnRivendell, R.id.btnWatchRivendell,
                 R.id.btnTurnOffTv, R.id.btnSleepTimer, R.id.btnStockTimers,
                 R.id.btnInputs};
@@ -75,10 +76,8 @@ final class HaierTimerOverlay {
         }
         ((TextView) root.findViewById(R.id.labelStockTimers)).setText(UiLanguage.text(R.string.ui_haier_timers,"Штатные таймеры Haier"));
         ((TextView) root.findViewById(R.id.labelSleepTimer)).setText(UiLanguage.text(R.string.ui_scheduled_shutdown,"Выключить по времени"));
-        ((TextView) root.findViewById(R.id.valueTurnOnTv)).setText(label(
-                "tv_timer_power_on_time_type_entry_values", "tv_timer_power_on_timer_values"));
-        ((TextView) root.findViewById(R.id.valueTurnOffTv)).setText(label(
-                "tv_timer_power_off_time_type_entry_values", "tv_timer_power_off_timer_values"));
+        clock(R.id.valueTurnOnTv,"tv_timer_power_on_time_type_entry_values","tv_timer_power_on_timer_values");
+        clock(R.id.valueTurnOffTv,"tv_timer_power_off_time_type_entry_values","tv_timer_power_off_timer_values");
         updateVideoValues();
         ((TextView) root.findViewById(R.id.valueSleepTimer)).setText(UiLanguage.text(R.string.ui_set_up,"Настроить"));
         selected = sleep ? 4 : 0;
@@ -178,14 +177,14 @@ final class HaierTimerOverlay {
         TextView title = inputText(UiLanguage.text(R.string.ui_inputs,"Входы"), 30, Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 service.getResources().getDimension(R.dimen.glass_menu_title_text));
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        SoftLight.type(title,700);
         inputsCard.addView(title);
         TextView subtitle = inputText(UiLanguage.text(R.string.ui_tv_hdmi_inputs,"HDMI этого телевизора"), 14, 0xFFD4E3F3);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
         subtitleParams.topMargin = dp(3);
         subtitleParams.bottomMargin = dp(18);
         inputsCard.addView(subtitle, subtitleParams);
-        inputsScroll = new ScrollView(service);
+        inputsScroll = new EdgeScrollView(service);
         inputsScroll.setVerticalScrollBarEnabled(false);
         LinearLayout list = new LinearLayout(service);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -215,11 +214,9 @@ final class HaierTimerOverlay {
                 service.getResources().getDimension(R.dimen.glass_menu_row_text));
         row.setGravity(index==hdmiInputs.size() ? Gravity.CENTER : Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), 0, dp(16), 0);
-        row.setSingleLine(true);
-        row.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        row.setMinHeight(service.getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
         row.setOnClickListener(v -> { selectedInput = index; selectInput(); });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
-                service.getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = service.getResources().getDimensionPixelSize(
                 R.dimen.glass_menu_row_gap);
         parent.addView(row, params);
@@ -230,6 +227,7 @@ final class HaierTimerOverlay {
         TextView text = new TextView(service);
         text.setText(value);
         text.setTextSize(size);
+        SoftLight.type(text,550);
         text.setTextColor(color);
         return text;
     }
@@ -250,14 +248,9 @@ final class HaierTimerOverlay {
 
     private void updateInputFocus() {
         for (int i = 0; i < inputRows.size(); i++)
-            inputRows.get(i).setBackgroundResource(i == selectedInput
-                    ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle);
+            SoftLight.choice(inputRows.get(i),i==selectedInput);
         if (selectedInput < hdmiInputs.size() && inputsScroll != null) {
-            TextView target = inputRows.get(selectedInput);
-            inputsScroll.post(() -> {
-                if (inputsScroll != null)
-                    inputsScroll.smoothScrollTo(0, Math.max(0, target.getTop() - dp(100)));
-            });
+            reveal(inputsScroll, inputRows.get(selectedInput));
         }
     }
 
@@ -313,18 +306,17 @@ final class HaierTimerOverlay {
         if (root == null) return;
         closeChoices();
         choiceCard = new LinearLayout(service);
+        updateFocus();
         choiceCard.setOrientation(LinearLayout.VERTICAL);
         choiceCard.setPadding(dp(18), dp(18), dp(18), dp(14));
         choiceCard.setBackgroundResource(R.drawable.bg_glass_popup);
         TextView heading = new TextView(service);
         heading.setText(UiLanguage.text(R.string.ui_alarm_volume,"Громкость будильника"));
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(26);
-        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        TimerLook.heading(heading);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
         hp.bottomMargin = dp(14);
         choiceCard.addView(heading, hp);
-        choiceScroll = new ScrollView(service);
+        choiceScroll = new EdgeScrollView(service);
         choiceScroll.setVerticalScrollBarEnabled(false);
         LinearLayout list = new LinearLayout(service);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -333,36 +325,39 @@ final class HaierTimerOverlay {
             final int index = i;
             TextView row = new TextView(service);
             row.setText(VOLUMES[i] == 0 ? UiLanguage.text(R.string.ui_off_64,"Выкл") : VOLUMES[i] + "%");
+            SoftLight.type(row,550);
             row.setTextColor(Color.WHITE);
             row.setTextSize(15);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(16), 0, dp(16), 0);
             row.setOnClickListener(v -> { selectedChoice = index; selectChoice(); });
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(46));
+            TimerLook.level(row,VOLUMES[i]);
+            row.setMinHeight(dp(46));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
             rp.bottomMargin = dp(8);
             list.addView(row, rp);
             choiceRows[i] = row;
         }
         choiceScroll.addView(list);
-        choiceCard.addView(choiceScroll, new LinearLayout.LayoutParams(-1, dp(270)));
+        choiceCard.addView(choiceScroll, new LinearLayout.LayoutParams(-1, dp(270), 1));
         TextView back = new TextView(service);
         back.setText(UiLanguage.text(R.string.ui_back,"Назад"));
+        SoftLight.type(back,550);
         back.setTextColor(Color.WHITE);
         back.setTextSize(14);
         back.setGravity(Gravity.CENTER);
         back.setOnClickListener(v -> closeChoices());
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(100), dp(38));
+        back.setMinHeight(dp(38));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(100), -2);
         bp.gravity = Gravity.END;
         bp.topMargin = dp(9);
         choiceCard.addView(back, bp);
         choiceRows[VOLUMES.length] = back;
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(370), -2,
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        cp.rightMargin = dp(18);
-        root.addView(choiceCard, cp);
+        TimerLook.place(root,panel,choiceCard);
         selectedChoice = 0;
         for (int i = 0; i < VOLUMES.length; i++)
             if (VOLUMES[i] == savedVolume()) selectedChoice = i;
+        TimerLook.checked(choiceRows[selectedChoice]);
         updateChoiceFocus();
     }
 
@@ -374,16 +369,18 @@ final class HaierTimerOverlay {
     private void updateChoiceFocus() {
         if (choiceRows == null) return;
         for (int i = 0; i < choiceRows.length; i++)
-            choiceRows[i].setBackgroundResource(i == selectedChoice
-                    ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle);
+            SoftLight.choice(choiceRows[i],i==selectedChoice);
         if (selectedChoice < VOLUMES.length) {
-            int target = selectedChoice;
-            choiceScroll.post(() -> {
-                if (choiceScroll != null && choiceRows != null)
-                    choiceScroll.smoothScrollTo(0,
-                            Math.max(0, choiceRows[target].getTop() - dp(100)));
-            });
+            reveal(choiceScroll, choiceRows[selectedChoice]);
         }
+    }
+
+    private void reveal(ScrollView scroll, View target) {
+        scroll.post(() -> {
+            if (scroll != inputsScroll && scroll != choiceScroll) return;
+            int inset = Math.min(dp(100), Math.max(0, scroll.getHeight() - target.getHeight()));
+            scroll.smoothScrollTo(0, Math.max(0, target.getTop() - inset));
+        });
     }
 
     private void selectChoice() {
@@ -399,10 +396,24 @@ final class HaierTimerOverlay {
     }
 
     private void closeChoices() {
-        if (choiceCard != null && root != null) root.removeView(choiceCard);
+        boolean restore = choiceCard != null && root != null;
+        if (restore) {
+            root.removeView(choiceCard);
+            panel.setVisibility(View.VISIBLE);
+        }
         choiceCard = null;
         choiceScroll = null;
         choiceRows = null;
+        if (restore && showing) updateFocus();
+    }
+
+    private void clock(int id,String modeKey,String timeKey) {
+        String text=label(modeKey,timeKey);
+        TimerLook.clock(root.findViewById(id),text,validClock(text));
+    }
+
+    private static boolean validClock(String time) {
+        return time != null && time.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]");
     }
 
     private String label(String modeKey, String timeKey) {
@@ -410,7 +421,7 @@ final class HaierTimerOverlay {
             int mode = Settings.Global.getInt(service.getContentResolver(), modeKey, 0);
             if (mode == 0) return UiLanguage.text(R.string.ui_off_64,"Выкл");
             String time = Settings.Global.getString(service.getContentResolver(), timeKey);
-            return time != null && time.matches("[0-9]{2}:[0-9]{2}") ? time : UiLanguage.text(R.string.ui_on,"Вкл");
+            return validClock(time) ? time : UiLanguage.text(R.string.ui_on,"Вкл");
         } catch (RuntimeException error) {
             return "—";
         }
@@ -420,12 +431,12 @@ final class HaierTimerOverlay {
         for (int i = 0; i < rows.length; i++) {
             View row = rows[i];
             if (row == null) continue;
-            boolean focused = i == selected;
+            boolean focused = choiceCard == null && i == selected;
             row.setActivated(focused);
-            row.setBackgroundResource(focused ? R.drawable.timer_overlay_focus
+            if (choiceCard!=null && i==selected)
+                row.setBackground(SoftLight.plate(root.getContext(),0x1689e7da,10));
+            else row.setBackgroundResource(focused ? R.drawable.timer_overlay_focus
                     : R.drawable.timer_overlay_idle);
-            row.animate().scaleX(focused ? 1.02f : 1f)
-                    .scaleY(focused ? 1.02f : 1f).setDuration(140).start();
         }
         ScrollView scroll = root == null ? null : root.findViewById(R.id.timerItemsScroll);
         if (scroll != null) {

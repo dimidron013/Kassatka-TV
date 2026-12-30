@@ -1,6 +1,6 @@
 <resources>
     <string name="iptv_refreshing">Senderliste wird aktualisiert…</string>
-    <string name="iptv_quick_favorites">★ Favoriten</string>
+    <string name="iptv_quick_favorites">Favoriten</string>
     <string name="iptv_hls_title">M3U8-Sender</string>
     <string name="iptv_hls_hint">Ein einzelner Sender. Geben Sie einen Namen ein, um ihn als Favoriten hinzuzufügen und die aktuelle Liste zu behalten.</string>
     <string name="iptv_hls_name">Sendername</string>
@@ -9,5 +9,10 @@
     <string name="iptv_hls_url_hint">M3U-Playlist oder einzelner M3U8-Sender. HTTPS verwenden, bei lokaler IP-Adresse auch HTTP.</string>
     <string name="iptv_hls_file_hint">Dies ist eine Stream-Datei. Geben Sie den direkten M3U8-Link zum Sender ein.</string>
     <string name="iptv_hls_delete">Hinzugefügten Sender löschen?</string>
-    <string name="iptv_hls_replace">Eine neue Playlist ersetzt die bisherige. Ein einzelner M3U8-Sender wird zu den Favoriten hinzugefügt.</string>
+    <string name="iptv_hls_replace">Eine Playlist per Link oder Datei ersetzt die Hauptliste. Ein einzelner M3U8-Sender kommt zu den Favoriten.</string>
+    <string name="soft_address">Adresse</string>
+    <string name="soft_update_error">Aktualisierung fehlgeschlagen</string>
+    <string name="soft_selected">Ausgewählt</string>
+    <string name="soft_checking">Prüfung läuft…</string>
+    <string name="soft_channels">Sender</string>
 </resources>

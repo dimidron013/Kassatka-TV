@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Kassatka hatırlatıcıları</string>
+    <string name="iptv_remind_early">5 dakika önce hatırlat</string>
+    <string name="iptv_remind_start">Başlarken</string>
+    <string name="iptv_reminder_saved">Hatırlatıcı kaydedildi</string>
+    <string name="iptv_reminder_check">Saati kontrol edin</string>
+    <string name="iptv_reminders_empty">Henüz hatırlatıcı yok</string>
+    <string name="iptv_reminder_watch">İzle</string>
+</resources>

@@ -34,15 +34,16 @@ final class HomeSettingsHint extends FrameLayout {
         title.setText(R.string.ui_control_center);
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        SoftLight.type(title,700);
         title.setGravity(Gravity.CENTER_VERTICAL);
         title.setCompoundDrawablesWithIntrinsicBounds(R.drawable.quick_control, 0, 0, 0);
-        title.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(0xFFB4E6FF));
+        title.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(SoftLight.MINT));
         title.setCompoundDrawablePadding(dp(7));
         bubble.addView(title);
         TextView body = new TextView(getContext());
         body.setPadding(0, dp(6), 0, 0);
-        body.setTextColor(0xFFE6F2FF);
+        SoftLight.type(body,500);
+        body.setTextColor(SoftLight.SOFT);
         body.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         body.setText(getResources().getString(R.string.home_settings_hint,
                 getResources().getString(R.string.ui_all_kassatka_tv_settings)));

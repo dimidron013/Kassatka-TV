@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_grid">電視指南</string>
+    <string name="iptv_grid_search">搜尋</string>
+    <string name="iptv_grid_reminders">提醒</string>
+    <string name="iptv_grid_settings">XMLTV</string>
+    <string name="iptv_grid_gap">尚無節目</string>
+    <string name="iptv_grid_left">剩餘 %1$d 分鐘</string>
+    <string name="iptv_grid_watch">觀看頻道</string>
+    <string name="iptv_grid_remind">提醒我</string>
+    <string name="iptv_grid_details">詳細資訊</string>
+    <string name="iptv_grid_pages">頻道翻頁</string>
+    <string name="iptv_grid_days">所有日期</string>
+    <string name="iptv_grid_today">今天</string>
+    <string name="iptv_grid_tomorrow">明天</string>
+    <string name="iptv_grid_all">所有頻道</string>
+    <string name="iptv_grid_empty">找不到節目</string>
+    <string name="iptv_grid_past">已結束</string>
+    <string name="iptv_grid_next">即將播出</string>
+    <string name="iptv_grid_title">節目名稱</string>
+</resources>

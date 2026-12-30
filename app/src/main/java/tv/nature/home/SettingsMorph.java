@@ -10,7 +10,7 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 
 /** The button and the settings card share the same activity root on Android TV. */
 final class SettingsMorph {
-    static final int OPEN_MS=460, FOLD_MS=440;
+    static final int OPEN_MS=400, FOLD_MS=440;
     private static final AccelerateDecelerateInterpolator CURVE = new AccelerateDecelerateInterpolator();
     private final ViewGroup root;
     private final ViewGroup card;

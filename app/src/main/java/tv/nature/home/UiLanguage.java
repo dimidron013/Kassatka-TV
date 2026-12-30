@@ -68,7 +68,7 @@ final class UiLanguage {
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setPadding(Math.round(16*dp),0,Math.round(16*dp),0);
             row.setFocusable(true);
-            row.setBackgroundResource(R.drawable.selector_timer_item);
+            SoftLight.action(row);
             row.setOnClickListener(v->{
                 close.run();
                 if(old.equals(code)) return;
@@ -76,7 +76,8 @@ final class UiLanguage {
                 wrap(host.getApplicationContext());
                 host.recreate();
             });
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Math.round(46*dp));
+            row.setMinimumHeight(Math.round(46*dp));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
             lp.bottomMargin=Math.round(6*dp);
             list.addView(row,lp);
             if(selected) focus=row;

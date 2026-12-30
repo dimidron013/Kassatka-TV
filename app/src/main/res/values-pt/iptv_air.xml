@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_air_menu">Menu ao vivo</string>
+    <string name="iptv_more">Mais</string>
+    <string name="iptv_previous">Canal anterior</string>
+    <string name="iptv_recent">Recentes</string>
+    <string name="iptv_enter_number">Por número</string>
+    <string name="iptv_invalid_number">Não há canal com este número</string>
+    <string name="iptv_log_recent">Salvar histórico</string>
+    <string name="iptv_clear_recent">Limpar histórico</string>
+    <string name="iptv_remove_recent">Remover dos recentes</string>
+    <string name="iptv_back_to_live">Voltar ao vivo</string>
+</resources>

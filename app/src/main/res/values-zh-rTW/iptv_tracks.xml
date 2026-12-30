@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_tracks">音訊與字幕</string>
+    <string name="iptv_subtitles">字幕</string>
+    <string name="iptv_tracks_auto">自動</string>
+    <string name="iptv_subtitles_off">關閉</string>
+</resources>

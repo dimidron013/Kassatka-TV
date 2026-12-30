@@ -8,8 +8,8 @@ android {
         applicationId 'tv.nature.home'
         minSdk 26
         targetSdk 34
-        versionCode 196
-        versionName '4.15'
+        versionCode 203
+        versionName '4.22'
         testInstrumentationRunner 'tv.nature.home.RegressionInstrumentation'
     }
     androidResources { noCompress 'mp4' }
@@ -46,6 +46,7 @@ android {
 dependencies {
     compileOnly 'androidx.annotation:annotation-jvm:1.9.1'
     implementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     testImplementation 'junit:junit:4.13.2'

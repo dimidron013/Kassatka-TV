@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">Add from phone</string>
+    <string name="iptv_phone_hint">Connect your phone to the same network as the TV. Scan the code and choose a public playlist. Enter private links on the TV.</string>
+    <string name="iptv_phone_help">If the phone cannot find the TV, check Wi-Fi client isolation. Enter a link on the TV or select a USB file.</string>
+    <string name="iptv_phone_public">New public playlist. Your existing sources will stay.</string>
+    <string name="iptv_phone_add">Add</string>
+    <string name="iptv_phone_reject">Reject</string>
+    <string name="iptv_phone_wait">Waiting for confirmation on the TV</string>
+    <string name="iptv_phone_saved">Playlist added</string>
+    <string name="iptv_phone_rejected">Request declined</string>
+    <string name="iptv_phone_expired">Session ended. Open a new code on the TV.</string>
+</resources>

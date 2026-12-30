@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">Ajouter depuis un téléphone</string>
+    <string name="iptv_phone_hint">Connectez le téléphone au réseau du téléviseur. Scannez le code et choisissez une liste publique. Saisissez les liens privés sur le téléviseur.</string>
+    <string name="iptv_phone_help">Si la TV est introuvable, vérifiez l’isolation Wi-Fi. Saisissez un lien sur la TV ou sélectionnez un fichier USB.</string>
+    <string name="iptv_phone_public">Nouvelle liste publique. Vos sources seront conservées.</string>
+    <string name="iptv_phone_add">Ajouter</string>
+    <string name="iptv_phone_reject">Refuser</string>
+    <string name="iptv_phone_wait">En attente de confirmation sur la TV</string>
+    <string name="iptv_phone_saved">Liste ajoutée</string>
+    <string name="iptv_phone_rejected">Demande refusée</string>
+    <string name="iptv_phone_expired">Session terminée. Affichez un nouveau code sur la TV.</string>
+</resources>

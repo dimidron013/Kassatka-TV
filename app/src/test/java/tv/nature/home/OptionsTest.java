@@ -221,6 +221,62 @@ public class OptionsTest {
         assertNull(getField(activity.panel,"importPlan"));
         controller.pause().stop().destroy();
     }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void longRemoteBindingWrapsAndSharesFocusWithBothLabels() {
+        String key="2:3:4:5";
+        RemoteButtonConfig.prefs(context).edit()
+            .putString("label_"+key,"Очень длинное название физической кнопки на телевизионном пульте")
+            .putString("action_"+key,"app:example.application.with.a.long.name.for.remote.assignment")
+            .apply();
+        var ctrl=Robolectric.buildActivity(RemoteButtonsActivity.class).setup();
+        try {
+            LinearLayout rows=getField(ctrl.get(),"rows");
+            LinearLayout binding=rows.findViewWithTag(key);
+            assertNotNull(binding);
+            View root=ctrl.get().findViewById(android.R.id.content);
+            root.measure(View.MeasureSpec.makeMeasureSpec(1920,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,1920,1080);
+            assertEquals(LinearLayout.VERTICAL,binding.getOrientation());
+            TextView physical=(TextView)binding.getChildAt(0);
+            TextView assigned=(TextView)binding.getChildAt(1);
+            assertTrue(physical.getBottom()<=assigned.getTop());
+            assertTrue(assigned.getBottom()<=binding.getHeight());
+            assertNotNull(assigned.getCompoundDrawablesRelative()[2]);
+            assertTrue(binding.requestFocusFromTouch());
+            assertEquals(SoftLight.INK,physical.getCurrentTextColor());
+            assertEquals(SoftLight.SUB_INK,assigned.getCurrentTextColor());
+            assertTrue(rows.getChildAt(0).requestFocusFromTouch());
+            assertEquals(SoftLight.TEXT,physical.getCurrentTextColor());
+            assertEquals(SoftLight.SOFT,assigned.getCurrentTextColor());
+        } finally {
+            ctrl.pause().stop().destroy();
+        }
+    }
+
+    @Test public void weatherWallpaperRotationCanReceiveAndLoseFocus() {
+        p.edit().putBoolean("auto_weather_wallpaper",true).apply();
+        var ctrl=Robolectric.buildActivity(WallpaperLibraryActivity.class).setup();
+        try {
+            var activity=ctrl.get();
+            LinearLayout rows=getField(activity,"rows");
+            TextView subtitle=getField(activity,"subtitle");
+            CharSequence hint=subtitle.getText();
+            View rotation=rows.getChildAt(2);
+            assertTrue(rotation.requestFocusFromTouch());
+            assertEquals(activity.getString(R.string.ui_turn_off_weather_scenes_to),subtitle.getText().toString());
+            assertTrue(rows.getChildAt(1).requestFocusFromTouch());
+            assertEquals(hint.toString(),subtitle.getText().toString());
+            assertTrue(p.getBoolean("auto_weather_wallpaper",false));
+            ScrollView scroll=(ScrollView)rows.getParent();
+            assertTrue(scroll.isVerticalScrollBarEnabled());
+            int gap=Math.round(8*activity.getResources().getDisplayMetrics().density);
+            assertTrue(scroll.getPaddingEnd()-scroll.getVerticalScrollbarWidth() >= gap);
+        } finally {
+            ctrl.pause().stop().destroy();
+        }
+    }
+
     @Test public void actualChooserAndCallbacks() {
         var ctrl=Robolectric.buildActivity(InputSourceActivity.class).setup();
         var activity=ctrl.get();
@@ -235,6 +291,7 @@ public class OptionsTest {
         assertNull(getField(activity,"tvView"));
         assertTrue(((TextView)rows.getChildAt(0)).getText().toString().contains("нет сигнала"));
         android.media.tv.TvView.TvInputCallback events=getField(activity,"videoEvents");
+        setField(activity,"lastButton",rows.getChildAt(1));
         setField(activity,"selectedInput","b");
         events.onVideoUnavailable("b",0);
         events.onVideoAvailable("a");
@@ -243,7 +300,18 @@ public class OptionsTest {
         events.onVideoAvailable("b");
         assertEquals(1,HdmiInputs.initial(context,ports));
         assertEquals(View.GONE,card.getVisibility());
+        assertEquals(View.GONE,((View)card.getParent()).getVisibility());
+        events.onDisconnected("a");
+        events.onVideoUnavailable("a",0);
+        assertEquals(View.GONE,((View)card.getParent()).getVisibility());
+        events.onVideoUnavailable("b",0);
+        assertEquals(View.VISIBLE,((View)card.getParent()).getVisibility());
+        assertSame(rows.getChildAt(1),rows.findFocus());
+        events.onVideoAvailable("b");
+        assertEquals(View.GONE,((View)card.getParent()).getVisibility());
         activity.onBackPressed();
+        assertEquals(View.VISIBLE,card.getVisibility());
+        assertEquals(View.VISIBLE,((View)card.getParent()).getVisibility());
         callInstanceMethod(activity,"showPorts",ClassParameter.from(List.class,ports),
                 ClassParameter.from(String.class,null));
         rows.getChildAt(1).requestFocusFromTouch();
@@ -252,6 +320,11 @@ public class OptionsTest {
         assertSame(rows.getChildAt(1),rows.findFocus());
         assertNull(getField(activity,"tvView"));
         assertNull(getField(activity,"selectedInput"));
+        setField(activity,"selectedInput","b");
+        events.onVideoAvailable("b");
+        events.onDisconnected("b");
+        assertNull(getField(activity,"selectedInput"));
+        assertEquals(View.VISIBLE,((View)card.getParent()).getVisibility());
         ctrl.pause().stop().destroy();
     }
 
@@ -458,11 +531,17 @@ public class OptionsTest {
             var ctrl=Robolectric.buildActivity(SettingsTestActivity.class).setup();
             LinearLayout rows=getField(ctrl.get().panel,"options");
             rows.getChildAt(0).performClick();
-            TextView toggle=(TextView)rows.getChildAt(rows.getChildCount()-2);
-            String label="Отражение выбранной плитки: ";
-            assertEquals(label+(enabled?"вкл":"выкл"),toggle.getText().toString());
+            LinearLayout toggle=(LinearLayout)rows.getChildAt(rows.getChildCount()-2);
+            TextView state=(TextView)toggle.getChildAt(1);
+            assertEquals("Отражение выбранной плитки",((TextView)toggle.getChildAt(0)).getText().toString());
+            assertEquals("",state.getText().toString());
+            assertTrue(toggle.createAccessibilityNodeInfo().isCheckable());
+            assertEquals(enabled,toggle.createAccessibilityNodeInfo().isChecked());
+            assertNotNull(state.getCompoundDrawablesRelative()[2]);
             toggle.performClick();
-            assertEquals(label+(enabled?"выкл":"вкл"),toggle.getText().toString());
+            assertEquals("",state.getText().toString());
+            assertNotNull(state.getCompoundDrawablesRelative()[2]);
+            assertEquals(!enabled,toggle.createAccessibilityNodeInfo().isChecked());
             assertEquals(!enabled,p.getBoolean("tile_reflection",enabled));
             ctrl.pause().stop().destroy();
         }

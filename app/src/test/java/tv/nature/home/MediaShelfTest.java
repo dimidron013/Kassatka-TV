@@ -67,6 +67,65 @@ public class MediaShelfTest {
         f.tick();f.tick();f.tick();
     }
 
+    @Test public void lateCoversKeepSelectionAndReturnToSameCard() throws Exception {
+        CatalogTest f=new CatalogTest();
+        f.setup();
+        CountDownLatch release=new CountDownLatch(1);
+        try {
+            f.home.onBackPressed();
+            f.tick();f.tick();f.tick();
+            HomeTile caller=(HomeTile)f.shelf74().getChildAt(1);
+            assertTrue(caller.requestFocusFromTouch());
+            f.wallpaper.setImageResource(R.drawable.rivendell_poster);
+            ResumeShelf shelf=getField(f.home,"resumeShelf");
+            shelf.bind("preview",profile->body("{Items:["+
+                    video(1,"За перевалом",59)+","+video(2,"Город дождя",32)+","+
+                    video(3,"Северный ветер · Дорога через снежный перевал",85)+","+
+                    video(4,"Последний рейс",8)+"]}"));
+            waitForWorker(shelf,f);
+            ExecutorService worker=getField(shelf,"worker");
+            Future<Boolean> gate=worker.submit(()->release.await(20,TimeUnit.SECONDS));
+            assertTrue(shelf.show(caller));
+            f.tick();
+            f.press(KEYCODE_DPAD_RIGHT);
+            View selected=f.root.findFocus();
+            String description=selected.getContentDescription().toString();
+            assertTrue(description,description.startsWith("Город дождя"));
+            ImageView image=(ImageView)((ViewGroup)((ViewGroup)selected).getChildAt(0)).getChildAt(0);
+            f.screenshot("continue-pending");
+            assertNotNull(image.getDrawable());
+            assertEquals(ImageView.ScaleType.CENTER_INSIDE,image.getScaleType());
+            int width=selected.getWidth(),height=selected.getHeight();
+            release.countDown();
+            assertTrue(gate.get(5,TimeUnit.SECONDS));
+            waitForWorker(shelf,f);
+            assertTrue(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable);
+            assertEquals(ImageView.ScaleType.CENTER_CROP,image.getScaleType());
+            assertEquals(width,selected.getWidth());
+            assertEquals(height,selected.getHeight());
+            assertSame(selected,f.root.findFocus());
+            f.screenshot("continue-ready");
+            f.press(KEYCODE_DPAD_DOWN);
+            assertSame(caller,f.root.findFocus());
+            assertTrue(shelf.show(caller));
+            waitForWorker(shelf,f);
+            assertEquals(description,f.root.findFocus().getContentDescription());
+            f.screenshot("continue-return");
+            f.controller.windowFocusChanged(false);
+            f.controller.windowFocusChanged(true);
+            f.tick();
+            assertEquals(description,f.root.findFocus().getContentDescription());
+        } finally {
+            release.countDown();
+            f.close();
+        }
+    }
+
+    private static String video(int id,String name,int minutes) {
+        return "{Id:'"+id+"',Name:'"+name+"',MediaType:'Video',RunTimeTicks:60000000000,"+
+                "UserData:{PlaybackPositionTicks:"+(minutes*600000000L)+"}}";
+    }
+
     @Test public void settingsNavigationAndPreview() throws Exception {
         CatalogTest f=new CatalogTest();
         f.setup();

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_providers">Kaynaklar</string>
+    <string name="iptv_provider_name">Kaynak adı</string>
+    <string name="iptv_provider_add">Kaynak ekle</string>
+    <string name="iptv_provider_replace">Kaynağı düzenle</string>
+    <string name="iptv_provider_counts">Kanallar · yıldızlar · hatırlatıcılar</string>
+    <string name="iptv_provider_file">Dosyayı değiştir</string>
+    <string name="iptv_provider_same">Kaynak zaten var</string>
+    <string name="iptv_provider_lock">Bilgileri yeniden girin</string>
+    <string name="iptv_provider_login">Kullanıcı adı</string>
+    <string name="iptv_provider_pass">Parola</string>
+    <string name="iptv_provider_expired">Abonelik sona erdi</string>
+    <string name="iptv_provider_auth">Bilgileri kontrol edin</string>
+    <string name="iptv_replay">Arşiv</string>
+    <string name="iptv_replay_error">Kayıt kullanılamıyor</string>
+    <string name="iptv_replay_ended">Kayıt sona erdi</string>
+    <string name="iptv_replay_live">Canlı yayına dön</string>
+    <string name="iptv_replay_days">Arşiv günleri</string>
+</resources>

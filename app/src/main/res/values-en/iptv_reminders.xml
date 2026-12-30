@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Reminders in Kassatka</string>
+    <string name="iptv_remind_early">Remind me 5 minutes before</string>
+    <string name="iptv_remind_start">At the start</string>
+    <string name="iptv_reminder_saved">Reminder saved</string>
+    <string name="iptv_reminder_check">Check the time</string>
+    <string name="iptv_reminders_empty">No reminders yet</string>
+    <string name="iptv_reminder_watch">Watch</string>
+</resources>

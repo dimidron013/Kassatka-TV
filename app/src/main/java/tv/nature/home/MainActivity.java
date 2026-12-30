@@ -102,6 +102,7 @@ public class MainActivity extends LocalizedActivity {
     private final BroadcastReceiver timerPanelReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             timerPanelOpen = intent.getBooleanExtra("visible", false);
+            ExitContext.screen(diagnosticScreen());
             if (timerPanelOpen) closeControls();
             timerOverlayPending = false;
             animateHomeChrome(canShowHomeChrome());
@@ -138,9 +139,13 @@ public class MainActivity extends LocalizedActivity {
     private final WallpaperPhotos photos = new WallpaperPhotos();
     private int wallpaperGeneration;
     private View scrim;
+    private Bitmap shadeStrip;
     private boolean shadedPoster;
     private SurfaceView videoWallpaper;
+    private PhotoSurface photoSurface;
     private MediaPlayer videoPlayer;
+    private RivendellWallpaper silentWallpaper;
+    private boolean useSystemWallpaperPlayer;
     private boolean videoFrameReady, pausedForMenu;
     private boolean foreground;
     private final Runnable startIdleScreensaver = () -> {
@@ -160,7 +165,8 @@ public class MainActivity extends LocalizedActivity {
     private boolean timerPanelOpen;
     private boolean timerOverlayPending;
     private boolean wallpaperLibraryVisible;
-    private SettingsPanel settingsPanel;
+    private SettingsPanel settingsPanel, preparedSettings;
+    private final Runnable warmSettings=this::prepareSettings;
     private boolean settingsFromCatalog;
     private HomeSettingsHint settingsHint;
     private final Runnable expireSettingsHint=this::dismissSettingsHint;
@@ -180,8 +186,11 @@ public class MainActivity extends LocalizedActivity {
     private boolean dockAutoHidden;
     private ResumeShelf resumeShelf;
     private IptvPanel iptv;
+    private IptvReminderHost liveReminders;
     private TextView liveShortcut;
     private long liveRevision=-1;
+    private long folderRevision=-1;
+    private IptvFolders.Selection liveFolder;
     private IptvStore.Snapshot liveSnapshot;
     private IptvStore.Download liveSource;
     private String previousChannel;
@@ -222,6 +231,7 @@ public class MainActivity extends LocalizedActivity {
     private FrameLayout root;
     private LinearLayout homeContent;
     private View homeStatus;
+    private DockClock dockClock;
     private View homeDock;
     private View appsPanel;
     private CatalogVisibility catalogVisibility;
@@ -263,7 +273,7 @@ public class MainActivity extends LocalizedActivity {
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // Old overload only below API 33.
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if(getApplication() instanceof LauncherApplication) liveSource=IptvStore::download;
+        if(getApplication() instanceof LauncherApplication) liveSource=IptvStore.HTTP;
         iconLoader = new AppIconLoader(this);
         catalogIndex = iconLoader.catalogIndex(this::catalogUpdated);
         IntentFilter packages = new IntentFilter();
@@ -302,6 +312,10 @@ public class MainActivity extends LocalizedActivity {
                 .putLong("wallpaper_changed_at", System.currentTimeMillis()).apply();
         wallpaperChangedAt = preferences.getLong("wallpaper_changed_at", System.currentTimeMillis());
         buildHome();
+        liveReminders=new IptvReminderHost(root,()->foreground && root.getWidth()>0 && root.getHeight()>0
+                && heldTile==null && !longOkHandled && !timerPanelOpen && !timerOverlayPending
+                && (iptv!=null ? iptv.reminderReady() : idleHomeFocused()),
+                this::watchReminder,IptvReminderStore.WORKER);
         if (WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
             handler.postDelayed(() -> {
                 if (foreground && canShowHomeChrome() && !launchedTile && pendingLaunch==null
@@ -324,7 +338,7 @@ public class MainActivity extends LocalizedActivity {
         long now=System.currentTimeMillis();
         stats.startFirstReportDelay(now);
         if (networkWasConnected) {
-            stats.visibleHome(now,videoPlayer!=null);
+            stats.visibleHome(now,hasWallpaperPlayer());
             Updates.get(this).check(false);
             SceneNews.check(this);
         }
@@ -339,6 +353,8 @@ public class MainActivity extends LocalizedActivity {
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
+        ExitContext.window(focused);
+        if(liveReminders!=null)liveReminders.focus(focused);
         if (!focused) dockWakeKey=KeyEvent.KEYCODE_UNKNOWN;
         if (returnFrame!=null) returnFrame.windowFocus(focused);
         if (!focused && !launchedTile) cancelPendingLaunch();
@@ -455,6 +471,7 @@ public class MainActivity extends LocalizedActivity {
         }
         long now = System.currentTimeMillis();
         foreground = true;
+        liveReminders.resume();
         if (launchedTile) {
             launchedTile=false;
             View target=appsPanel!=null ? appsPanel : (canShowHomeChrome() ? homeDock : null);
@@ -481,7 +498,7 @@ public class MainActivity extends LocalizedActivity {
         if (weatherParticles != null) weatherParticles.setActive(true);
         if (weatherSceneActive && weatherVideo==null) startWeatherSceneMotion();
         if (usesVideo()) {
-            if (returningHome && videoPlayer == null && !videoStartPending) {
+            if (returningHome && !hasWallpaperPlayer() && !videoStartPending) {
                 // Leave the poster in place while the returning window draws its first frames.
                 videoStartPending = true;
                 root.postOnAnimationDelayed(resumeVideo, TvMotion.RETURN_MS + 160L);
@@ -540,6 +557,8 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onPause() {
+        if (photoSurface!=null) photoSurface.cancelCheck();
+        liveReminders.pause();
         handler.removeCallbacks(checkLiveRefresh);
         closeIptv(false);
         cancelReturnFrame();
@@ -625,6 +644,14 @@ public class MainActivity extends LocalizedActivity {
         unregisterReceiver(timerPanelReceiver);
         if (currentHome.get() == this) currentHome.clear();
         super.onDestroy();
+    }
+
+    String diagnosticScreen() {
+        if (settingsPanel!=null || controls!=null || timerPanelOpen) return "settings";
+        if (iptv!=null) return iptv.diagnosticScreen();
+        if (appsPanel!=null) return "catalog";
+        if (resumeShelf!=null && resumeShelf.isOpen()) return "resume";
+        return "home";
     }
 
     private boolean canShowHomeChrome() {
@@ -911,12 +938,13 @@ public class MainActivity extends LocalizedActivity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         lastMenuInput=SystemClock.uptimeMillis();
         if (event.getAction()==KeyEvent.ACTION_DOWN) cancelReturnFrame();
+        if(liveReminders.key(event))return true;
         if(iptv!=null) {
-            if(iptv.key(event)) return true;
             if(event.getKeyCode()==KeyEvent.KEYCODE_MENU){
-                if(event.getAction()==KeyEvent.ACTION_UP){closeIptv(false);openControls();}
+                if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled()){closeIptv(false);openControls();}
                 return true;
             }
+            if(iptv.key(event)) return true;
             return super.dispatchKeyEvent(event);
         }
         if (settingsMorph!=null) settingsMorph.reveal();
@@ -1052,6 +1080,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override public void onBackPressed() {
+        if(liveReminders.dismiss())return;
         if(iptv!=null){iptv.goBack();return;}
         dismissSettingsHint();
         if (controls!=null) { closeControls(); return; }
@@ -1081,6 +1110,7 @@ public class MainActivity extends LocalizedActivity {
             catalogVisibility = null;
             panels.dismiss(root,appsPanel,true);
             appsPanel = null;
+            ExitContext.screen(diagnosticScreen());
             releaseBackdropAfter(TvMotion.CATALOG_CLOSE_MS);
             if (preparedCatalog==null && WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
                 // A folded hardware layer cannot be reused. Prepare a fresh grid
@@ -1343,8 +1373,11 @@ public class MainActivity extends LocalizedActivity {
         if (resumeShelf!=null) resumeShelf.clearPreview(false);
         shell.getChildAt(1).setVisibility(View.INVISIBLE);
         shell.getChildAt(2).setAlpha(.45f);
+        markMoving(movingTile, true);
         movingTile.requestFocusFromTouch();
         moveHint=text(UiLanguage.text(R.string.ui_move_ok_save_back_cancel,"←  →   Переместить     ·     OK   Сохранить     ·     Назад   Отменить"),15,Color.WHITE,false);
+        moveHint.setTextColor(SoftLight.MINT);
+        SoftLight.type(moveHint,600);
         moveHint.setBackgroundResource(R.drawable.bg_glass_card);
         moveHint.setPadding(dp(18),dp(10),dp(18),dp(10));
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
@@ -1385,6 +1418,7 @@ public class MainActivity extends LocalizedActivity {
             }
             saveFavorites();
         }
+        markMoving(movingTile, false);
         root.removeView(moveHint);
         moveHint=null;
         View selected=movingTile;
@@ -1404,18 +1438,29 @@ public class MainActivity extends LocalizedActivity {
         scheduleContext();
     }
 
+    private TextView homeNotice(int icon) {
+        TextView notice=text("",15,SoftLight.TEXT,false);
+        SoftLight.type(notice,600);
+        ServiceUi.icon(notice,icon,SoftLight.MINT,20);
+        notice.setCompoundDrawablePadding(dp(9));
+        notice.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        notice.setBackgroundResource(R.drawable.bg_glass_popup);
+        notice.setPadding(dp(15),dp(9),dp(16),dp(9));
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        return notice;
+    }
+
     private void showUndo() {
         if (catalogVisibility!=null) {
-            catalogVisibility.heading.setText(UiLanguage.text(R.string.ui_hidden_back_to_undo,"Скрыто  ·  Назад — отменить"));
-            catalogVisibility.heading.setTextSize(17);
+            catalogVisibility.setHeading(UiLanguage.text(R.string.ui_hidden_back_to_undo,"Скрыто  ·  Назад — отменить"),true);
         } else {
-            undoMessage=text(UiLanguage.text(R.string.ui_hidden_from_catalog_back_to,"Скрыто из каталога    ·    Назад — отменить"),15,Color.WHITE,false);
-            undoMessage.setBackgroundResource(R.drawable.timer_overlay_focus);
-            undoMessage.setPadding(dp(18),dp(10),dp(18),dp(10));
-            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,
-                    Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-            lp.topMargin=dp(80);
-            root.addView(undoMessage,lp);
+            undoMessage=homeNotice(R.drawable.air_previous);
+            undoMessage.setText(UiLanguage.text(R.string.ui_hidden_from_catalog_back_to,"Скрыто из каталога    ·    Назад — отменить"));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+            lp.gravity=Gravity.CENTER_HORIZONTAL;
+            lp.topMargin=dp(8);
+            // Follow the measured header and any active scene notice, even at large font scales.
+            homeContent.addView(undoMessage,homeContent.indexOfChild(sceneNotice)+1,lp);
         }
         handler.postDelayed(expireUndo,6000);
     }
@@ -1435,10 +1480,9 @@ public class MainActivity extends LocalizedActivity {
     private void clearUndo() {
         handler.removeCallbacks(expireUndo);
         if (undoHide!=null && catalogVisibility!=null && !catalogVisibility.managing) {
-            catalogVisibility.heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
-            catalogVisibility.heading.setTextSize(26);
+            catalogVisibility.setHeading(UiLanguage.text(R.string.ui_all_apps,"Все приложения"),false);
         }
-        if (undoMessage!=null) root.removeView(undoMessage);
+        if (undoMessage!=null) homeContent.removeView(undoMessage);
         undoMessage=null;
         undoHide=null;
     }
@@ -1462,6 +1506,9 @@ public class MainActivity extends LocalizedActivity {
 
     private void openSettings(boolean visibilityReturn) {
         if (settingsPanel!=null || !canShowHomeChrome()) return;
+        ExitContext.begin("settings");
+        SettingsPanel ready=!visibilityReturn && settingsOrigin!=null && preparedSettings!=null
+                && preparedSettings.matches(root) ? preparedSettings : null;
         discardPreparedMenus();
         dismissSettingsHint();
         ++resumeGeneration;
@@ -1475,9 +1522,11 @@ public class MainActivity extends LocalizedActivity {
         TvMotion.reset(homeContent);
         lastDockFocus=root.findFocus();
         favoritesAtSettingsOpen=getPreferences(MODE_PRIVATE).getString("favorite_packages",null);
-        settingsPanel=new SettingsPanel(this,this::closeSettings);
+        settingsPanel=ready!=null ? ready : new SettingsPanel(this,this::closeSettings);
         updatePanelVisibility(true);
         settingsPanel.show(root,visibilityReturn);
+        ExitContext.screen("settings");
+        ExitContext.finish("settings","end");
         android.util.Log.d("KassatkaMotion","Settings panel opened");
     }
 
@@ -1503,6 +1552,7 @@ public class MainActivity extends LocalizedActivity {
         else settingsMorph.prepareClose();
         settingsPanel.dispose();
         settingsPanel=null;
+        ExitContext.screen(returnToCenter?"settings":diagnosticScreen());
         SharedPreferences prefs=getPreferences(MODE_PRIVATE);
         jumpMode=TvMotion.mode(prefs);
         if (foreground && (frameSample!=null)!=UsageStats.get(this).enabled()) {
@@ -1524,6 +1574,7 @@ public class MainActivity extends LocalizedActivity {
                 homeContent.setVisibility(View.VISIBLE);
                 dimDockForControls();
                 returning.resumeSettings(currentBackground());
+                handler.postDelayed(warmSettings,SettingsMorph.FOLD_MS+80L);
             });
         } else {
             restoringSettings=true;
@@ -1562,6 +1613,7 @@ public class MainActivity extends LocalizedActivity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        liveReminders.dismiss();
         returnToIptvControl=false;
         closeIptv(false);
         setIntent(intent);
@@ -1611,21 +1663,29 @@ public class MainActivity extends LocalizedActivity {
 
     private void loadLiveChannels(int generation) {
         long revision=IptvStore.revision();
-        if(liveRevision==revision) {
+        long folders=IptvFolders.revision();
+        if(liveRevision==revision && folderRevision==folders) {
             IptvRatings.refreshAsync(this,liveSnapshot);
             return;
         }
         Context app=getApplicationContext();
         java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
             IptvStore.Snapshot snapshot;
-            try { snapshot=IptvStore.readChecked(app); }
+            IptvFolders.Selection choice;
+            try {
+                snapshot=IptvStore.readChecked(app);
+                choice=snapshot.favorites.isEmpty()?null:IptvFolders.current(app,snapshot.favorites);
+            }
             catch (java.io.IOException unavailable) {
                 // Retry on resume without treating a failed read as an empty playlist.
                 return;
             }
             handler.post(()->{
                 if(generation!=resumeGeneration || isDestroyed() || revision!=IptvStore.revision())return;
+                if(folders!=IptvFolders.revision()){loadLiveChannels(generation);return;}
                 liveRevision=revision;
+                folderRevision=folders;
+                liveFolder=choice;
                 liveSnapshot=snapshot;
                 bindLiveChannels(snapshot.favorites);
                 IptvRatings.refreshAsync(app,snapshot);
@@ -1635,6 +1695,9 @@ public class MainActivity extends LocalizedActivity {
 
     private void bindLiveChannels(List<IptvStore.Channel> channels) {
         liveChannels=channels;
+        refreshLiveReminders();
+        if(controls!=null) controls.liveAvailable(!channels.isEmpty());
+        if(settingsOrigin!=null) settingsOrigin.liveAvailable(!channels.isEmpty());
         if (channels.isEmpty() && liveShortcut.isFocused()) centerButton.requestFocusFromTouch();
         liveShortcut.setVisibility(channels.isEmpty()?View.GONE:View.VISIBLE);
         resumeShelf.liveAvailable(!channels.isEmpty());
@@ -1648,8 +1711,29 @@ public class MainActivity extends LocalizedActivity {
         return true;
     }
 
+    void refreshLiveReminders() {
+        if(liveReminders!=null)liveReminders.refresh();
+    }
+
+    private void watchReminder(IptvStore.Channel channel) {
+        if(iptv==null) {
+            revealDock();
+            List<IptvStore.Channel> initial=java.util.Collections.singletonList(channel);
+            for(IptvStore.Channel favorite:liveChannels)if(favorite.id.equals(channel.id)) {
+                initial=liveChannels;
+                break;
+            }
+            aboveShelf(initial,channel.id,false);
+        }
+        if(iptv!=null)iptv.watchReminder(channel);
+    }
+
     private void aboveShelf(){
-        if(liveChannels.isEmpty() || root.getWidth()==0){focusControls();return;}
+        aboveShelf(liveChannels,previousChannel,true);
+    }
+
+    private void aboveShelf(List<IptvStore.Channel> initial,String select,boolean restoreFolder){
+        if(initial.isEmpty() || root.getWidth()==0){focusControls();return;}
         dismissSettingsHint();
         resumeShelf.dismiss();
         View origin=root.findFocus();
@@ -1660,12 +1744,13 @@ public class MainActivity extends LocalizedActivity {
         handler.removeCallbacks(startIdleScreensaver);
         handler.removeCallbacks(rotate);
         iptv=new IptvPanel(this,root.getWidth(),root.getHeight(),homeDock.getTop(),
-                liveChannels,previousChannel,()->closeIptv(false),()->closeIptv(true),
+                initial,select,()->closeIptv(false),()->closeIptv(true),
                 liveSnapshot!=null && liveSnapshot.ratingsSupported);
-        // Keep the poster on TVs where IPTV and the paused wallpaper compete for video output.
-        if (iptvNeedsVideoOutput()) stopVideoWallpaper();
+        if(restoreFolder)iptv.restoreFolder(liveFolder);
         syncMenuBackdrop();
+        if (iptvNeedsVideoOutput()) coverWallpaperForIptv();
         root.addView(iptv,new FrameLayout.LayoutParams(-1,-1));
+        ExitContext.screen(iptv.diagnosticScreen());
         iptv.start();
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
     }
@@ -1674,16 +1759,24 @@ public class MainActivity extends LocalizedActivity {
         if(iptv==null)return;
         IptvPanel old=iptv;
         previousChannel=old.selection();
+        IptvFolders.Selection chosen=old.folderSelection();
+        if(chosen!=null)liveFolder=chosen;
         old.dispose();
         root.removeView(old);
         iptv=null;
+        if (videoHandoff!=null) {
+            cancelVideoHandoff();
+            if (videoFrameReady) setPosterVisible(false);
+        }
+        ExitContext.screen(diagnosticScreen());
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         if(controlsNext) centerButton.requestFocusFromTouch();
         else returnToShelf();
         syncMenuBackdrop();
-        if (homeVisible && iptvNeedsVideoOutput()) {
+        if (homeVisible && iptvNeedsVideoOutput() && !videoFrameReady) {
+            returningFromIptv=true;
             videoStartPending=true;
-            root.postOnAnimationDelayed(resumeVideo,160L);
+            root.postOnAnimationDelayed(resumeVideo,controlsNext?450L:160L);
         }
         scheduleDockHide();
         scheduleHomeScreensaver();
@@ -1730,7 +1823,20 @@ public class MainActivity extends LocalizedActivity {
         return header[1]+homeStatus.getHeight();
     }
 
+    private void prepareSettings() {
+        if (controls==null || !foreground || !hasWindowFocus() || !controls.isShown()
+                || settingsPanel!=null || preparedSettings!=null || root.getWidth()==0 || root.getHeight()==0) return;
+        preparedSettings=new SettingsPanel(this,this::closeSettings);
+        preparedSettings.prepare(root);
+    }
+
+    private void discardPreparedSettings() {
+        handler.removeCallbacks(warmSettings);
+        preparedSettings=null;
+    }
+
     private void discardPreparedMenus() {
+        discardPreparedSettings();
         waitingForCatalogIndex=false;
         handler.removeCallbacks(warmControls);
         handler.removeCallbacks(warmCatalog);
@@ -1828,8 +1934,11 @@ public class MainActivity extends LocalizedActivity {
         centerButton.setSelected(true);
         homeContent.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
+        ExitContext.screen("settings");
         dimDockForControls();
+        controls.liveAvailable(!liveChannels.isEmpty());
         controls.show(currentBackground(),focusIptv);
+        handler.postDelayed(warmSettings,260);
     }
 
     private void dimDockForControls() {
@@ -1846,9 +1955,11 @@ public class MainActivity extends LocalizedActivity {
 
     void closeControls() {
         if(controls==null) return;
+        discardPreparedSettings();
         discardSettingsOrigin();
         HomeControls current=controls;
         controls=null;
+        ExitContext.screen(diagnosticScreen());
         releaseBackdropAfter(TvMotion.PANEL_CLOSE_MS);
         current.dispose();
         current.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -1869,6 +1980,12 @@ public class MainActivity extends LocalizedActivity {
         returnToIptvControl=screen==IptvSettingsActivity.class;
         closeControls();
         if(returnToIptvControl) updatePanelVisibility(true);
+    }
+
+    void quickLiveMenu() {
+        if(controls==null || liveChannels.isEmpty()) return;
+        closeControls();
+        if(openLiveShortcut()) iptv.openMenu();
     }
 
     void quickSettings() {
@@ -1982,6 +2099,11 @@ public class MainActivity extends LocalizedActivity {
             }
         });
         wallpaperLayer.addView(videoWallpaper, new FrameLayout.LayoutParams(-1, -1));
+        if (WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)) {
+            SurfaceView still=new SurfaceView(this);
+            photoSurface=new PhotoSurface(still,wallpaper);
+            wallpaperLayer.addView(still,new FrameLayout.LayoutParams(-1,-1));
+        }
         wallpaperLayer.addView(wallpaper, new FrameLayout.LayoutParams(-1, -1));
         campfireMotion = new CampfireMotionView();
         wallpaperLayer.addView(campfireMotion, new FrameLayout.LayoutParams(-1, -1));
@@ -1993,11 +2115,12 @@ public class MainActivity extends LocalizedActivity {
         // The tint varies only vertically. Sample a single column instead of
         // evaluating a five-stop gradient across the whole screen on every frame.
         scrim = new View(this);
-        GradientDrawable fade = homeShade();
+        Drawable fade = homeShade();
         int height=Math.max(1,getResources().getDisplayMetrics().heightPixels);
         Bitmap strip=Bitmap.createBitmap(1,height,Bitmap.Config.ARGB_8888);
         fade.setBounds(0,0,1,height);
         fade.draw(new Canvas(strip));
+        shadeStrip=strip;
         BitmapDrawable shade=new BitmapDrawable(getResources(),strip);
         shade.setFilterBitmap(true);
         scrim.setBackground(shade);
@@ -2018,39 +2141,52 @@ public class MainActivity extends LocalizedActivity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(header, new LinearLayout.LayoutParams(-1, -2));
         homeStatus=header;
-        liveShortcut=text("IPTV",16,Color.WHITE,true);
+        liveShortcut=text("IPTV",16,SoftLight.TEXT,true);
+        SoftLight.type(liveShortcut,650);
         liveShortcut.setVisibility(View.GONE);
         liveShortcut.setGravity(Gravity.CENTER);
         liveShortcut.setSingleLine();
         liveShortcut.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.iptv_shortcut,0,0,0);
         liveShortcut.setCompoundDrawablePadding(dp(7));
-        liveShortcut.setShadowLayer(dp(4),0,dp(1),0x99000000);
+        // Expand only the paint, not the existing hit target or its neighbours.
+        header.setClipChildren(false);
+        int inset=-dp(12);
+        android.graphics.drawable.StateListDrawable liveStates=new android.graphics.drawable.StateListDrawable();
+        liveStates.addState(SoftLight.FOCUS,new android.graphics.drawable.InsetDrawable(
+                SoftLight.plate(this,SoftLight.PAPER,24),inset,0,inset,0));
+        liveShortcut.setBackground(liveStates);
+        liveShortcut.setPadding(0,0,0,0);
+        liveShortcut.setTextColor(SoftLight.TEXT);
+        liveShortcut.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(SoftLight.TEXT));
         liveShortcut.setContentDescription("IPTV · "+getString(R.string.iptv_favorites));
         liveShortcut.setFocusable(true);
         liveShortcut.setDefaultFocusHighlightEnabled(false);
         liveShortcut.setOnClickListener(v->openLiveShortcut());
         liveShortcut.setOnFocusChangeListener((v,focused)->{
-            int color=focused?0xff77e6ff:Color.WHITE;
+            int color=focused?SoftLight.INK:SoftLight.TEXT;
             liveShortcut.setTextColor(color);
             liveShortcut.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(color));
-            float scale=focused?1.10f:1f;
+            float scale=focused?1.035f:1f;
             v.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
         });
         header.addView(liveShortcut,new LinearLayout.LayoutParams(-2,dp(48)));
-        header.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        // Measure the status group only in the space left by IPTV. A weighted
+        // spacer lets a long city push the time and date past the right edge.
+        FrameLayout statusSlot = new FrameLayout(this);
+        header.addView(statusSlot, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout statusCapsule = new LinearLayout(this);
         statusCapsule.setGravity(Gravity.CENTER_VERTICAL);
         statusCapsule.setPadding(dp(18), dp(5), dp(22), dp(5));
         // Let the weather, network, and clock float over the wallpaper.
-        header.addView(statusCapsule, new LinearLayout.LayoutParams(-2, dp(54)));
-        weatherStatus = text("", 20, 0xFFE8F0F6, false);
-        weatherStatus.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        statusSlot.addView(statusCapsule, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
+        weatherStatus = text("", 17, SoftLight.TEXT, false);
+        SoftLight.type(weatherStatus,550);
         weatherStatus.setGravity(Gravity.CENTER);
         weatherStatus.setVisibility(View.GONE);
         LinearLayout.LayoutParams weatherParams = new LinearLayout.LayoutParams(-2, dp(42));
         weatherParams.rightMargin = dp(11);
         weatherStatus.setSingleLine();
-        weatherStatus.setEllipsize(TextUtils.TruncateAt.END);
+        weatherStatus.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         weatherParams.weight=1;
         statusCapsule.addView(weatherStatus, weatherParams);
         networkStatus = new LinearLayout(this);
@@ -2066,6 +2202,7 @@ public class MainActivity extends LocalizedActivity {
         dotParams.rightMargin = dp(7);
         networkStatus.addView(networkDot, dotParams);
         networkLabel = text(UiLanguage.text(R.string.ui_checking_network,"Проверка сети"), 14, 0xFFF4F8FB, false);
+        SoftLight.type(networkLabel,550);
         networkStatus.addView(networkLabel);
         networkBars = new LinearLayout(this);
         networkBars.setGravity(Gravity.BOTTOM);
@@ -2095,13 +2232,19 @@ public class MainActivity extends LocalizedActivity {
         statusCapsule.addView(centerButton,centerParams);
         LinearLayout clockColumn = new LinearLayout(this);
         clockColumn.setOrientation(LinearLayout.VERTICAL);
-        clockColumn.setGravity(Gravity.LEFT);
-        TextClock clock = new TextClock(this);
+        clockColumn.setGravity(Gravity.END);
+        dockClock=WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT) ? new DockClock(this) : null;
+        TextClock clock = dockClock!=null ? dockClock : new TextClock(this);
         clock.setFormat24Hour("HH:mm");
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(20);
-        clock.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        clock.setGravity(Gravity.LEFT);
+        clock.setTextSize(getResources().getConfiguration().screenWidthDp>=800?33:24);
+        SoftLight.type(clock,650);
+        clock.setIncludeFontPadding(false);
+        clock.setLetterSpacing(-.03f);
+        clock.setFontFeatureSettings("tnum");
+        clock.setGravity(Gravity.END);
+        clock.setSingleLine();
+        clock.setMinWidth((int)Math.ceil(clock.getPaint().measureText("00:00")));
         clockColumn.addView(clock);
         TextView date = new TextView(this);
         java.util.Locale locale=getResources().getConfiguration().getLocales().get(0);
@@ -2116,19 +2259,22 @@ public class MainActivity extends LocalizedActivity {
                 if (!today.contentEquals(date.getText())) date.setText(today);
             }
         });
-        date.setTextColor(0xFFAFC6D8);
-        date.setTextSize(12);
-        date.setGravity(Gravity.LEFT);
+        date.setTextColor(0xffe3eaf1);
+        SoftLight.type(date,500);
+        date.setIncludeFontPadding(false);
+        date.setTextSize(14);
+        date.setGravity(Gravity.END);
         clockColumn.addView(date);
         statusCapsule.addView(clockColumn);
         restoreCachedWeather();
 
-        sceneNotice=text("",15,Color.WHITE,true);
-        sceneNotice.setBackgroundResource(R.drawable.bg_glass_card);
-        sceneNotice.setPadding(dp(16),dp(8),dp(16),dp(8));
+        sceneNotice=homeNotice(R.drawable.quick_pic);
+        sceneNotice.setFontFeatureSettings("tnum");
         sceneNotice.setVisibility(View.GONE);
         LinearLayout.LayoutParams noticeParams=new LinearLayout.LayoutParams(-2,-2);
         noticeParams.gravity=Gravity.END;
+        noticeParams.setMarginEnd(dp(22));
+        noticeParams.topMargin=dp(6);
         content.addView(sceneNotice,noticeParams);
 
         resumeShelf = new ResumeShelf(this, () -> launch(EmbyResume.CLIENT));
@@ -2144,9 +2290,30 @@ public class MainActivity extends LocalizedActivity {
     }
 
     // Keep all pins attached so reordering and saving still use the full package order.
-    private static final class FavoriteRow extends LinearLayout {
+    private static final class FavoriteRow extends LinearLayout implements Runnable {
         int first;
+        private long navigationUntil;
         FavoriteRow(Context context) { super(context); }
+
+        // Keep vsync callbacks warm between horizontal steps, only until the
+        // context shelf's dwell interval. No invalidation or idle rendering.
+        private void keepCadence() {
+            if (!ValueAnimator.areAnimatorsEnabled() || !isAttachedToWindow()) return;
+            if (navigationUntil==0) postOnAnimation(this);
+            navigationUntil=SystemClock.uptimeMillis()+1500L;
+        }
+
+        @Override public void run() {
+            if (SystemClock.uptimeMillis()<navigationUntil && hasWindowFocus() && hasFocus() && isShown())
+                postOnAnimation(this);
+            else navigationUntil=0;
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            removeCallbacks(this);
+            navigationUntil=0;
+            super.onDetachedFromWindow();
+        }
 
         @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
             super.onLayout(changed,l,t,r,b);
@@ -2172,6 +2339,7 @@ public class MainActivity extends LocalizedActivity {
             if (getLayoutDirection()==LAYOUT_DIRECTION_RTL) delta=-delta;
             View next=getChildAt(indexOfChild(tile)+delta);
             if (next==null) return true;
+            if (event.getAction()==KeyEvent.ACTION_DOWN) keepCadence();
             if (next.getVisibility()==VISIBLE) return false;
             if (event.getAction()==KeyEvent.ACTION_DOWN) {
                 reveal(next);
@@ -2287,6 +2455,10 @@ public class MainActivity extends LocalizedActivity {
             if (restoringSettings && lastDockFocus!=null && lastDockFocus!=v) return;
             if (focused && foreground && frameSample!=null && ValueAnimator.areAnimatorsEnabled())
                 frameSample.sample(TvMotion.FOCUS_MS,false);
+            if (focused && foreground && photoSurface!=null && ValueAnimator.areAnimatorsEnabled())
+                photoSurface.checkMove();
+            if (focused && foreground && dockClock!=null && videoFrameReady && !pausedForMenu
+                    && ValueAnimator.areAnimatorsEnabled()) dockClock.moving();
             animateDockFocus(v, focused);
             v.setElevation(focused ? dp(10) : dp(2));
             if (focused) card.refreshReflection();
@@ -2303,8 +2475,14 @@ public class MainActivity extends LocalizedActivity {
         TvMotion.focus(view,focused ? TvMotion.dockScale(view) : 1f);
     }
 
+    private static void markMoving(View tile, boolean moving) {
+        if (moving) tile.setForegroundGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        tile.setForeground(moving ? tile.getContext().getDrawable(R.drawable.catalog_move) : null);
+    }
+
     private TextView editButton(String label) {
-        TextView button = text(label, 14, Color.WHITE, true);
+        TextView button = text(label, 14, SoftLight.TEXT, true);
+        SoftLight.type(button,600);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(17), dp(9), dp(17), dp(9));
         button.setMinHeight(dp(42));
@@ -2314,6 +2492,8 @@ public class MainActivity extends LocalizedActivity {
         button.setMaxWidth(dp(Math.max(100, (getResources().getConfiguration().screenWidthDp-214)/3)));
         button.setFocusable(true);
         button.setClickable(true);
+        button.setDefaultFocusHighlightEnabled(false);
+        button.setTextColor(getColorStateList(R.color.soft_label));
         button.setBackgroundResource(R.drawable.selector_timer_item);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         button.setLayoutParams(lp);
@@ -2347,6 +2527,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void showApps() {
         if (appsPanel != null) return;
+        ExitContext.begin("catalog");
         dismissSettingsHint();
         handler.removeCallbacks(hideIdleDock);
         lastDockFocus = getCurrentFocus();
@@ -2371,6 +2552,8 @@ public class MainActivity extends LocalizedActivity {
         TvMotion.catalog(root,appsPanel,appsAction,menu.scroll);
         menu.restoreLinks.run();
         menu.settings.requestOpeningFocus();
+        ExitContext.screen("catalog");
+        ExitContext.finish("catalog","end");
     }
 
     private CatalogVisibility createCatalog() {
@@ -2384,6 +2567,7 @@ public class MainActivity extends LocalizedActivity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(top, new LinearLayout.LayoutParams(-1, -2));
         TextView heading = text(UiLanguage.text(R.string.ui_all_apps,"Все приложения"), 26, Color.WHITE, true);
+        SoftLight.type(heading,700);
         heading.setMaxLines(1);
         heading.setAutoSizeTextTypeUniformWithConfiguration(14,26,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
         heading.setEllipsize(TextUtils.TruncateAt.END);
@@ -2392,7 +2576,8 @@ public class MainActivity extends LocalizedActivity {
         TextView toggleButton = editButton(UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
         toggleButton.setId(View.generateViewId());
         top.addView(toggleButton);
-        TextView status = text("", 14, 0xFFCAD6E2, false);
+        TextView status = text("", 14, SoftLight.SOFT, false);
+        SoftLight.type(status,500);
         status.setVisibility(View.GONE);
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
@@ -2404,6 +2589,8 @@ public class MainActivity extends LocalizedActivity {
         final boolean[] moving = {false};
         final List<String> moveStart = new ArrayList<>();
         TextView stripHint = text(UiLanguage.text(R.string.ui_on_home,"На главной"), 16, Color.WHITE, true);
+        SoftLight.type(stripHint,650);
+        stripHint.setTextColor(SoftLight.MINT);
         stripHint.setVisibility(View.GONE);
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(8);
@@ -2540,7 +2727,7 @@ public class MainActivity extends LocalizedActivity {
                 reusable=false;
                 managing = true;
                 returnTile = null;
-                heading.setText(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"));
+                setHeading(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"),false);
                 editor.setVisibility(View.GONE);
                 manageButton.setVisibility(View.GONE);
                 shown.setVisibility(View.VISIBLE);
@@ -2605,8 +2792,8 @@ public class MainActivity extends LocalizedActivity {
             int hiddenCount = hiddenTab ? count : cards.size() - count;
             shown.setText(getString(R.string.ui_catalog_count, getString(R.string.ui_in_catalog), cards.size()-hiddenCount));
             hidden.setText(getString(R.string.ui_catalog_count, getString(R.string.ui_hidden), hiddenCount));
-            shown.setTextColor(hiddenTab ? 0xFFCED8E6 : 0xFF86DEFF);
-            hidden.setTextColor(hiddenTab ? 0xFF86DEFF : 0xFFCED8E6);
+            shown.setTextColor(SoftLight.colors(hiddenTab?SoftLight.SOFT:SoftLight.MINT,SoftLight.INK,SoftLight.FOCUS));
+            hidden.setTextColor(SoftLight.colors(hiddenTab?SoftLight.MINT:SoftLight.SOFT,SoftLight.INK,SoftLight.FOCUS));
             int first = count == 0 ? View.NO_ID : grid.getChildAt(0).getId();
             shown.setNextFocusDownId(first);
             hidden.setNextFocusDownId(first);
@@ -2620,6 +2807,14 @@ public class MainActivity extends LocalizedActivity {
             grid.getChildAt(Math.min(position, count - 1)).requestFocus();
         }
 
+        private void setHeading(String value,boolean undo) {
+            heading.setText(value);
+            SoftLight.type(heading,undo?600:700);
+            heading.setAutoSizeTextTypeUniformWithConfiguration(14,undo?19:26,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+            if (undo) ServiceUi.icon(heading,R.drawable.air_previous,SoftLight.MINT,21);
+            else heading.setCompoundDrawablesRelative(null,null,null,null);
+        }
+
         void close() {
             managing = false;
             if (visibilityFromSettings) {
@@ -2628,7 +2823,7 @@ public class MainActivity extends LocalizedActivity {
                 openSettings(true);
                 return;
             }
-            heading.setText(UiLanguage.text(R.string.ui_all_apps,"Все приложения"));
+            setHeading(UiLanguage.text(R.string.ui_all_apps,"Все приложения"),false);
             editor.setVisibility(View.VISIBLE);
             manageButton.setVisibility(View.VISIBLE);
             manageButton.requestFocus();
@@ -2681,8 +2876,9 @@ public class MainActivity extends LocalizedActivity {
         strip.removeAllViews();
         List<String> visible=availableFavorites();
         if (visible.isEmpty()) {
-            strip.addView(text(UiLanguage.text(R.string.ui_add_apps_from_the_list,"Добавьте приложения из списка ниже"), 15,
-                    0xFFCAD6E2, false));
+            TextView empty=text(UiLanguage.text(R.string.ui_add_apps_from_the_list,"Добавьте приложения из списка ниже"),15,SoftLight.SOFT,false);
+            SoftLight.type(empty,500);
+            strip.addView(empty);
             return;
         }
         for (String pkg : visible) {
@@ -2717,6 +2913,7 @@ public class MainActivity extends LocalizedActivity {
                         moveStart.addAll(favorites);
                         moving[0] = true;
                     }
+                    markMoving(card, moving[0]);
                     describe.run();
                 } else if (cancel) {
                     favorites.clear();
@@ -2805,7 +3002,10 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean launch(String pkg) {
-        return launch(pkg,null);
+        ExitContext.begin("launch");
+        boolean ok=launch(pkg,null);
+        ExitContext.sent("launch",ok);
+        return ok;
     }
 
     private boolean launch(String pkg,Intent prepared) {
@@ -2829,8 +3029,11 @@ public class MainActivity extends LocalizedActivity {
 
     private void showWallpaper(int index) {
         photos.cancel();
+        if (photoSurface!=null) photoSurface.hide();
         wallpaperGeneration++;
-        shadedPoster=false;
+        // Keep the previous photo's tint until the replacement is actually bound.
+        boolean builtinPhoto=index>=0 && index<PHOTO_URLS.length && !(autoWeatherWallpaper && weatherCode>=0);
+        if (!builtinPhoto || wallpaper.getDrawable()==null) shadedPoster=false;
         stopVideoWallpaper();
         stopWallpaperMotion();
         weatherSceneActive = false;
@@ -2856,7 +3059,7 @@ public class MainActivity extends LocalizedActivity {
         }
         WallpaperLibrary.Entry custom = wallpaperLibrary.get(index);
         if (custom != null && !custom.video) {
-            photos.load(wallpaper,handler,custom.file,null,R.drawable.nature_1);
+            loadPhoto(custom.file,null,R.drawable.nature_1,null);
             return;
         }
         if (isVideoWallpaper(index)) {
@@ -2879,7 +3082,17 @@ public class MainActivity extends LocalizedActivity {
             return;
         }
         File file = new File(getCacheDir(), "nature-" + index + ".jpg");
-        photos.load(wallpaper,handler,file,PHOTO_URLS[index],FALLBACKS[index]);
+        loadPhoto(file,PHOTO_URLS[index],FALLBACKS[index],shadeStrip);
+    }
+
+    private void loadPhoto(File file,String url,int fallback,Bitmap strip) {
+        boolean placeholder=wallpaper.getDrawable()==null;
+        photos.load(wallpaper,handler,file,url,fallback,strip,shaded->{
+            shadedPoster=shaded;
+            setPosterVisible(true);
+            if (photoSurface!=null) photoSurface.showPhoto();
+        });
+        if (placeholder && photoSurface!=null) photoSurface.showPhoto();
     }
 
     private void selectWallpaper(int index) {
@@ -2910,13 +3123,14 @@ public class MainActivity extends LocalizedActivity {
         return weatherSceneActive ? weatherVideo!=null : isVideoWallpaper(wallpaperIndex);
     }
 
-    static GradientDrawable homeShade() {
-        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x33000000, 0x08000000, 0x08000000, 0x2106111C, 0xA3050B15});
+    static Drawable homeShade() {
+        return SoftLight.gradient(true,new int[]{0xb0061120,0x00061120,0x0003111b,0xc2030f1b,0xe8040c18},
+                new float[]{0,.29f,.52f,.85f,1});
     }
 
     private void setPosterVisible(boolean visible) {
-        wallpaper.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+        boolean onSurface=photoSurface!=null && photoSurface.posted();
+        wallpaper.setVisibility(visible && !onSurface ? View.VISIBLE : View.INVISIBLE);
         if (scrim!=null) scrim.setVisibility(visible && shadedPoster ? View.INVISIBLE : View.VISIBLE);
     }
 
@@ -2942,7 +3156,7 @@ public class MainActivity extends LocalizedActivity {
                 Bitmap ready=shade ? poster.copy(Bitmap.Config.ARGB_8888,true) : poster;
                 if (ready==null) return;
                 if (shade) {
-                    GradientDrawable fade=homeShade();
+                    Drawable fade=homeShade();
                     fade.setBounds(0,0,ready.getWidth(),ready.getHeight());
                     fade.draw(new Canvas(ready));
                 }
@@ -2973,9 +3187,29 @@ public class MainActivity extends LocalizedActivity {
         startVideoWallpaper(false);
     }
 
+    private boolean hasWallpaperPlayer() {
+        return videoPlayer!=null || silentWallpaper!=null;
+    }
+
+    private boolean silentReturn(SceneCatalog.Scene scene) {
+        return returningFromIptv && !useSystemWallpaperPlayer && !weatherSceneActive
+                && WallpaperCadence.isXiaomi(Build.MODEL,Build.VERSION.SDK_INT)
+                && scene!=null && SceneStore.DEFAULT.equals(scene.id);
+    }
+
+    private void fallbackWallpaper() {
+        if (silentWallpaper==null) return;
+        useSystemWallpaperPlayer=true;
+        setPosterVisible(true);
+        releaseVideoPlayer();
+        returningFromIptv=true;
+        DiagnosticLog.add(this,"Wallpaper video-only fallback");
+        startVideoWallpaper();
+    }
+
     private void startVideoWallpaper(boolean verifyCadence) {
         if (iptv!=null && iptvNeedsVideoOutput()) return;
-        if (videoStartPending || !homeVisible || !usesVideo() || videoWallpaper == null || videoPlayer != null) return;
+        if (videoStartPending || !homeVisible || !usesVideo() || videoWallpaper == null || hasWallpaperPlayer()) return;
         SceneCatalog.Scene scene = weatherSceneActive ? weatherVideo : homeVideo;
         if (wallpaperIndex == RIVENDELL_WALLPAPER && scene == null) {
             videoWallpaper.setVisibility(View.GONE);
@@ -2983,7 +3217,16 @@ public class MainActivity extends LocalizedActivity {
         }
         videoWallpaper.setVisibility(View.VISIBLE);
         android.view.Surface surface = videoWallpaper.getHolder().getSurface();
-        if (surface == null || !surface.isValid() || videoPlayer != null) return;
+        if (surface == null || !surface.isValid() || hasWallpaperPlayer()) return;
+        if (silentReturn(scene)) {
+            silentWallpaper=new RivendellWallpaper(this::silentWallpaperStarted,this::fallbackWallpaper);
+            try {
+                silentWallpaper.start(this,scene.file(this),surface);
+            } catch (RuntimeException unavailable) {
+                fallbackWallpaper();
+            }
+            return;
+        }
         MediaPlayer player = new MediaPlayer();
         try {
             WallpaperLibrary.Entry custom = wallpaperLibrary.get(wallpaperIndex);
@@ -2995,9 +3238,7 @@ public class MainActivity extends LocalizedActivity {
             player.setDisplay(videoWallpaper.getHolder());
             player.setOnInfoListener((source, what, extra) -> {
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && source == videoPlayer) {
-                    setPosterVisible(false);
-                    videoFrameReady=true;
-                    syncMenuBackdrop();
+                    wallpaperRenderingStarted(source);
                     if (checkVideoOutput && homeVisible) {
                         checkVideoOutput = false;
                         boolean xiaomi = WallpaperCadence.isXiaomi(Build.MODEL, Build.VERSION.SDK_INT);
@@ -3099,9 +3340,10 @@ public class MainActivity extends LocalizedActivity {
             if (campfireMotion != null && campfireMotion.isShown()) campfireMotion.invalidate();
             if (oceanMotion != null && oceanMotion.isShown()) oceanMotion.invalidate();
         }
-        if (!videoFrameReady || videoPlayer == null || pausedForMenu == hold) return;
+        if (!videoFrameReady || !hasWallpaperPlayer() || pausedForMenu == hold) return;
         try {
-            if (hold) videoPlayer.pause();
+            if (silentWallpaper!=null) silentWallpaper.hold(hold);
+            else if (hold) videoPlayer.pause();
             else videoPlayer.start();
             pausedForMenu = hold;
             android.util.Log.d("KassatkaMotion", hold ? "Wallpaper held" : "Wallpaper resumed");
@@ -3112,15 +3354,90 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void releaseVideoPlayer() {
+        cancelVideoHandoff();
+        returningFromIptv=false;
         if (videoCadence != null) {
             videoCadence.cancel();
             videoCadence = null;
         }
         pausedForMenu = videoFrameReady = false;
+        if (silentWallpaper!=null) {
+            RivendellWallpaper oldWallpaper=silentWallpaper;
+            silentWallpaper=null;
+            oldWallpaper.release();
+        }
         if (videoPlayer == null) return;
         MediaPlayer old = videoPlayer;
         videoPlayer = null;
         old.release();
+    }
+
+    private boolean returningFromIptv;
+    private Runnable videoHandoff;
+
+    private void silentWallpaperStarted() {
+        RivendellWallpaper source=silentWallpaper;
+        if (source==null || videoHandoff!=null || videoFrameReady) return;
+        afterWallpaperDraw(()->{
+            if (source==silentWallpaper && iptv==null && homeVisible && videoWallpaper.isShown())
+                revealWallpaperVideo();
+        });
+    }
+
+    private void wallpaperRenderingStarted(MediaPlayer source) {
+        if (source!=videoPlayer || videoFrameReady || videoHandoff!=null) return;
+        if (!returningFromIptv) {
+            revealWallpaperVideo();
+            return;
+        }
+        // The decoder can signal rendering before the compositor latches the new
+        // SurfaceView buffer. Leave the existing poster over it for a traversal.
+        afterWallpaperDraw(()->{
+            if (source==videoPlayer && iptv==null && homeVisible && videoWallpaper.isShown())
+                revealWallpaperVideo();
+        });
+    }
+
+    private void revealWallpaperVideo() {
+        returningFromIptv=false;
+        setPosterVisible(false);
+        videoFrameReady=true;
+        syncMenuBackdrop();
+    }
+
+    private void coverWallpaperForIptv() {
+        if (!videoFrameReady || !videoWallpaper.isShown()) {
+            stopVideoWallpaper();
+            return;
+        }
+        // A SurfaceView can disappear before the window redraws. Keep its paused
+        // frame behind the poster for one traversal before releasing the decoder.
+        setPosterVisible(true);
+        afterWallpaperDraw(()->{
+            if (iptv!=null && iptvNeedsVideoOutput()) stopVideoWallpaper();
+        });
+    }
+
+    private void afterWallpaperDraw(Runnable action) {
+        videoHandoff=new Runnable() {
+            private boolean covered;
+            @Override public void run() {
+                if (videoHandoff!=this) return;
+                if (!covered) {
+                    covered=true;
+                    root.postOnAnimation(this);
+                    return;
+                }
+                videoHandoff=null;
+                action.run();
+            }
+        };
+        root.postOnAnimation(videoHandoff);
+    }
+
+    private void cancelVideoHandoff() {
+        if (videoHandoff!=null) root.removeCallbacks(videoHandoff);
+        videoHandoff=null;
     }
 
     private void stopVideoWallpaper() {
@@ -3161,7 +3478,7 @@ public class MainActivity extends LocalizedActivity {
         wallpaperMotion.start();
     }
 
-    private int weatherParticleMode(int code) {
+    private static int weatherParticleMode(int code) {
         if (code >= 71 && code <= 77 || code == 85 || code == 86)
             return WeatherParticlesView.SNOW;
         if (code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95)
@@ -3200,10 +3517,13 @@ public class MainActivity extends LocalizedActivity {
         networkWasConnected = connected;
         boolean wifi = connected && active.getType() == ConnectivityManager.TYPE_WIFI;
         int dotColor = connected ? 0xFF4ADE9C : 0xFFFF6868;
-        ((GradientDrawable) networkDot.getBackground()).setColor(dotColor);
-        networkLabel.setText(!connected ? UiLanguage.text(R.string.ui_offline_124,"Нет сети") : wifi ? "Wi-Fi"
-                : active.getType() == ConnectivityManager.TYPE_ETHERNET ? "LAN" : UiLanguage.text(R.string.ui_network,"Сеть"));
-        networkLabel.setTextColor(connected ? 0xFFF4F8FB : 0xFFFFD3D3);
+        GradientDrawable dot=(GradientDrawable)networkDot.getBackground();
+        if (dot.getColor()==null || dot.getColor().getDefaultColor()!=dotColor) dot.setColor(dotColor);
+        String label=!connected ? UiLanguage.text(R.string.ui_offline_124,"Нет сети") : wifi ? "Wi-Fi"
+                : active.getType() == ConnectivityManager.TYPE_ETHERNET ? "LAN" : UiLanguage.text(R.string.ui_network,"Сеть");
+        if (!TextUtils.equals(networkLabel.getText(),label)) networkLabel.setText(label);
+        int color=connected ? 0xFFF4F8FB : 0xFFFFD3D3;
+        if (networkLabel.getCurrentTextColor()!=color) networkLabel.setTextColor(color);
         networkBars.setVisibility(wifi ? View.VISIBLE : View.GONE);
         if (wifi) {
             int level = 0;
@@ -3245,9 +3565,21 @@ public class MainActivity extends LocalizedActivity {
         }
     }
 
+    static int weatherIcon(int code,boolean day) {
+        if (code<0) return 0;
+        int mode=weatherParticleMode(code);
+        if (mode==WeatherParticlesView.SNOW) return R.drawable.soft_snow;
+        if (mode==WeatherParticlesView.RAIN) return R.drawable.soft_rain;
+        if (code==0) return day?R.drawable.soft_sun:R.drawable.soft_moon;
+        return R.drawable.soft_cloud;
+    }
+
     private void showWeather(int temperature) {
         if (!weatherVisible || weatherCity.isEmpty()) return;
         String primary = weatherCity + " " + (temperature > 0 ? "+" : "") + temperature + "°";
+        int icon=weatherIcon(weatherCode,weatherIsDay);
+        weatherStatus.setCompoundDrawablesRelativeWithIntrinsicBounds(icon,0,0,0);
+        weatherStatus.setCompoundDrawablePadding(dp(7));
         weatherStatus.setText(primary);
         weatherStatus.setVisibility(View.VISIBLE);
     }
@@ -3426,7 +3758,6 @@ public class MainActivity extends LocalizedActivity {
                     lastWeatherAttemptAt = System.currentTimeMillis();
                     nextWeatherAttemptAt = 0;
                     weatherFailures = 0;
-                    if (weatherVisible) showWeather(result);
                     SharedPreferences.Editor change = getPreferences(MODE_PRIVATE).edit()
                             .putInt("weather_temperature", result)
                             .putLong("weather_updated_at", System.currentTimeMillis());
@@ -3436,6 +3767,7 @@ public class MainActivity extends LocalizedActivity {
                     String oldWeather = SceneStore.weather(weatherCode);
                     weatherCode = condition == null ? -1 : condition;
                     weatherIsDay = isDay != null && isDay;
+                    if (weatherVisible) showWeather(result);
                     if (autoWeatherWallpaper && weatherCode >= 0
                             && (!weatherSceneActive
                             || weatherScene(weatherCode, weatherIsDay) != weatherSceneResource

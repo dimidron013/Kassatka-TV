@@ -298,6 +298,95 @@ public class DiagnosticsTest {
         ctrl.destroy();
     }
 
+    @Test public void exitEvidenceCannotBeInjectedThroughRawEvents() throws Exception {
+        String header="CRASH 4.22 SDK=34 java.lang.IllegalStateException sid=0123456789abcdef thread=main";
+        String good=PREFIX+header+"\n"+PREFIX+"  at tv.nature.home.MainActivity.onStart(MainActivity.java:12)\n"
+                +PREFIX+"Caused by java.io.IOException\n"+PREFIX+header.replace("thread=main","thread=worker")+"\n"
+                +PREFIX+"CRASH 3.81 SDK=28 java.lang.NullPointerException\n";
+        StringBuilder rejected=new StringBuilder();
+        for(String event:new String[]{
+                "ExitSummary sid=0123456789abcdef secret",
+                "Exit v=1 sid=0123456789abcdef proc=main code=999 pid=4 match=exact source=os reason=ANR raw=6",
+                "ExitCtx sid=0123456789abcdef screen=secret",
+                "ExitMem sid=0123456789abcdef pssKb=12345",
+                header.replace("0123456789abcdef","0123456789abcdeg"),
+                header.replace("thread=main","thread=secret-пользователь"),
+                header.replace("java.lang.IllegalStateException","com.example.secret.User"),
+                header.replace("4.22","4.22.1.1"),
+                header+" https://example.invalid/?token=secret",
+                header+"\r\n"+PREFIX+"ExitSummary secret",
+                "CRASH 4.22 SDK=34 java.lang.Error: secret\r\nBcc: secret@example.invalid",
+                "Caused by java.lang.Exception: secret",
+                "Caused by com.example.secret.Exception",
+                "  at com.example.secret.Player.open(Player.java:12)",
+                "  at tv.nature.home.MainActivity.onStart(secret.java:12)",
+                "  at tv.nature.home.MainActivity.onStart(/data/user/secret/MainActivity.java:12)"
+        }) rejected.append(PREFIX).append(event).append('\n');
+        assertFalse(new DiagnosticReport(rejected.toString(),"other","disabled").sendable());
+        DiagnosticReport report=new DiagnosticReport(rejected+good,"other","unknown");
+        assertEquals(good,report.log);
+        String encoded=new String(report.body,StandardCharsets.UTF_8);
+        assertFalse(encoded.contains("secret"));
+        JSONObject json=new JSONObject(encoded);
+        assertEquals(good,json.getString("log"));
+        assertEquals("disconnected",json.getString("buttons"));
+        assertTrue(report.header.contains(UiLanguage.text(R.string.ui_unavailable,"недоступно")));
+    }
+
+    @Test public void exitBlocksUseUtf8BytesAtTheExactLogLimit() throws Exception {
+        // Eight synthetic localized blocks including the one-byte separator after each.
+        String block=("Я".repeat(95)+"\n").repeat(64)+"Ю".repeat(31)+"A";
+        assertEquals(12*1024-1,block.getBytes(StandardCharsets.UTF_8).length);
+        java.util.List<String> blocks=new java.util.ArrayList<>(java.util.Collections.nCopies(8,block));
+        String expected=(block+"\n").repeat(8);
+        DiagnosticReport exact=new DiagnosticReport("","launcher","disabled",blocks);
+        assertEquals(96*1024,exact.log.getBytes(StandardCharsets.UTF_8).length);
+        assertEquals(expected,exact.log);
+        assertTrue(exact.sendable());
+        blocks.set(7,block+"B");
+        DiagnosticReport overflow=new DiagnosticReport("","launcher","disabled",blocks);
+        String trimmed=UiLanguage.text(R.string.ui_showing_recent_log_entries,"Показаны последние события журнала.")+"\n";
+        assertEquals((block+"\n").repeat(7)+trimmed,overflow.log);
+        assertEquals(overflow.log,new JSONObject(new String(overflow.body,StandardCharsets.UTF_8)).getString("log"));
+        assertTrue(overflow.sendable());
+    }
+
+    @Test public void jsonEscapingCanForceAnotherWholeBlockToBeDropped() throws Exception {
+        // Simulate translated strings with adversarial quoting. A raw log line cannot supply a block.
+        String block=("\\\"".repeat(95)+"\n").repeat(64)+"\"".repeat(63);
+        String original=(block+"\n").repeat(8);
+        assertEquals(96*1024,original.getBytes(StandardCharsets.UTF_8).length);
+        assertTrue(new JSONObject().put("log",original).toString().getBytes(StandardCharsets.UTF_8).length>192*1024);
+        DiagnosticReport report=new DiagnosticReport("","launcher","disabled",java.util.Collections.nCopies(8,block));
+        String trimmed=UiLanguage.text(R.string.ui_showing_recent_log_entries,"Показаны последние события журнала.")+"\n";
+        assertEquals((block+"\n").repeat(7)+trimmed,report.log);
+        assertTrue(report.sendable());
+        assertTrue(report.body.length<=192*1024);
+        assertEquals(report.log,new JSONObject(new String(report.body,StandardCharsets.UTF_8)).getString("log"));
+    }
+
+    @Test public void rotationPreservesLatestSummaryAndLinkedStackWithoutDuplicates() {
+        ExitHistory.Start start=new ExitHistory.Start("0123456789abcdef",10000,3000,0,45,"4.22",999,34);
+        ExitHistory.Start next=new ExitHistory.Start("123456789abcdef0",20000,13000,0,46,"4.22",999,34);
+        ExitHistory.Event evidence=new ExitHistory.Event(start.sid,start.code,start.pid,18500,4,0,100,0,0,true);
+        String crash="CRASH 4.22 SDK=34 java.lang.NullPointerException sid="+start.sid+" thread=main";
+        String frame="  at tv.nature.home.MainActivity.onStart(MainActivity.java:12)";
+        String cause="Caused by java.lang.IllegalStateException";
+        String marker=crash+" at=1970-01-01T00:00:18.500Z\n"+frame;
+        String newest=ExitClassifier.block(start,next,evidence,"ok",marker,null);
+        String complete=ExitClassifier.block(start,next,evidence,"ok",marker+"\n"+cause,null);
+        String raw=PREFIX+crash+"\n"+PREFIX+frame+"\n"+PREFIX+cause+"\n"+LINE.repeat(2500);
+        String trimmed=UiLanguage.text(R.string.ui_showing_recent_log_entries,"Показаны последние события журнала.")+"\n";
+        String previous=("Старый блок\n").repeat(500);
+        DiagnosticReport report=new DiagnosticReport(raw,"other","connected",java.util.List.of(newest,previous));
+        assertTrue(report.log.startsWith(complete+"\n"+previous+"\n"+trimmed));
+        assertTrue(report.log.endsWith(LINE));
+        assertEquals(report.log.indexOf(crash),report.log.lastIndexOf(crash));
+        assertTrue(report.sendable());
+        DiagnosticReport rotated=new DiagnosticReport("","other","connected",java.util.List.of(newest));
+        assertEquals(newest+"\n",rotated.log);
+    }
+
     @Test public void sizeLimitAndEmpty(){
         DiagnosticReport report=new DiagnosticReport(LINE.repeat(2500),"launcher","disabled");
         assertTrue(report.log.startsWith("Показаны"));

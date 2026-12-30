@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android sonlandırma nedenini belirtmedi.</string>
+    <string name="proc_exit_exit_self">İşlem kendiliğinden kapandı.</string>
+    <string name="proc_exit_signaled">İşlemi %1$d numaralı sinyal sonlandırdı. Kaynağı bilinmiyor.</string>
+    <string name="proc_exit_low_memory">Android bellek yetersizliği nedeniyle işlemi sonlandırdı.</string>
+    <string name="proc_exit_crash">İşlenmeyen Java istisnası.</string>
+    <string name="proc_exit_crash_native">Yerel kod çöktü.</string>
+    <string name="proc_exit_anr">Android yanıt vermeyen işlemi sonlandırdı.</string>
+    <string name="proc_exit_initialization_failure">İşlem başlatılamadı.</string>
+    <string name="proc_exit_permission_change">Uygulama izinleri değişti.</string>
+    <string name="proc_exit_excessive_resource_usage">Android aşırı kaynak kullanımı bildirdi.</string>
+    <string name="proc_exit_user_requested">Android kullanıcı isteğiyle durdurma bildirdi.</string>
+    <string name="proc_exit_user_stopped">Kullanıcı profili durduruldu.</string>
+    <string name="proc_exit_dependency_died">Gerekli bir işlem sonlandı.</string>
+    <string name="proc_exit_other">Android başka bir neden bildirdi. Ayrıntı yok.</string>
+    <string name="proc_exit_freezer">Android uygulama dondurma mekanizmasıyla işlemi sonlandırdı.</string>
+    <string name="proc_exit_package_state_change">Paket veya bileşen durumu değişti.</string>
+    <string name="proc_exit_package_updated">Android uygulamayı güncelledi.</string>
+    <string name="proc_exit_none">Önceki sonlandırma kaydı yok.</string>
+    <string name="proc_exit_restart">Yeniden başlatma saptandı. Önceki kapanış nedeni bilinmiyor.</string>
+    <string name="proc_exit_local">Başlatıcı işlenmeyen bir istisna kaydetti.</string>
+    <string name="proc_exit_oom">Uygulama bellek ayıramadı.</string>
+    <string name="proc_exit_unlinked">Ayrı Android kaydı. Oturum eşleşmesi yok.</string>
+    <string name="proc_exit_probable">Olası eşleşme.</string>
+    <string name="proc_exit_exact">Kesin oturum eşleşmesi.</string>
+    <string name="proc_exit_conflict">Veriler çelişiyor. İki kayıt da saklandı.</string>
+    <string name="proc_exit_update_hint">Bu Android sürümünde güncelleme de böyle görünebilir.</string>
+    <string name="proc_exit_memory_hint">Bellek yetersizliği olası, doğrulanmadı.</string>
+    <string name="proc_exit_no_sample">ölçüm yok</string>
+    <string name="proc_exit_unavailable">Bu Android sürümünde çıkış geçmişi yok.</string>
+    <string name="proc_exit_pending">Android yanıtı bekleniyor.</string>
+    <string name="proc_exit_empty">Android eşleşen kayıt sunmadı.</string>
+    <string name="proc_exit_denied">Android geçmiş erişimini reddetti.</string>
+    <string name="proc_exit_error">Android geçmişi okunamadı.</string>
+</resources>

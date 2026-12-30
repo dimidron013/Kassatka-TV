@@ -22,7 +22,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,14 +36,13 @@ import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParserFactory;
 
 import tv.nature.home.IptvStore.Channel;
-import tv.nature.home.IptvStore.Program;
 
 /** UTF-8 playlists and XMLTV. Reading metadata never opens a URL supplied inside a feed. */
 final class IptvParser {
-    static final int MAX_CHANNELS=30000, MAX_PROGRAMS=50000, MAX_NAMES=10000;
+    static final int MAX_CHANNELS=30000, MAX_PROGRAMS=300000, MAX_NAMES=60000;
     private static final int MAX_URL=4096, MB=1024*1024;
     private static final Pattern ATTRIBUTE=Pattern.compile(
-            "(?:^|\\s)(tvg-id|tvg-name|group-title|tvg-country|country)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s,]+))",
+            "(?:^|\\s)(tvg-id|tvg-name|tvg-logo|group-title|tvg-country|country)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s,]+))",
             Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("uuuuMMddHHmmss",Locale.ROOT)
             .withResolverStyle(ResolverStyle.STRICT);
@@ -106,7 +104,8 @@ final class IptvParser {
         private final long start=System.nanoTime();
         Limited(InputStream stream,int limit){super(stream);remaining=limit;}
         private int count(int n) throws IOException {
-            if((n>0 && (remaining-=n)<0) || System.nanoTime()-start>TimeUnit.SECONDS.toNanos(45)
+            if(n>0 && (remaining-=n)<0) throw new IptvGuide.Problem(IptvGuide.Code.SIZE);
+            if(System.nanoTime()-start>TimeUnit.SECONDS.toNanos(45)
                     || Thread.currentThread().isInterrupted()) throw new IOException();
             return n;
         }
@@ -159,8 +158,10 @@ final class IptvParser {
 
     interface ChannelSink {
         void add(Channel channel) throws IOException;
+        default void header(String line) throws IOException {}
         default void rename(String from,String to) throws IOException {}
         default void duplicate(String name,String country,String address) throws IOException {}
+        default void duplicate(Channel c) throws IOException {duplicate(c.name,c.country,c.url);}
     }
 
     static List<Channel> playlist(InputStream input,String source) throws IOException {
@@ -174,7 +175,7 @@ final class IptvParser {
             @Override public void rename(String from,String to) {
                 int index=positions.remove(from);
                 Channel c=channels.get(index);
-                channels.set(index,new Channel(to,c.name,c.url,c.group,c.tvgId,c.alias,c.country));
+                channels.set(index,new Channel(to,c.name,c.url,c.group,c.tvgId,c.alias,c.country,c.logo));
             }
         });
         return channels;
@@ -182,28 +183,48 @@ final class IptvParser {
 
     // The sink writes into a transaction. A late parse error must roll back earlier rows.
     static void playlist(InputStream input,String source,ChannelSink sink) throws IOException {
+        playlist(input,source,sink,false);
+    }
+
+    static void playlist(InputStream input,String source,ChannelSink sink,boolean account) throws IOException {
         try(BufferedReader in=reader(input,true)) {
             URI base=source==null||source.isEmpty()?null:URI.create(source);
             boolean allowLan=base==null || localHost(base.getHost());
             Map<String,String> firstNames=new HashMap<>();
             Set<String> variants=new HashSet<>();
             int count=0;
-            String id="",name="",alias="",group="",country="";
+            String id="",name="",alias="",group="",country="",logo="";
+            boolean publicLogos=account || IptvRatings.supports(source) || IptvSources.ORG.equals(source);
             boolean pending=false;
+            IptvArchive.Rule defaults=null,archive=null;
+            boolean firstLine=true;
             for(String raw;(raw=in.readLine())!=null;) {
                 if(Thread.currentThread().isInterrupted()) throw new IOException();
                 String line=raw.trim();
                 if(line.isEmpty()) continue;
+                if(firstLine) {
+                    if(line.regionMatches(true,0,"#EXTM3U",0,7) &&
+                            (line.length()==7 || Character.isWhitespace(line.charAt(7)))) {
+                        sink.header(line);
+                        defaults=new IptvArchive.Rule(null,line);
+                    }
+                    firstLine=false;
+                }
                 if(line.startsWith("#EXT-X-")) throw new IOException(); // HLS segments are not channels.
                 if(line.startsWith("#EXTINF:")) {
                     int comma=separator(line);
-                    id=alias=group=country="";
+                    archive=new IptvArchive.Rule(defaults,comma<0?line:line.substring(0,comma));
+                    id=alias=group=country=logo="";
                     name=comma<0?"":label(line.substring(comma+1));
                     Matcher m=ATTRIBUTE.matcher(comma<0?line:line.substring(0,comma));
                     while(m.find()) {
-                        String value=label(m.group(2)!=null?m.group(2):m.group(3)!=null?m.group(3):m.group(4));
+                        String attribute=m.group(2)!=null?m.group(2):m.group(3)!=null?m.group(3):m.group(4);
+                        String value=label(attribute);
                         switch(key(m.group(1))) {
                             case "tvg-id": id=value; break;
+                            case "tvg-logo":
+                                if(publicLogos && attribute.length()<=1024 && IptvLogos.allowed(attribute)) logo=attribute;
+                                break;
                             case "tvg-name": alias=value; break;
                             case "group-title": group=value; break;
                             case "tvg-country": country=value; break;
@@ -242,14 +263,15 @@ final class IptvParser {
                 String region=countryCode(country,group,id);
                 if(duplicate) {
                     // This stream is not a second catalog tile. Keep its own region and URL.
-                    sink.duplicate(name,region,address);
+                    sink.duplicate(new Channel(stable,name,address,group,id,alias,region,logo));
                     continue;
                 }
                 if(++count>MAX_CHANNELS) throw new IOException();
-                sink.add(new Channel(stable,name,address,group,id,alias,region));
+                sink.add(new Channel(stable,name,address,group,id,alias,region,logo).withArchive(archive==null?"":archive.encode()));
             }
             if(count==0 || pending) throw new IOException();
-        } catch(IOException | RuntimeException invalid) { throw new IOException(); }
+        } catch(IptvSecrets.Locked locked) {throw locked;}
+        catch(IOException | RuntimeException invalid) { throw new IOException(); }
     }
 
     private static String variant(String id,String normalized) {
@@ -311,20 +333,9 @@ final class IptvParser {
         return -1;
     }
 
-    static final class Guide {
-        final Map<String,String> aliases=new HashMap<>();
-        final Map<String,List<Program>> programs=new HashMap<>();
-
-        List<Program> find(Channel c) {
-            List<Program> items=programs.get(c.tvgId);
-            if(items==null && !c.alias.isEmpty()) items=byName(c.alias);
-            if(items==null) items=byName(c.name);
-            return items;
-        }
-        private List<Program> byName(String name) {
-            List<Program> direct=programs.get(name);
-            return direct!=null?direct:programs.get(aliases.get(key(name)));
-        }
+    interface GuideSink {
+        void alias(String id,String name) throws IptvGuide.Problem;
+        void show(String id,String title,long start,long end) throws IptvGuide.Problem;
     }
 
     // Android's SAX implementation does not consistently support disallow-doctype-decl.
@@ -350,7 +361,8 @@ final class IptvParser {
         }
     }
 
-    static Guide guide(InputStream input) throws IOException {
+    static void guide(InputStream input,GuideSink sink) throws IOException {
+        Listings handler=new Listings(sink);
         try(Reader source=new SafeXml(reader(input,false))) {
             SAXParserFactory factory=SAXParserFactory.newInstance();
             factory.setValidating(false);
@@ -358,21 +370,19 @@ final class IptvParser {
             xml.setFeature("http://xml.org/sax/features/external-general-entities",false);
             xml.setFeature("http://xml.org/sax/features/external-parameter-entities",false);
             xml.setEntityResolver((pub,sys)->{throw new SAXException();});
-            Listings handler=new Listings();
             xml.setContentHandler(handler);
             xml.setErrorHandler(handler);
             xml.parse(new InputSource(source));
-            Guide guide=handler.guide;
-            if(guide.programs.isEmpty()) throw new IOException();
-            for(List<Program> items:guide.programs.values())
-                items.sort(Comparator.comparingLong(p->p.start));
-            return guide;
-        } catch(SAXException | ParserConfigurationException | RuntimeException | IOException invalid) {
-            throw new IOException();
+            if(handler.count==0) throw new IptvGuide.Problem(IptvGuide.Code.EMPTY);
+        } catch(SAXException | ParserConfigurationException | IOException invalid) {
+            if(handler.problem!=null) throw handler.problem;
+            if(invalid instanceof IptvGuide.Problem) throw (IptvGuide.Problem)invalid;
+            throw new IptvGuide.Problem(IptvGuide.Code.INVALID);
         }
     }
 
-    private static long time(String value) {
+    // XMLTV timestamps without an offset have always meant UTC in this launcher.
+    static long time(String value) {
         if(value==null || value.length()>32) return -1;
         String s=value.trim();
         int n=0;
@@ -387,19 +397,30 @@ final class IptvParser {
     }
 
     private static final class Listings extends DefaultHandler {
-        final Guide guide=new Guide();
-        int depth,count;
+        final GuideSink sink;
+        IptvGuide.Problem problem;
+        int depth,count,names;
         String id="",title="";
         long start,end;
         StringBuilder text;
 
+        Listings(GuideSink sink) {this.sink=sink;}
+
+        private SAXException limit() {
+            problem=new IptvGuide.Problem(IptvGuide.Code.LIMIT);
+            return new SAXException();
+        }
+
         @Override public void startElement(String uri,String local,String tag,Attributes attrs) throws SAXException {
-            if(++depth>24 || depth==1 && !"tv".equals(tag)) throw new SAXException();
+            if(++depth>24) throw limit();
+            if(depth==1 && !"tv".equals(tag)) throw new SAXException();
             if(depth==2) {
                 id="";
-                if("channel".equals(tag)) id=label(attrs.getValue("id"));
+                String key=attrs.getValue("channel".equals(tag)?"id":"channel");
+                if(key!=null && key.length()>256) throw limit();
+                if("channel".equals(tag)) id=label(key);
                 if("programme".equals(tag)) {
-                    id=label(attrs.getValue("channel"));
+                    id=label(key);
                     start=time(attrs.getValue("start"));
                     end=time(attrs.getValue("stop"));
                     title="";
@@ -408,22 +429,32 @@ final class IptvParser {
             if(depth==3 && !id.isEmpty() && ("title".equals(tag) || "display-name".equals(tag)))
                 text=new StringBuilder();
         }
-        @Override public void characters(char[] chars,int off,int len) {
-            if(text!=null && text.length()<256) text.append(chars,off,Math.min(len,256-text.length()));
+        @Override public void characters(char[] chars,int off,int len) throws SAXException {
+            if(text!=null) {
+                if(text.length()+len>256) throw limit();
+                text.append(chars,off,len);
+            }
         }
         @Override public void endElement(String uri,String local,String tag) throws SAXException {
+            try {finish(tag);}
+            catch(IptvGuide.Problem error) {
+                problem=error;
+                throw new SAXException();
+            }
+        }
+        private void finish(String tag) throws SAXException,IptvGuide.Problem {
             if(depth==3 && text!=null) {
                 String value=label(text.toString());
                 if(!value.isEmpty() && "display-name".equals(tag)) {
-                    guide.aliases.putIfAbsent(key(value),id);
-                    if(guide.aliases.size()>MAX_NAMES) throw new SAXException();
+                    if(++names>MAX_NAMES) throw limit();
+                    sink.alias(id,value);
                 }
                 if(title.isEmpty() && "title".equals(tag)) title=value;
                 text=null;
             }
             if(depth==2 && "programme".equals(tag) && !id.isEmpty() && !title.isEmpty() && start>=0 && end>start) {
-                if(++count>MAX_PROGRAMS) throw new SAXException();
-                guide.programs.computeIfAbsent(id,k->new ArrayList<>()).add(new Program(title,start,end));
+                if(++count>MAX_PROGRAMS) throw limit();
+                sink.show(id,title,start,end);
             }
             depth--;
         }

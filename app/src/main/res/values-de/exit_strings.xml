@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android gab keinen Grund für das Prozessende an.</string>
+    <string name="proc_exit_exit_self">Der Prozess hat sich selbst beendet.</string>
+    <string name="proc_exit_signaled">Signal %1$d beendete den Prozess. Der Ursprung ist unbekannt.</string>
+    <string name="proc_exit_low_memory">Android beendete den Prozess wegen Speichermangels.</string>
+    <string name="proc_exit_crash">Unbehandelte Java-Ausnahme.</string>
+    <string name="proc_exit_crash_native">Absturz im nativen Code.</string>
+    <string name="proc_exit_anr">Android beendete den Prozess, weil er nicht reagierte.</string>
+    <string name="proc_exit_initialization_failure">Prozessinitialisierung fehlgeschlagen.</string>
+    <string name="proc_exit_permission_change">App-Berechtigungen geändert.</string>
+    <string name="proc_exit_excessive_resource_usage">Android meldete übermäßigen Ressourcenverbrauch.</string>
+    <string name="proc_exit_user_requested">Android meldete einen Stopp auf Nutzeranfrage.</string>
+    <string name="proc_exit_user_stopped">Nutzerprofil beendet.</string>
+    <string name="proc_exit_dependency_died">Ein erforderlicher Prozess wurde beendet.</string>
+    <string name="proc_exit_other">Android nennt einen anderen, unklaren Grund.</string>
+    <string name="proc_exit_freezer">Android beendete den Prozess beim Einfrieren.</string>
+    <string name="proc_exit_package_state_change">Paket- oder Komponentenstatus geändert.</string>
+    <string name="proc_exit_package_updated">Android hat die App aktualisiert.</string>
+    <string name="proc_exit_none">Kein vorheriges Prozessende erfasst.</string>
+    <string name="proc_exit_restart">Neustart erkannt. Der Grund für das letzte Prozessende ist unbekannt.</string>
+    <string name="proc_exit_local">Der Launcher erfasste eine unbehandelte Ausnahme.</string>
+    <string name="proc_exit_oom">Die App konnte keinen Speicher reservieren.</string>
+    <string name="proc_exit_unlinked">Separater Android-Eintrag ohne Zuordnung zum Start.</string>
+    <string name="proc_exit_probable">Zuordnung wahrscheinlich.</string>
+    <string name="proc_exit_exact">Start eindeutig zugeordnet.</string>
+    <string name="proc_exit_conflict">Widerspruch. Beide Einträge bleiben erhalten.</string>
+    <string name="proc_exit_update_hint">Auch ein App-Update kann so gemeldet werden.</string>
+    <string name="proc_exit_memory_hint">Speichermangel ist möglich, aber nicht bestätigt.</string>
+    <string name="proc_exit_no_sample">kein Messwert</string>
+    <string name="proc_exit_unavailable">Dieser Android-Version fehlt der Beendigungsverlauf.</string>
+    <string name="proc_exit_pending">Warten auf Android.</string>
+    <string name="proc_exit_empty">Kein passender Eintrag von Android.</string>
+    <string name="proc_exit_denied">Android hat den Zugriff verweigert.</string>
+    <string name="proc_exit_error">Android-Verlauf konnte nicht gelesen werden.</string>
+</resources>

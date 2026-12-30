@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android no especificó la causa del cierre.</string>
+    <string name="proc_exit_exit_self">El proceso terminó por sí solo.</string>
+    <string name="proc_exit_signaled">Una señal de origen desconocido (%1$d) terminó el proceso.</string>
+    <string name="proc_exit_low_memory">Android cerró el proceso por falta de memoria.</string>
+    <string name="proc_exit_crash">Excepción de Java no controlada.</string>
+    <string name="proc_exit_crash_native">Fallo en código nativo.</string>
+    <string name="proc_exit_anr">Android terminó el proceso porque no respondía.</string>
+    <string name="proc_exit_initialization_failure">Error al inicializar el proceso.</string>
+    <string name="proc_exit_permission_change">Cambiaron los permisos de la aplicación.</string>
+    <string name="proc_exit_excessive_resource_usage">Android detectó un uso excesivo de recursos.</string>
+    <string name="proc_exit_user_requested">Android indicó cierre a petición del usuario.</string>
+    <string name="proc_exit_user_stopped">Perfil de usuario detenido.</string>
+    <string name="proc_exit_dependency_died">Finalizó un proceso necesario para el lanzador.</string>
+    <string name="proc_exit_other">Android indicó otra causa sin detalles.</string>
+    <string name="proc_exit_freezer">Android terminó el proceso mediante la congelación de apps.</string>
+    <string name="proc_exit_package_state_change">Cambió el estado del paquete o de un componente.</string>
+    <string name="proc_exit_package_updated">Android actualizó la aplicación.</string>
+    <string name="proc_exit_none">No hay datos de cierres anteriores.</string>
+    <string name="proc_exit_restart">Nuevo inicio detectado. Se desconoce la causa del cierre anterior.</string>
+    <string name="proc_exit_local">El lanzador registró una excepción no controlada.</string>
+    <string name="proc_exit_oom">La aplicación no pudo asignar memoria.</string>
+    <string name="proc_exit_unlinked">Registro de Android sin vínculo confirmado con un inicio.</string>
+    <string name="proc_exit_probable">Asociación probable.</string>
+    <string name="proc_exit_exact">Inicio identificado con certeza.</string>
+    <string name="proc_exit_conflict">Datos contradictorios. Se conservan ambos registros.</string>
+    <string name="proc_exit_update_hint">Esta versión de Android también puede indicar así una actualización.</string>
+    <string name="proc_exit_memory_hint">Memoria insuficiente posible, sin confirmar.</string>
+    <string name="proc_exit_no_sample">sin medición</string>
+    <string name="proc_exit_unavailable">Esta versión de Android no ofrece historial de cierres.</string>
+    <string name="proc_exit_pending">Esperando respuesta de Android.</string>
+    <string name="proc_exit_empty">Android no devolvió un registro coincidente.</string>
+    <string name="proc_exit_denied">Android denegó el acceso al historial.</string>
+    <string name="proc_exit_error">No se pudo leer el historial de Android.</string>
+</resources>

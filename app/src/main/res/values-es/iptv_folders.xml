@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Carpetas</string>
+    <string name="iptv_folder_all">Todos los favoritos</string>
+    <string name="iptv_folder_new">Crear carpeta</string>
+    <string name="iptv_folder_name">Nombre de carpeta</string>
+    <string name="iptv_folder_invalid">Elige otro nombre de carpeta</string>
+    <string name="iptv_folder_rename">Renombrar</string>
+    <string name="iptv_folder_remove">Quitar de la carpeta</string>
+    <string name="iptv_folder_add">Añadir a la carpeta</string>
+    <string name="iptv_folder_channels">Orden de canales</string>
+    <string name="iptv_folder_pick">Elige un canal para mover</string>
+    <string name="iptv_folder_delete">¿Eliminar carpeta? Los canales seguirán en favoritos.</string>
+    <string name="iptv_folder_empty">Carpeta vacía. Añade un canal en Carpetas desde la lista de canales.</string>
+    <string name="iptv_folder_hint">Elige o crea una carpeta</string>
+    <string name="iptv_folder_move">↑ ↓ Mover · OK Guardar · Atrás Cancelar</string>
+    <string name="iptv_folder_unstar">¿Quitar estrella? El canal saldrá de todas las carpetas (%1$d).</string>
+    <string name="iptv_folder_unmark">Quitar de favoritos</string>
+    <string name="iptv_grid_available">Disponibles</string>
+    <string name="iptv_grid_from_start">Ver desde el inicio</string>
+    <string name="iptv_grid_replay">Repetición</string>
+    <string name="iptv_grid_depth">Repetición · %1$d d</string>
+    <string name="iptv_folder_member_count">Canal en la carpeta · %1$s en total</string>
+</resources>

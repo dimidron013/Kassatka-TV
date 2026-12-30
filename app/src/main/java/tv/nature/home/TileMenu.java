@@ -2,7 +2,6 @@ package tv.nature.home;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -20,6 +19,7 @@ final class TileMenu extends FrameLayout {
     }
 
     private final LinearLayout card;
+    private final MenuScrollView viewport;
     private final Actions actions;
     TileMenu(Context context, String name, int index, int count, boolean hidden, Actions actions) {
         super(context);
@@ -32,25 +32,43 @@ final class TileMenu extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.bg_glass_card);
         card.setPadding(dp(20),dp(20),dp(20),dp(12));
-        LayoutParams position=new LayoutParams(dp(378),-2,Gravity.CENTER);
-        position.bottomMargin=dp(100);
-        addView(card,position);
+        viewport=new MenuScrollView(context);
+        viewport.setFocusable(false);
+        viewport.setVerticalScrollBarEnabled(false);
+        viewport.addView(card,new LayoutParams(-1,-2));
+        int width=Math.min(dp(378),getResources().getDisplayMetrics().widthPixels);
+        addView(viewport,new LayoutParams(width,-2,Gravity.CENTER));
         TextView title = new TextView(context);
         title.setText(name);
         title.setTextSize(20);
-        title.setTypeface(null,Typeface.BOLD);
+        SoftLight.type(title,700);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setTextColor(Color.WHITE);
         title.setPadding(dp(5),0,dp(5),dp(14));
         card.addView(title);
         item(index < 0 ? UiLanguage.text(R.string.ui_pin_to_home,"На главную") : UiLanguage.text(R.string.ui_unpin_from_home,"Убрать с главной"), actions::pin);
-        if (index >= 0 && count > 1) item(UiLanguage.text(R.string.ui_move,"Переместить"),actions::move);
+        if (index >= 0 && count > 1) {
+            TextView move=item(UiLanguage.text(R.string.ui_move,"Переместить"),actions::move);
+            move.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,R.drawable.soft_move,0);
+            move.setCompoundDrawableTintList(SoftLight.colors(SoftLight.MINT,SoftLight.INK,SoftLight.FOCUS));
+        }
         item(hidden ? UiLanguage.text(R.string.ui_show_in_catalog,"Показать в каталоге") : UiLanguage.text(R.string.ui_hide_from_catalog,"Скрыть из каталога"),actions::visibility);
         item(UiLanguage.text(R.string.ui_cancel,"Отмена"),actions::close);
     }
 
     void back() { actions.close(); }
+
+    @Override protected boolean onRequestFocusInDescendants(int direction, android.graphics.Rect origin) {
+        // Home requests focus immediately, before the scroll viewport has bounds.
+        return card.requestFocus(direction, origin);
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed,left,top,right,bottom);
+        // Lift the menu above the shelf only while the whole card still fits.
+        viewport.offsetTopAndBottom(-Math.min(dp(100),Math.max(0,viewport.getTop()-dp(8))));
+    }
 
     private TextView item(String name, Runnable action) {
         TextView row=new TextView(getContext());
@@ -60,9 +78,10 @@ final class TileMenu extends FrameLayout {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);
         row.setFocusable(true);
-        row.setBackgroundResource(R.drawable.selector_timer_item);
+        SoftLight.action(row);
         row.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46));
+        row.setMinHeight(dp(46));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin=dp(8);
         card.addView(row,lp);
         return row;

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">從手機新增</string>
+    <string name="iptv_phone_hint">將手機和電視連線到相同網路。掃描 QR 碼並選擇公開播放清單。請在電視上輸入私人連結。</string>
+    <string name="iptv_phone_help">若手機找不到電視，請檢查 Wi-Fi 用戶端隔離設定。也可在電視上輸入連結或從 USB 選取檔案。</string>
+    <string name="iptv_phone_public">新增公開播放清單，將保留現有來源。</string>
+    <string name="iptv_phone_add">新增</string>
+    <string name="iptv_phone_reject">拒絕</string>
+    <string name="iptv_phone_wait">等待在電視上確認</string>
+    <string name="iptv_phone_saved">已新增播放清單</string>
+    <string name="iptv_phone_rejected">請求已拒絕</string>
+    <string name="iptv_phone_expired">工作階段已結束，請在電視上開啟新的 QR 碼。</string>
+</resources>

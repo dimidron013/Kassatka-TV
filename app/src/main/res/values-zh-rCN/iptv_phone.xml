@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_phone">从手机添加</string>
+    <string name="iptv_phone_hint">将手机和电视连接到同一网络。扫描二维码并选择公开播放列表。请在电视上输入私人链接。</string>
+    <string name="iptv_phone_help">如果手机找不到电视，请检查 Wi-Fi 客户端隔离设置。也可在电视上输入链接或从 USB 选择文件。</string>
+    <string name="iptv_phone_public">新增公开播放列表，将保留现有来源。</string>
+    <string name="iptv_phone_add">添加</string>
+    <string name="iptv_phone_reject">拒绝</string>
+    <string name="iptv_phone_wait">等待在电视上确认</string>
+    <string name="iptv_phone_saved">已添加播放列表</string>
+    <string name="iptv_phone_rejected">请求已拒绝</string>
+    <string name="iptv_phone_expired">会话已结束，请在电视上打开新的二维码。</string>
+</resources>

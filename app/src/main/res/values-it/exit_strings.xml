@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android non specifica il motivo della chiusura.</string>
+    <string name="proc_exit_exit_self">Il processo si è chiuso autonomamente.</string>
+    <string name="proc_exit_signaled">Il processo è terminato per il segnale %1$d di origine ignota.</string>
+    <string name="proc_exit_low_memory">Android ha terminato il processo per memoria insufficiente.</string>
+    <string name="proc_exit_crash">Eccezione Java non gestita.</string>
+    <string name="proc_exit_crash_native">Arresto anomalo nel codice nativo.</string>
+    <string name="proc_exit_anr">Android ha terminato il processo perché non rispondeva.</string>
+    <string name="proc_exit_initialization_failure">Inizializzazione del processo non riuscita.</string>
+    <string name="proc_exit_permission_change">Autorizzazioni modificate.</string>
+    <string name="proc_exit_excessive_resource_usage">Android ha rilevato un uso eccessivo di risorse.</string>
+    <string name="proc_exit_user_requested">Android indica un arresto su richiesta dell’utente.</string>
+    <string name="proc_exit_user_stopped">Profilo utente arrestato.</string>
+    <string name="proc_exit_dependency_died">Terminato un processo da cui dipende il launcher.</string>
+    <string name="proc_exit_other">Android indica un altro motivo non specificato.</string>
+    <string name="proc_exit_freezer">Android ha terminato il processo per la sospensione delle app.</string>
+    <string name="proc_exit_package_state_change">Stato del pacchetto o componente modificato.</string>
+    <string name="proc_exit_package_updated">Android ha aggiornato l’app.</string>
+    <string name="proc_exit_none">Nessun dato su chiusure precedenti.</string>
+    <string name="proc_exit_restart">Nuovo avvio rilevato. Causa dell’uscita precedente sconosciuta.</string>
+    <string name="proc_exit_local">Il launcher ha registrato un’eccezione non gestita.</string>
+    <string name="proc_exit_oom">Impossibile allocare memoria nell’app.</string>
+    <string name="proc_exit_unlinked">Evento Android non associato a un avvio.</string>
+    <string name="proc_exit_probable">Corrispondenza probabile.</string>
+    <string name="proc_exit_exact">Avvio identificato con certezza.</string>
+    <string name="proc_exit_conflict">Dati contrastanti. Entrambi i record sono conservati.</string>
+    <string name="proc_exit_update_hint">Questa versione di Android può segnalare così anche un aggiornamento.</string>
+    <string name="proc_exit_memory_hint">Possibile memoria insufficiente, non confermata.</string>
+    <string name="proc_exit_no_sample">nessuna misura</string>
+    <string name="proc_exit_unavailable">Cronologia non disponibile su questa versione di Android.</string>
+    <string name="proc_exit_pending">In attesa di Android.</string>
+    <string name="proc_exit_empty">Android non ha fornito un evento corrispondente.</string>
+    <string name="proc_exit_denied">Android ha negato l’accesso alla cronologia.</string>
+    <string name="proc_exit_error">Impossibile leggere la cronologia di Android.</string>
+</resources>

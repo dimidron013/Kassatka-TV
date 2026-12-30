@@ -21,6 +21,7 @@ public final class TimerMenuActivity extends LocalizedActivity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setContentView(R.layout.dialog_timers);
+        TimerLook.panel(findViewById(R.id.timerGlassCard));
         controls = new ControlCenter(findViewById(R.id.timerGlassCard), false, this::finish);
         MainActivity.setTimerOverlayPending(true);
         volumeValue = findViewById(R.id.valueRivendell);
@@ -42,6 +43,10 @@ public final class TimerMenuActivity extends LocalizedActivity {
         View first = findViewById(getIntent().getBooleanExtra("focus_sleep",false)
                 ? R.id.btnSleepTimer : R.id.btnTurnOnTv);
         first.requestFocus();
+        first.post(() -> {
+            if (!findViewById(R.id.timerGlassCard).hasFocus() && first.isShown() && !isFinishing())
+                first.requestFocusFromTouch();
+        });
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {

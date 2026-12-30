@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_region_notice">可能有地区限制</string>
+    <string name="iptv_hours_notice">非全天候播出</string>
+    <string name="iptv_tv_limit">视频流超出电视解码能力</string>
+    <string name="iptv_decoder_failed">解码器出错</string>
+    <string name="iptv_auth_required">需要身份验证</string>
+    <string name="iptv_not_found">未找到资源</string>
+    <string name="iptv_removed">资源已移除</string>
+    <string name="iptv_legal_limit">因法律原因限制访问</string>
+</resources>

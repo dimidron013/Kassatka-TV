@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_air_menu">Canlı yayın menüsü</string>
+    <string name="iptv_more">Daha fazla</string>
+    <string name="iptv_previous">Önceki kanal</string>
+    <string name="iptv_recent">Son izlenenler</string>
+    <string name="iptv_enter_number">Numarayla</string>
+    <string name="iptv_invalid_number">Bu numarada kanal yok</string>
+    <string name="iptv_log_recent">Geçmişi kaydet</string>
+    <string name="iptv_clear_recent">Geçmişi temizle</string>
+    <string name="iptv_remove_recent">Son izlenenlerden kaldır</string>
+    <string name="iptv_back_to_live">Canlı yayına dön</string>
+</resources>

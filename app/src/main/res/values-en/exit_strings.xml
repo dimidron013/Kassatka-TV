@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proc_exit_unknown">Android did not specify why the process ended.</string>
+    <string name="proc_exit_exit_self">The process exited on its own.</string>
+    <string name="proc_exit_signaled">The process ended with signal %1$d. Its origin is unknown.</string>
+    <string name="proc_exit_low_memory">Android ended the process because memory was low.</string>
+    <string name="proc_exit_crash">Unhandled Java exception.</string>
+    <string name="proc_exit_crash_native">Native process crash.</string>
+    <string name="proc_exit_anr">Android ended an unresponsive process.</string>
+    <string name="proc_exit_initialization_failure">Process initialization failed.</string>
+    <string name="proc_exit_permission_change">App permissions changed.</string>
+    <string name="proc_exit_excessive_resource_usage">Android reported excessive resource use.</string>
+    <string name="proc_exit_user_requested">Android reported a user-requested stop.</string>
+    <string name="proc_exit_user_stopped">User profile stopped.</string>
+    <string name="proc_exit_dependency_died">A process required by the launcher ended.</string>
+    <string name="proc_exit_other">Android gave another unspecified reason.</string>
+    <string name="proc_exit_freezer">Android ended the process through the app freezer.</string>
+    <string name="proc_exit_package_state_change">Package or component state changed.</string>
+    <string name="proc_exit_package_updated">Android updated the app.</string>
+    <string name="proc_exit_none">No previous process termination recorded.</string>
+    <string name="proc_exit_restart">Restart detected. The previous exit reason is unknown.</string>
+    <string name="proc_exit_local">The launcher recorded an unhandled exception.</string>
+    <string name="proc_exit_oom">The app could not allocate memory.</string>
+    <string name="proc_exit_unlinked">Separate Android record. No verified session link.</string>
+    <string name="proc_exit_probable">Probable session match.</string>
+    <string name="proc_exit_exact">Exact session match.</string>
+    <string name="proc_exit_conflict">Evidence conflicts. Both records retained.</string>
+    <string name="proc_exit_update_hint">This Android version could also report an app update this way.</string>
+    <string name="proc_exit_memory_hint">Low memory is possible but unconfirmed.</string>
+    <string name="proc_exit_no_sample">no sample</string>
+    <string name="proc_exit_unavailable">Exit history is unavailable on this Android version.</string>
+    <string name="proc_exit_pending">Waiting for Android.</string>
+    <string name="proc_exit_empty">Android supplied no matching record.</string>
+    <string name="proc_exit_denied">Android denied access to exit history.</string>
+    <string name="proc_exit_error">Could not read Android exit history.</string>
+</resources>

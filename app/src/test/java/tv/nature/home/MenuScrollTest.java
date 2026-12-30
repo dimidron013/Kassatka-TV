@@ -64,6 +64,10 @@ public class MenuScrollTest {
     }
 
     @Test public void repeatsDoNotSnapAndFinishWithTheLastRowFullyVisible() {
+        assertTrue(scroll.isVerticalScrollBarEnabled());
+        int track = scroll.getWidth() - scroll.getVerticalScrollbarWidth();
+        int gap = Math.round(8 * scroll.getResources().getDisplayMetrics().density);
+        int width=rows.getWidth();
         int maxStep=0;
         for(int i=2;i<rows.getChildCount();i++) {
             int before=scroll.getScrollY();
@@ -72,6 +76,9 @@ public class MenuScrollTest {
             assertEquals(before,scroll.getScrollY());
             for(int j=0;j<6;j++) {
                 frames(1);
+                assertEquals(width,rows.getWidth());
+                assertTrue("Focus reaches the scrollbar",
+                        rows.getLeft()+rows.getFocusedChild().getRight()<=track-gap);
                 int y=scroll.getScrollY();
                 assertTrue(y>=before);
                 maxStep=Math.max(maxStep,y-before);
@@ -125,7 +132,7 @@ public class MenuScrollTest {
         screen.get().onBackPressed();
         frames(65);
         java.util.ArrayDeque<LinearLayout> pending=getField(screen.get().panel,"spareCategories");
-        assertEquals(2,pending.size());
+        assertEquals(5,pending.size());
         LinearLayout city=pending.peek();
         assertEquals(!BuildConfig.DEBUG,city.getMeasuredWidth()>0);
         assertFalse(city.hasOnClickListeners());
@@ -143,10 +150,18 @@ public class MenuScrollTest {
         assertEquals(2,(int)getField(screen.get().panel,"cityRow"));
         assertEquals(5,(int)getField(screen.get().panel,"watchRow"));
         assertSame(rows.getChildAt(6),rows.findViewWithTag("iptvSettings"));
-        assertSame(rows.getChildAt(7),rows.findViewWithTag("jumpMode"));
+        // The debug fixture has an extra Emby demo toggle after IPTV.
+        assertSame(rows.getChildAt(BuildConfig.DEBUG?8:7),rows.findViewWithTag("jumpMode"));
         for(int i=0;i<rows.getChildCount();i++) assertTrue(rows.getChildAt(i).hasOnClickListeners());
         assertEquals("Москва",((android.widget.TextView)city.getChildAt(1)).getText().toString());
         assertEquals(5,pending.size());
+        View weather=rows.findViewWithTag("weatherToggle");
+        assertTrue(weather.createAccessibilityNodeInfo().isChecked());
+        assertTrue(weather.requestFocusFromTouch());
+        key(KeyEvent.KEYCODE_DPAD_CENTER);
+        frames(12);
+        assertFalse(weather.createAccessibilityNodeInfo().isChecked());
+        assertSame(weather,rows.findFocus());
         screen.get().onBackPressed();
         assertTrue(pending.isEmpty());
         assertSame(rows.getChildAt(0),rows.getFocusedChild());
@@ -162,11 +177,84 @@ public class MenuScrollTest {
         String old=first.getText().toString();
         rows.getChildAt(1).performClick();
         frames(24);
+        for(String tag:new String[]{"saverTime","saverVolume","mode"}) {
+            LinearLayout item=rows.findViewWithTag(tag);
+            assertFalse(item.createAccessibilityNodeInfo().isCheckable());
+            android.widget.TextView value=(android.widget.TextView)item.getChildAt(1);
+            assertNull(value.getCompoundDrawablesRelative()[2]);
+            assertEquals(item.getWidth()-item.getPaddingRight(),value.getRight());
+            assertFalse(value.getText().toString().isEmpty());
+        }
         assertSame(rows,first.getParent());
         assertNotEquals(old,first.getText().toString());
         assertTrue(first.hasOnClickListeners());
+        LinearLayout scope=rows.findViewWithTag("saverScope");
+        boolean newScope=!ScreenSaverPrefs.homeOnly(screen.get());
+        ScreenSaverPrefs.get(screen.get()).edit().putBoolean(ScreenSaverPrefs.HOME_ONLY,newScope).apply();
+        screen.get().panel.resume();
+        assertEquals(newScope,scope.createAccessibilityNodeInfo().isChecked());
         screen.get().onBackPressed();
         assertSame(rows.getChildAt(1),rows.getFocusedChild());
+    }
+
+    @Test public void stagedHomeDoesNotShrinkHdmiControls() {
+        screen.get().onBackPressed();
+        frames(65);
+        rows.getChildAt(3).performClick();
+        frames(24);
+        LinearLayout pair=(LinearLayout)rows.getChildAt(0);
+        assertEquals(Math.round(50*rows.getResources().getDisplayMetrics().density),pair.getMinimumHeight());
+        android.widget.TextView name=(android.widget.TextView)pair.getChildAt(0);
+        assertNull(name.getCompoundDrawablesRelative()[0]);
+        assertNull(name.getCompoundDrawableTintList());
+        assertEquals(0,name.getCompoundDrawablePadding());
+        assertEquals(rows.getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height),
+                rows.getChildAt(rows.getChildCount()-2).getMinimumHeight());
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void largeSettingsValuesKeepTheirRightEdge() {
+        LinearLayout pair=callInstanceMethod(screen.get().panel,"newCategory");
+        android.widget.TextView name=(android.widget.TextView)pair.getChildAt(0);
+        android.widget.TextView value=(android.widget.TextView)pair.getChildAt(1);
+        name.setTextSize(23);
+        value.setTextSize(21);
+        int width=Math.round(360*rows.getResources().getDisplayMetrics().density);
+        for (String[] entry:new String[][]{
+                {"Город","Петропавловск-Камчатский, Камчатский край"},
+                {"Сервер Emby","https://media.example.org:8920/videos/home/television"},
+                {"Приложение","Приложение для просмотра телевизионных передач"}}) {
+            name.setText(entry[0]);
+            value.setText(entry[1]);
+            pair.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            pair.layout(0,0,width,pair.getMeasuredHeight());
+            assertEquals(LinearLayout.VERTICAL,pair.getOrientation());
+            assertTrue(name.getBottom()<=value.getTop());
+            assertEquals(width-pair.getPaddingRight(),value.getRight());
+            assertTrue(value.getBottom()<=pair.getHeight());
+            assertEquals(0,value.getLayout().getEllipsisCount(value.getLineCount()-1));
+        }
+    }
+
+    @Test public void centerTogglesOnlyOnceAndKeepsFocus() {
+        screen.get().onBackPressed();
+        rows.getChildAt(3).performClick();
+        frames(24);
+        View highlight=rows.getChildAt(0);
+        highlight.requestFocusFromTouch();
+        boolean before=highlight.createAccessibilityNodeInfo().isChecked();
+        assertTrue(highlight.createAccessibilityNodeInfo().isCheckable());
+        assertEquals(android.widget.Switch.class.getName(),highlight.createAccessibilityNodeInfo().getClassName());
+        assertEquals(screen.get().getString(R.string.control_highlight),
+                highlight.createAccessibilityNodeInfo().getText().toString());
+        for (boolean expected:new boolean[]{!before,before}) {
+            key(KeyEvent.KEYCODE_DPAD_CENTER);
+            frames(10);
+            assertSame(highlight,rows.findFocus());
+            assertEquals(expected,highlight.createAccessibilityNodeInfo().isChecked());
+            assertEquals(expected,screen.get().panel.prefs().getBoolean(HdmiInputs.HIGHLIGHT,false));
+        }
     }
 
     @Test public void disabledAnimationsKeepFocusVisible() {

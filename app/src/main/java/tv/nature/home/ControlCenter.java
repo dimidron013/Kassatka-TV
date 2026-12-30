@@ -53,11 +53,11 @@ final class ControlCenter {
         deviceTab.setText(quick ? UiLanguage.text(R.string.ui_quick_settings,"Быстрые настройки") : UiLanguage.text(R.string.ui_quick_settings_5,"Быстрые настройки  →"));
         GradientDrawable pill = new GradientDrawable();
         pill.setCornerRadius(10 * context.getResources().getDisplayMetrics().density);
-        pill.setColor(0xFFDCEFFF);
+        pill.setColor(SoftLight.MINT);
         timerTab.setBackground(quick ? null : pill);
         deviceTab.setBackground(quick ? pill : null);
-        timerTab.setTextColor(quick ? 0xFFD4E3F3 : 0xFF10243B);
-        deviceTab.setTextColor(quick ? 0xFF10243B : 0xFFD4E3F3);
+        timerTab.setTextColor(quick ? SoftLight.SOFT : SoftLight.INK);
+        deviceTab.setTextColor(quick ? SoftLight.INK : SoftLight.SOFT);
     }
 
     private void switchTab(boolean quick) {
@@ -137,18 +137,19 @@ final class ControlCenter {
         open(context,index,overlay,close);
     }
 
-    static void open(Context context,int index,boolean overlay,Runnable close) {
+    static boolean open(Context context,int index,boolean overlay,Runnable close) {
         for (String action : ACTIONS[index]) {
             Intent intent = new Intent(action);
             if (overlay) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
                 context.startActivity(intent);
                 close.run();
-                return;
+                return true;
             } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
                 // Older TV firmwares often only register the TV-specific action.
             }
         }
         Toast.makeText(context, UiLanguage.text(R.string.ui_unavailable_open_android_settings,"Раздел недоступен. Откройте настройки Android."), Toast.LENGTH_SHORT).show();
+        return false;
     }
 }

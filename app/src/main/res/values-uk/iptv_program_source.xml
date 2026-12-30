@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">У списку знайдено телепрограму</string>
+    <string name="iptv_connect">Підключити</string>
+    <string name="iptv_later">Пізніше</string>
+    <string name="iptv_epg_clear">Відключити програму</string>
+    <string name="iptv_epg_match">Зіставити канал</string>
+    <string name="iptv_epg_shift">Зсув часу, хв</string>
+    <string name="iptv_epg_partial">Передач значно менше. Замінити програму?</string>
+    <string name="iptv_epg_unmatched">Немає відповідних каналів</string>
+    <string name="iptv_epg_size">Програма завелика</string>
+    <string name="iptv_epg_limit">Забагато записів</string>
+    <string name="iptv_epg_space">Недостатньо місця</string>
+    <string name="iptv_epg_updated">Канали оновлено</string>
+    <string name="iptv_epg_range">Розклад</string>
+    <string name="iptv_epg_success">Останнє оновлення</string>
+    <string name="iptv_epg_clear_match">Автоматичний вибір</string>
+    <string name="iptv_epg_apply">Замінити</string>
+</resources>

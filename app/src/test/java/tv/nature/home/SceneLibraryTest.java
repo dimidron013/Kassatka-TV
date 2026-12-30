@@ -205,9 +205,14 @@ public class SceneLibraryTest {
         LinearLayout rows=getField(screen,"rows");
         draw(screen,"storage");
         rows.getChildAt(0).performClick();
+        shadowOf(Looper.getMainLooper()).idleFor(420,TimeUnit.MILLISECONDS);
         draw(screen,"storage-confirm");
         assertTrue(rows.getChildAt(0).hasFocus());
+        for (int i=1;i<rows.getChildCount()-1;i++) assertFalse(rows.getChildAt(i).hasFocusable());
+        TextView heading=getField(screen,"heading");
+        assertNotNull(heading.getCompoundDrawablesRelative()[0]);
         screen.onBackPressed();
+        assertNull(heading.getCompoundDrawablesRelative()[0]);
         assertEquals(count,store.local().size());
         rows.getChildAt(0).performClick();
         rows.getChildAt(rows.getChildCount()-1).performClick();
@@ -354,6 +359,58 @@ public class SceneLibraryTest {
         }
         @Override SceneTransfer newTransfer() {return transfer(this);}
     }
+    public static class SlowLibrary extends Library {
+        final java.util.concurrent.CountDownLatch resumeDownload=new java.util.concurrent.CountDownLatch(1);
+        @Override SceneTransfer newTransfer() {
+            return new SceneTransfer(this,path->{
+                if (!path.endsWith("/video.mp4")) return fixtureStream(path);
+                return new FilterInputStream(fixtureStream(path)) {
+                    int calls;
+                    @Override public int read(byte[] b,int off,int len) throws IOException {
+                        if (++calls==2) try {
+                            if (!resumeDownload.await(15,TimeUnit.SECONDS)) throw new IOException("fixture stalled");
+                        } catch (InterruptedException stopped) {throw new InterruptedIOException();}
+                        return super.read(b,off,len);
+                    }
+                };
+            },(file,audio)->file.length()>0);
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void cancelInFlightClearsMeter() throws Exception {
+        var ctrl=Robolectric.buildActivity(SlowLibrary.class).setup();
+        SlowLibrary a=ctrl.get();
+        try {
+            ctrl.windowFocusChanged(true);
+            Map<String,Bitmap> images=getField(a,"images");
+            int count=SceneCatalog.parse(fixture()).size();
+            for(int i=0;i<400 && images.size()<count;i++){Thread.sleep(15);idle();}
+            awaitSelected(a,sample().previewSha);
+            LinearLayout rows=getField(a,"rows");
+            rows.getChildAt(0).performClick();
+            rows.getChildAt(0).performClick();
+            ProgressBar bar=getField(a,"progress");
+            for(int i=0;i<200 && bar.getProgress()==0;i++){Thread.sleep(10);idle();}
+            assertEquals(View.VISIBLE,bar.getVisibility());
+            assertEquals(65536*100/VIDEO.length(),bar.getProgress());
+            TextView percentage=getField(a,"percent");
+            assertEquals(bar.getProgress()+"%",percentage.getText().toString());
+            assertEquals(a.getString(R.string.ui_downloading_233)+" "+percentage.getText(),
+                    percentage.getContentDescription().toString());
+            ImageView hero=getField(a,"hero");
+            hero.setImageResource(R.drawable.rivendell_poster);
+            draw(a,"scene-progress");
+            assertTrue(rows.getChildAt(0).hasFocus());
+            rows.getChildAt(0).performClick();
+            a.resumeDownload.countDown();
+            idle();
+            assertEquals(View.GONE,bar.getVisibility());
+            assertEquals("",((TextView)getField(a,"percent")).getText().toString());
+            assertNull(store.installed("rivendell"));
+        } finally { a.resumeDownload.countDown(); ctrl.pause().stop().destroy(); }
+    }
+
     private void awaitWrite(Library a) throws Exception {
         for(int i=0;i<200 && (boolean)getField(a,"cleaning");i++){Thread.sleep(10);idle();}
         assertFalse((boolean)getField(a,"cleaning"));
@@ -481,6 +538,214 @@ public class SceneLibraryTest {
         }
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void previewCatalogWithAssignments() throws Exception {
+        Scene first=installSample(app);
+        store.prefs.edit().putString(SceneStore.IDLE,first.id).putString(SceneStore.WAKE,first.id).commit();
+        SharedPreferences home=app.getSharedPreferences("MainActivity",0);
+        home.edit().putInt("wallpaper_index",6).putBoolean("auto_weather_wallpaper",false).commit();
+        var ctrl=Robolectric.buildActivity(Library.class).setup();
+        try {
+            Library a=ctrl.get();
+            ctrl.windowFocusChanged(true);
+            List<Scene> all=SceneCatalog.parse(fixture());
+            Map<String,Bitmap> images=getField(a,"images");
+            for(int i=0;i<400 && images.size()<all.size();i++){Thread.sleep(15);idle();}
+            assertEquals(all.size(),images.size());
+            awaitSelected(a,first.previewSha);
+            LinearLayout rows=getField(a,"rows");
+            int[] art={R.drawable.rivendell_poster,R.drawable.weather_cloud_night,R.drawable.weather_rain_day,
+                    R.drawable.weather_clear_night,R.drawable.weather_cloud_day,R.drawable.ocean_sunset};
+            Map<String,List<ImageView>> thumbs=getField(a,"thumbs");
+            ImageView hero=getField(a,"hero");
+            Bitmap loaded=images.remove(first.previewSha);
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"image",
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(ImageView.class,hero),
+                    org.robolectric.util.ReflectionHelpers.ClassParameter.from(Scene.class,first));
+            draw(a,"finish-placeholder");
+            if(loaded!=null)images.put(first.previewSha,loaded);
+            // Stand in for the solid-colour JPEGs in the offline transfer fixture.
+            for(int i=0;i<all.size();i++) {
+                BitmapFactory.Options opts=new BitmapFactory.Options();
+                opts.inSampleSize=2;
+                Bitmap b=BitmapFactory.decodeResource(a.getResources(),art[i%art.length],opts);
+                thumbs.get(all.get(i).previewSha).get(0).setImageBitmap(Bitmap.createScaledBitmap(b,160,90,true));
+                if(i==0) hero.setImageBitmap(b);
+            }
+            idle();
+            LinearLayout roles=getField(a,"roles");
+            assertEquals(View.VISIBLE,roles.getVisibility());
+            for(int i=0;i<3;i++) assertEquals(View.VISIBLE,roles.getChildAt(i).getVisibility());
+            draw(a,"scene-roles");
+            for(int i=0;i<3;i++)
+                assertTrue(roles.getChildAt(i).getRight()<=roles.getWidth());
+            rows.getChildAt(0).performClick();
+            idle();
+            draw(a,"scene-detail");
+            rows.getChildAt(rows.getChildCount()-2).performClick();
+            shadowOf(Looper.getMainLooper()).idleFor(420,TimeUnit.MILLISECONDS);
+            draw(a,"scene-remove");
+            assertTrue(rows.getChildAt(0).hasFocus());
+            rows.getChildAt(0).performClick();
+            idle();
+            home.edit().putBoolean("auto_weather_wallpaper",true).commit();
+            store.prefs.edit().putInt("mode",1).commit();
+            a.onBackPressed();
+            idle();
+            assertEquals(View.GONE,roles.getChildAt(0).getVisibility());
+            assertEquals(View.GONE,roles.getChildAt(1).getVisibility());
+            assertEquals(View.VISIBLE,roles.getChildAt(2).getVisibility());
+            rows.getChildAt(1).requestFocus();
+            assertEquals(View.GONE,roles.getVisibility());
+        } finally {ctrl.pause().stop().destroy();}
+    }
+
+    public static class VerifyingLibrary extends Library {
+        final java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger validations=new AtomicInteger();
+        @Override SceneTransfer newTransfer() {
+            return new SceneTransfer(this,SceneLibraryTest::fixtureStream,(file,audio)->{
+                int attempt=validations.incrementAndGet();
+                if (attempt==1) try {
+                    return release.await(15,TimeUnit.SECONDS);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+                return attempt>2;
+            });
+        }
+    }
+
+    private LinearLayout awaitCatalog(Library a) throws Exception {
+        LinearLayout rows=getField(a,"rows");
+        int count=SceneCatalog.parse(fixture()).size()+3;
+        for(int i=0;i<400 && (rows.getChildCount()!=count || (boolean)getField(a,"refreshing"));i++){
+            Thread.sleep(10);
+            idle();
+        }
+        assertEquals(count,rows.getChildCount());
+        assertFalse((boolean)getField(a,"refreshing"));
+        assertEquals("rivendell",rows.getChildAt(0).getTag());
+        return rows;
+    }
+
+    private void awaitTransfer(Library a) throws Exception {
+        for(int i=0;i<400 && getField(a,"transfer")!=null;i++){Thread.sleep(10);idle();}
+        assertNull(getField(a,"transfer"));
+        assertEquals(View.GONE,((ProgressBar)getField(a,"progress")).getVisibility());
+        assertEquals("",((TextView)getField(a,"percent")).getText().toString());
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void backDuringValidationRejectsLateResultAndAllowsRetryAfterError() throws Exception {
+        var ctrl=Robolectric.buildActivity(VerifyingLibrary.class).setup();
+        var a=ctrl.get();
+        try {
+            ctrl.windowFocusChanged(true);
+            LinearLayout rows=awaitCatalog(a);
+            ProgressBar bar=getField(a,"progress");
+            TextView percent=getField(a,"percent"),message=getField(a,"message");
+            rows.getChildAt(0).performClick();
+            rows.getChildAt(1).performClick();
+            assertEquals(View.VISIBLE,bar.getVisibility());
+            assertEquals(0,bar.getProgress());
+            assertEquals("",percent.getText().toString());
+            for(int i=0;i<400 && (a.validations.get()==0 || bar.getProgress()<100);i++){
+                Thread.sleep(10);
+                idle();
+            }
+            assertEquals(1,a.validations.get());
+            assertEquals("100%",percent.getText().toString());
+            assertEquals(a.getString(R.string.ui_verifying_video),message.getText().toString());
+            assertNull(store.installed("rivendell"));
+            a.onBackPressed();
+            assertFalse(a.isFinishing());
+            assertEquals(a.getString(R.string.ui_download_canceled),message.getText().toString());
+            awaitTransfer(a);
+            a.release.countDown();
+            java.util.concurrent.ExecutorService worker=getField(a,"videoWorker");
+            worker.submit(()->{}).get(5,TimeUnit.SECONDS);
+            idle();
+            assertEquals(a.getString(R.string.ui_download_canceled),message.getText().toString());
+            assertNull(shadowOf(a).getNextStartedActivity());
+            assertNull(store.installed("rivendell"));
+
+            rows.getChildAt(1).performClick();
+            awaitTransfer(a);
+            assertEquals(a.getString(R.string.ui_unsupported_video_or_sound),message.getText().toString());
+            assertNull(shadowOf(a).getNextStartedActivity());
+            assertNull(store.installed("rivendell"));
+            rows.getChildAt(0).performClick();
+            awaitTransfer(a);
+            assertEquals(3,a.validations.get());
+            assertEquals("",message.getText().toString());
+            assertTrue(store.installed("rivendell").ready(app));
+        } finally {a.release.countDown(); ctrl.pause().stop().destroy();}
+    }
+
+    private static TextView sceneStatus(LinearLayout rows,int index) {
+        LinearLayout row=(LinearLayout)rows.getChildAt(index);
+        return (TextView)((LinearLayout)row.getChildAt(1)).getChildAt(1);
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers="de-w720dp-h405dp-land-xhdpi")
+    public void narrowCatalogChecksVersionRolesAndStorageSummary() throws Exception {
+        List<Scene> all=SceneCatalog.parse(fixture());
+        Scene first=all.get(0);
+        sparse(app,first);
+        sparse(app,all.get(1));
+        app.getSharedPreferences("MainActivity",0).edit().putInt("wallpaper_index",6)
+                .putBoolean("auto_weather_wallpaper",false).commit();
+        store.prefs.edit().putString(SceneStore.IDLE,first.id).putString(SceneStore.WAKE,first.id).commit();
+        var ctrl=Robolectric.buildActivity(Library.class).setup();
+        try {
+            Library a=ctrl.get();
+            ctrl.windowFocusChanged(true);
+            LinearLayout rows=awaitCatalog(a),roles=getField(a,"roles");
+            rows.getChildAt(0).requestFocus();
+            View root=a.findViewById(android.R.id.content);
+            root.measure(View.MeasureSpec.makeMeasureSpec(1440,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(810,View.MeasureSpec.EXACTLY));
+            root.layout(0,0,1440,810);
+            assertEquals(View.VISIBLE,roles.getVisibility());
+            assertNotNull(sceneStatus(rows,0).getCompoundDrawablesRelative()[0]);
+            for(int i=0;i<3;i++) {
+                View chip=roles.getChildAt(i);
+                assertEquals(View.VISIBLE,chip.getVisibility());
+                assertTrue(chip.getWidth()>0 && chip.getRight()<=roles.getWidth());
+                assertFalse(chip.isFocusable());
+            }
+            assertNull(sceneStatus(rows,1).getCompoundDrawablesRelative()[0]);
+            assertEquals(a.getString(R.string.ui_on_tv),sceneStatus(rows,1).getText().toString());
+            rows.getChildAt(1).requestFocus();
+            assertEquals(View.GONE,roles.getVisibility());
+            assertTrue(((TextView)getField(a,"info")).getText().toString().contains(a.getString(R.string.ui_downloaded_to_tv)));
+            rows.getChildAt(0).requestFocus();
+            rows.getChildAt(all.size()).performClick();
+            assertEquals(View.GONE,roles.getVisibility());
+            assertEquals(View.VISIBLE,((View)getField(a,"breakdown")).getVisibility());
+            rows.getChildAt(store.local().get(0).id.equals(first.id)?1:2).requestFocus();
+            assertEquals(View.VISIBLE,roles.getVisibility());
+            rows.getChildAt(rows.getChildCount()-1).requestFocus();
+            assertEquals(View.GONE,roles.getVisibility());
+            assertEquals(View.VISIBLE,((View)getField(a,"breakdown")).getVisibility());
+            a.onBackPressed();
+            List<Scene> online=getField(a,"online");
+            Scene remote=online.get(0);
+            for(boolean sameSize:new boolean[]{true,false}) {
+                remote.bytes=sameSize?first.bytes:first.bytes+1;
+                remote.sha=sameSize?"0".repeat(64):first.sha;
+                callInstanceMethod(a,"list",ClassParameter.from(String.class,first.id));
+                assertEquals(View.GONE,roles.getVisibility());
+                assertEquals(a.getString(R.string.ui_update),sceneStatus(rows,0).getText().toString());
+                assertNull(sceneStatus(rows,0).getCompoundDrawablesRelative()[0]);
+            }
+        } finally {ctrl.pause().stop().destroy();}
+    }
+
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
     public void libraryFlow() throws Exception {
         var ctrl=Robolectric.buildActivity(Library.class).setup();
         var a=ctrl.get();
@@ -500,6 +765,7 @@ public class SceneLibraryTest {
         for(int i=0;i<400 && getField(a,"transfer")!=null;i++){Thread.sleep(15);idle();}
         idle();
         assertNotNull(store.installed("rivendell"));
+        assertEquals(View.GONE,((ProgressBar)getField(a,"progress")).getVisibility());
         assertEquals("",((TextView)getField(a,"message")).getText().toString());
         draw(a,"actions");
         rows.getChildAt(0).performClick();

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_tracks">Audio and subtitles</string>
+    <string name="iptv_subtitles">Subtitles</string>
+    <string name="iptv_tracks_auto">Auto</string>
+    <string name="iptv_subtitles_off">Off</string>
+</resources>

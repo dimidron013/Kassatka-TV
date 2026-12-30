@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_air_menu">直播菜单</string>
+    <string name="iptv_more">更多</string>
+    <string name="iptv_previous">上一个频道</string>
+    <string name="iptv_recent">最近观看</string>
+    <string name="iptv_enter_number">按编号选择</string>
+    <string name="iptv_invalid_number">没有该编号的频道</string>
+    <string name="iptv_log_recent">保存观看记录</string>
+    <string name="iptv_clear_recent">清空观看记录</string>
+    <string name="iptv_remove_recent">从最近观看中移除</string>
+    <string name="iptv_back_to_live">返回直播</string>
+</resources>

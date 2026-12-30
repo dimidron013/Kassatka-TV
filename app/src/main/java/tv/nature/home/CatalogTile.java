@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -73,9 +72,11 @@ final class CatalogTile extends FrameLayout {
         int radius = dp(compact ? 7 : 10);
         outline = new View(context);
         GradientDrawable ring = new GradientDrawable();
-        stroke = dp(2.5f);
-        ring.setColor(Color.WHITE);
-        ring.setCornerRadius(radius + stroke);
+        int line = dp(2);
+        stroke = line + Math.max(1, dp(1));
+        ring.setColor(SoftLight.INK);
+        ring.setStroke(line, Color.WHITE);
+        ring.setCornerRadius(radius + stroke - line / 2f);
         outline.setBackground(ring);
         outline.setVisibility(INVISIBLE);
         LayoutParams frame = new LayoutParams(-1, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -122,7 +123,13 @@ final class CatalogTile extends FrameLayout {
 
     private void showRow(Bitmap fallback,int drawable) {
         // A single label avoids a weighted row and an extra measure per app.
-        int size = dp(compact ? 23 : 30);
+        String name=getContentDescription().toString();
+        TextView label=new TextView(getContext());
+        SoftLight.type(label,600);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_DIP,11);
+        // Reserve more of the two lines for names wider than two typical 80dp text columns.
+        boolean wide=label.getPaint().measureText(name)>dp(160);
+        int size=dp(wide ? 20 : compact ? 23 : 24);
         Drawable icon=fallback==null ? getContext().getDrawable(drawable)
                 : new BitmapDrawable(getResources(),fallback);
         int w=icon.getIntrinsicWidth(), h=icon.getIntrinsicHeight();
@@ -132,19 +139,17 @@ final class CatalogTile extends FrameLayout {
             icon=new InsetDrawable(icon,dx/2,dy/2,dx-dx/2,dy-dy/2);
         }
         icon.setBounds(0,0,size,size);
-        TextView label = new TextView(getContext());
-        int pad=dp(compact ? 6 : 8);
+        int pad=dp(wide ? 4 : 6);
         label.setPadding(pad,0,pad,0);
         label.setCompoundDrawablesRelative(icon,null,null,null);
-        label.setCompoundDrawablePadding(dp(compact ? 5 : 7));
-        label.setText(getContentDescription());
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setCompoundDrawablePadding(dp(wide ? 4 : 5));
+        label.setText(name);
         label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        label.setTextColor(Color.WHITE);
-        label.setMaxLines(getContentDescription().toString().contains(" ") ? 2 : 1);
+        label.setTextColor(SoftLight.TEXT);
+        label.setMaxLines(name.contains(" ") ? 2 : 1);
         label.setIncludeFontPadding(false);
         label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setAutoSizeTextTypeUniformWithConfiguration(compact ? 9 : 11, compact ? 12 : 14,
+        label.setAutoSizeTextTypeUniformWithConfiguration(compact ? 9 : wide ? 10 : 11, compact ? 12 : 14,
                 1, TypedValue.COMPLEX_UNIT_DIP);
         surface.addView(label,new LayoutParams(-1,-1));
     }

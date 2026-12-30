@@ -21,6 +21,17 @@ import static tv.nature.home.IptvParserTest.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34,application=Application.class)
 public class IptvStoreTest {
+    @org.junit.Rule public final IptvKeyRule subscriptionKeys=new IptvKeyRule();
+
+    private static final long NOW=System.currentTimeMillis()/60000*60000;
+    private static String utc(int offset) {
+        return java.time.format.DateTimeFormatter.ofPattern("uuuuMMddHHmmss",java.util.Locale.ROOT)
+                .withZone(java.time.ZoneOffset.UTC).format(java.time.Instant.ofEpochMilli(NOW+offset*60000L));
+    }
+    private static final String GUIDE=IptvParserTest.GUIDE
+            .replace("20261228063000 +0300",utc(18)).replace("202612280400 Z",utc(48))
+            .replace("20261228063000 +03:00",utc(18)).replace("20261228030000",utc(-12))
+            .replace("20261228040000 +0000",utc(48));
     @Test public void newCatalogStoresMirrorForCyrillicStation() throws Exception {
         try (SQLiteDatabase db=SQLiteDatabase.create(null)) {
             IptvCatalog.create(db);
@@ -212,7 +223,7 @@ public class IptvStoreTest {
             out.writeInt(2);out.writeUTF("id:b");out.writeUTF("id:a");
             out.writeInt(0);out.writeInt(1);
             out.writeUTF("b");out.writeInt(1);
-            out.writeUTF("Show");out.writeLong(NOW-5);out.writeLong(NOW+5);
+            out.writeUTF("Show");out.writeLong(NOW-5);out.writeLong(NOW+120000);
         }
         Snapshot state=IptvStore.read(app);
         assertEquals(2,state.count);
@@ -232,7 +243,9 @@ public class IptvStoreTest {
             input.append("#EXTINF:-1 tvg-country=RU group-title=\"Новости\",Канал ").append(i)
                     .append("\nhttps://tv.example/").append(i).append(".m3u8\n");
         }
+        long started=System.nanoTime();
         assertEquals(30000,IptvStore.importFile(app,false,text(input.toString())).count);
+        long imported=System.nanoTime();
         IptvStore.Page end=IptvStore.page(app,"","RU","Новости",false,false,30000,5000);
         assertEquals(30000,end.total);
         assertEquals(29900,end.offset);
@@ -252,6 +265,18 @@ public class IptvStoreTest {
                 "#EXTINF:-1,Partial\nhttps://tv.example/good\n#EXTINF:-1,Incomplete")));
         assertEquals(30000,IptvStore.read(app).count);
         assertEquals(last.id,IptvStore.page(app,"","","",false,true,0,1).items.get(0).id);
+        IptvStore.writeLocal(app,db->db.execSQL("INSERT INTO stars SELECT id FROM channels ORDER BY rowid LIMIT 1999"));
+        long read=System.nanoTime();
+        IptvStore.Snapshot selection;
+        try(SQLiteDatabase db=IptvStore.open(app)){selection=IptvCatalog.snapshot(db);}
+        long elapsed=System.nanoTime()-read;
+        assertEquals(2000,selection.favorites.size());
+        assertEquals(last.id,selection.favorites.get(0).id);
+        assertEquals("Канал 1998",selection.favorites.get(1999).name);
+        assertThrows(IOException.class,()->IptvStore.toggle(app,end.items.get(0).id));
+        assertEquals(2000,IptvStore.readChecked(app).favorites.size());
+        System.out.printf(java.util.Locale.ROOT,"C2 stations=30000 stars=2000 importMs=%d readMs=%d dbBytes=%d%n",
+                (imported-started)/1000000,elapsed/1000000,IptvStore.file(app).length());
     }
 
     @Test public void switchingProviderMatchesStreamAddressesInsteadOfSharedNames() throws Exception {
@@ -435,14 +460,15 @@ public class IptvStoreTest {
         assertEquals(0,app.getCacheDir().listFiles((dir,name)->name.startsWith("iptv-") && name.endsWith(".part")).length);
     }
 
-    @Test public void refreshCommitsBothUrlsOrNeitherAndDoesNotLeakTransportErrors() throws Exception {
+    @Test public void refreshKeepsNewChannelsOnGuideFailureAndDoesNotLeakTransportErrors() throws Exception {
         IptvStore.importUrl(app,false,SOURCE,url->text(LIST));
         IptvStore.toggle(app,IptvStore.page(app,"","","",false,false,0,1).items.get(0).id);
         Snapshot before=IptvStore.importUrl(app,true,XML,url->text(GUIDE));
         assertTrue(before.canRefresh);
-        byte[] cached=Files.readAllBytes(file.toPath());
-        assertThrows(IOException.class,()->IptvStore.refresh(app,
+        IptvGuide.Problem fault=assertThrows(IptvGuide.Problem.class,()->IptvStore.refresh(app,
                 url->text(url.equals(XML)?"<tv/>":LIST.replace("Первый","Changed"))));
+        assertTrue(fault.playlistUpdated);
+        assertEquals(IptvGuide.Code.EMPTY,fault.code);
         assertThrows(IOException.class,()->IptvStore.importFile(app,false,text("broken")));
         assertThrows(IOException.class,()->IptvStore.importUrl(app,false,"file:///unused",
                 url->{throw new AssertionError("invalid URL reached transport");}));
@@ -450,11 +476,14 @@ public class IptvStoreTest {
                 url->{throw new IOException(url);}));
         assertFalse(error.toString().contains("test-secret"));
         assertNull(error.getCause());
-        assertArrayEquals(cached,Files.readAllBytes(file.toPath()));
+        assertEquals("Changed, HD",IptvStore.readChecked(app).favorites.get(0).name);
+        assertEquals("Новости & мир",IptvStore.readChecked(app).favorites.get(0).current(NOW).title);
         Snapshot after=IptvStore.refresh(app,url->text(url.equals(XML)?GUIDE:LIST.replace("Первый","Changed")));
         assertEquals("Changed, HD",after.favorites.get(0).name);
         assertEquals("Новости & мир",after.favorites.get(0).current(NOW).title);
-        assertTrue(IptvStore.importFile(app,false,text(LIST)).canRefresh);
+        Snapshot local=IptvStore.importFile(app,false,text(LIST));
+        assertFalse(local.canRefresh);
+        assertFalse(local.hasGuide);
         assertFalse(IptvStore.importFile(app,true,text(GUIDE)).canRefresh);
     }
 }

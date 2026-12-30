@@ -27,6 +27,7 @@ import java.security.cert.CertificateException;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import javax.net.ssl.SSLException;
 
 /** On-demand transport check. Only playback can confirm a decoded frame. */
@@ -37,22 +38,62 @@ final class IptvHealth {
     private static final int FAST_MS=3000, RETRY_MS=6500;
     private static final Result OK=new Result(0,0);
     private static final Result FORMAT=new Result(R.string.iptv_format,0);
+    private static final Pattern REGION=Pattern.compile("(?i)(?:^|\\s)\\[geo-blocked\\](?=\\s|$)");
+    private static final Pattern SCHEDULE=Pattern.compile("(?i)(?:^|\\s)\\[not 24/7\\](?=\\s|$)");
+
+    // Playlist labels describe the station, not the cause of a failed request.
+    static String restriction(Context c,String name) {
+        if (name==null) return "";
+        String region=REGION.matcher(name).find()?c.getString(R.string.iptv_region_notice):"";
+        if (!SCHEDULE.matcher(name).find()) return region;
+        String hours=c.getString(R.string.iptv_hours_notice);
+        return region.isEmpty()?hours:region+" · "+hours;
+    }
 
     static final class Result {
         final int reason,http;
-        Result(int reason,int http) {this.reason=reason;this.http=http;}
+        private final int decoderCode;
+        Result(int reason,int http) {this(reason,http,0);}
+        private Result(int reason,int http,int decoderCode) {
+            this.reason=reason;this.http=http;this.decoderCode=decoderCode;
+        }
         String text(Context c) {
             if (reason==0) return c.getString(R.string.iptv_ok_source);
+            if (reason==R.string.iptv_decoder) {
+                if (decoderCode==PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+                    return c.getString(R.string.iptv_decoder);
+                if (decoderCode==PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES)
+                    return c.getString(R.string.iptv_tv_limit);
+                return c.getString(R.string.iptv_decoder_failed);
+            }
             if (http==0) return c.getString(reason);
-            if (http==408 || http==504) return c.getString(R.string.iptv_http_detail,c.getString(R.string.iptv_timeout),http);
             if (http==429) return c.getString(R.string.iptv_rate_limited,http);
+            int detail=switch(http) {
+                case 401 -> R.string.iptv_auth_required;
+                case 404 -> R.string.iptv_not_found;
+                case 410 -> R.string.iptv_removed;
+                case 451 -> R.string.iptv_legal_limit;
+                case 408,504 -> R.string.iptv_timeout;
+                default -> reason==R.string.iptv_redirect || reason==R.string.iptv_format ? reason : 0;
+            };
+            if (detail!=0) return c.getString(R.string.iptv_http_detail,c.getString(detail),http);
             if (http>=500) return c.getString(R.string.iptv_server_error,http);
-            if (reason==R.string.iptv_redirect || reason==R.string.iptv_format)
-                return c.getString(R.string.iptv_http_detail,c.getString(reason),http);
             return c.getString(reason,http);
         }
 
+        int hint(String name) {
+            if (name!=null) {
+                if ((http==403 || http==451) && REGION.matcher(name).find()) return R.string.iptv_region_notice;
+                if ((http==404 || http==204 || reason==R.string.iptv_timeout ||
+                        reason==R.string.iptv_playlist_stalled) && SCHEDULE.matcher(name).find())
+                    return R.string.iptv_hours_notice;
+            }
+            return hint();
+        }
+
         int hint() {
+            if (decoderCode==PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED)
+                return R.string.iptv_hint_later;
             if (reason==R.string.iptv_network || reason==R.string.iptv_dns) return R.string.iptv_hint_network;
             if (reason==R.string.iptv_tls) return R.string.iptv_hint_clock;
             if (reason==R.string.iptv_gone || reason==R.string.iptv_redirect) return R.string.iptv_hint_refresh;
@@ -77,6 +118,7 @@ final class IptvHealth {
 
     static Result failure(Throwable error) {
         int reason=R.string.iptv_play_error;
+        int decoderCode=0;
         for (int depth=0;error!=null && depth<16;depth++,error=error.getCause()) {
             if (error instanceof IptvDataSource.HttpFailure status) return httpFailure(status.status);
             if (error instanceof HttpDataSource.InvalidResponseCodeException status) return httpFailure(status.responseCode);
@@ -105,14 +147,16 @@ final class IptvHealth {
                                 code<=PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED)
                     reason=R.string.iptv_format;
                 else if (code>=PlaybackException.ERROR_CODE_DECODER_INIT_FAILED &&
-                        code<=PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED)
+                        code<=PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED) {
                     reason=R.string.iptv_decoder;
+                    decoderCode=code;
+                }
                 else if (code>=PlaybackException.ERROR_CODE_DRM_UNSPECIFIED &&
                         code<=PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED)
                     reason=R.string.iptv_drm;
             }
         }
-        return new Result(reason,0);
+        return new Result(reason,0,reason==R.string.iptv_decoder?decoderCode:0);
     }
 
     interface Source {

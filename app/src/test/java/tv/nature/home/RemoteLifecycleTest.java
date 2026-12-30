@@ -35,6 +35,23 @@ public class RemoteLifecycleTest {
     @Test public void delayedHomeStopsWithService() { delayedHome(true); }
     @Test public void activeServiceStillRetriesHome() { delayedHome(false); }
 
+    @Test public void unassignedLiveKeysReachForegroundWindowWithoutOwningVolumeOrPower() {
+        var ctrl=Robolectric.buildService(RemoteKeyService.class).create();
+        try {
+            RemoteKeyService service=ctrl.get();
+            for(int key:new int[]{KeyEvent.KEYCODE_MENU,KeyEvent.KEYCODE_DPAD_CENTER,KeyEvent.KEYCODE_ENTER,
+                    KeyEvent.KEYCODE_NUMPAD_ENTER,KeyEvent.KEYCODE_LAST_CHANNEL,KeyEvent.KEYCODE_CHANNEL_UP,
+                    KeyEvent.KEYCODE_CHANNEL_DOWN,KeyEvent.KEYCODE_5,KeyEvent.KEYCODE_NUMPAD_2,
+                    KeyEvent.KEYCODE_VOLUME_UP,KeyEvent.KEYCODE_VOLUME_DOWN,KeyEvent.KEYCODE_POWER}) {
+                long now=SystemClock.uptimeMillis();
+                KeyEvent down=new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0);
+                assertFalse(KeyEvent.keyCodeToString(key),service.onKeyEvent(down));
+                assertFalse(service.onKeyEvent(KeyEvent.changeTimeRepeat(down,now+600,1)));
+                assertFalse(service.onKeyEvent(KeyEvent.changeAction(down,KeyEvent.ACTION_UP)));
+            }
+        } finally { ctrl.destroy(); }
+    }
+
     @Test public void localTimerReopenKeepsVolumeAndIgnoresOldDismissal() {
         var ctrl=Robolectric.buildService(RemoteKeyService.class).create();
         var service=ctrl.get();

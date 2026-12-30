@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">播放清單中找到節目表</string>
+    <string name="iptv_connect">連接</string>
+    <string name="iptv_later">稍後</string>
+    <string name="iptv_epg_clear">中斷節目表連接</string>
+    <string name="iptv_epg_match">配對頻道</string>
+    <string name="iptv_epg_shift">時間偏移（分鐘）</string>
+    <string name="iptv_epg_partial">節目大幅減少。取代節目表？</string>
+    <string name="iptv_epg_unmatched">找不到相符的頻道</string>
+    <string name="iptv_epg_size">節目表太大</string>
+    <string name="iptv_epg_limit">項目太多</string>
+    <string name="iptv_epg_space">空間不足</string>
+    <string name="iptv_epg_updated">頻道已更新</string>
+    <string name="iptv_epg_range">節目時間</string>
+    <string name="iptv_epg_success">上次更新</string>
+    <string name="iptv_epg_clear_match">自動配對</string>
+    <string name="iptv_epg_apply">取代</string>
+</resources>

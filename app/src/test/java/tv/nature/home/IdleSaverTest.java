@@ -123,7 +123,10 @@ public class IdleSaverTest {
         }
         View row=rows.findViewWithTag(pkg);
         assertNotNull(row);
+        assertTrue(row.createAccessibilityNodeInfo().isCheckable());
+        assertFalse(row.createAccessibilityNodeInfo().isChecked());
         row.performClick();
+        assertTrue(row.createAccessibilityNodeInfo().isChecked());
         assertTrue(ScreenSaverPrefs.excluded(app,pkg));
         a.onBackPressed();
         assertSame(rows.findViewWithTag("saverExclusions"),rows.findFocus());

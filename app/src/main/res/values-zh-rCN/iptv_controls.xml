@@ -1,6 +1,6 @@
 <resources>
     <string name="iptv_refreshing">正在更新频道列表…</string>
-    <string name="iptv_quick_favorites">★ 收藏</string>
+    <string name="iptv_quick_favorites">收藏</string>
     <string name="iptv_hls_title">M3U8 频道</string>
     <string name="iptv_hls_hint">这是单个频道。输入名称即可将它加入收藏，同时保留当前列表。</string>
     <string name="iptv_hls_name">频道名称</string>
@@ -9,5 +9,10 @@
     <string name="iptv_hls_url_hint">M3U 播放列表或单个 M3U8 频道。请使用 HTTPS 链接。局域网 IP 地址也支持 HTTP。</string>
     <string name="iptv_hls_file_hint">这是直播流文件。请添加频道的 M3U8 直链。</string>
     <string name="iptv_hls_delete">删除已添加的频道？</string>
-    <string name="iptv_hls_replace">新播放列表会替换当前列表。单个 M3U8 频道会加入收藏。</string>
+    <string name="iptv_hls_replace">从链接或文件导入的播放列表会替换主列表。单个 M3U8 频道会加入收藏。</string>
+    <string name="soft_address">地址</string>
+    <string name="soft_update_error">更新失败</string>
+    <string name="soft_selected">已选择</string>
+    <string name="soft_checking">正在检查…</string>
+    <string name="soft_channels">频道</string>
 </resources>

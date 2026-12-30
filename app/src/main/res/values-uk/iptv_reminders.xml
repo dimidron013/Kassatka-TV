@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Нагадування в Кассатці</string>
+    <string name="iptv_remind_early">Нагадати за 5 хвилин</string>
+    <string name="iptv_remind_start">На початку</string>
+    <string name="iptv_reminder_saved">Нагадування збережено</string>
+    <string name="iptv_reminder_check">Перевірте час</string>
+    <string name="iptv_reminders_empty">Поки немає нагадувань</string>
+    <string name="iptv_reminder_watch">Перейти</string>
+</resources>

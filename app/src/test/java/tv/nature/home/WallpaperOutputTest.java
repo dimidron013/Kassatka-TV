@@ -131,6 +131,135 @@ public class WallpaperOutputTest {
         assertFalse((boolean)getField(a,"videoStartPending"));
         c.destroy();
     }
+    @Test @Config(sdk=28) public void xiaomiKeepsLiveFrameUntilIptvPosterIsDrawn() {
+        ShadowBuild.setModel("MiTV-MSSP1");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at",System.currentTimeMillis()).commit();
+        try(var c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            android.view.View poster=getField(a,"wallpaper"),surface=getField(a,"videoWallpaper");
+            android.view.View live=getField(a,"liveShortcut");
+            var channel=new IptvStore.Channel("one","TV","https://example.invalid/one.m3u8","","","");
+            org.robolectric.util.ReflectionHelpers.setField(a,"liveChannels",java.util.Collections.singletonList(channel));
+            surface.setVisibility(android.view.View.VISIBLE);
+            poster.setVisibility(android.view.View.INVISIBLE);
+            org.robolectric.util.ReflectionHelpers.setField(a,"videoFrameReady",true);
+            assertTrue(live.performClick());
+            Runnable first=getField(a,"videoHandoff");
+            assertNotNull(first);
+            assertTrue(poster.isShown());
+            assertTrue(surface.isShown());
+            a.onBackPressed();
+            assertNull(getField(a,"videoHandoff"));
+            assertFalse(poster.isShown());
+            assertTrue(surface.isShown());
+            assertFalse((boolean)getField(a,"videoStartPending"));
+            assertTrue(live.performClick());
+            first.run();
+            assertTrue(surface.isShown());
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(80,TimeUnit.MILLISECONDS);
+            assertNull(getField(a,"videoHandoff"));
+            assertFalse(surface.isShown());
+            assertTrue(poster.isShown());
+            a.onBackPressed();
+            assertTrue((boolean)getField(a,"videoStartPending"));
+        }
+    }
+
+    @Test @Config(sdk=28) public void backFromIptvWaitsForWallpaperAndRejectsLateFrames() {
+        ShadowBuild.setModel("MiTV-MSSP1");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at",System.currentTimeMillis()).commit();
+        try(var c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            android.view.View poster=getField(a,"wallpaper"),surface=getField(a,"videoWallpaper");
+            android.view.View live=getField(a,"liveShortcut");
+            var channel=new IptvStore.Channel("one","TV","https://example.invalid/one.m3u8","","","");
+            org.robolectric.util.ReflectionHelpers.setField(a,"liveChannels",java.util.Collections.singletonList(channel));
+            var ui=Shadows.shadowOf(Looper.getMainLooper());
+            assertTrue(live.performClick());
+            a.onBackPressed();
+            ui.idleFor(300,TimeUnit.MILLISECONDS);
+            assertTrue(poster.isShown());
+            var first=simulateWallpaperStart(a,surface);
+            Runnable stale=getField(a,"videoHandoff");
+            assertNotNull(stale);
+            // Advance exactly one traversal regardless of Robolectric's frame interval.
+            android.view.View root=getField(a,"root");
+            root.removeCallbacks(stale);
+            stale.run();
+            assertSame(stale,getField(a,"videoHandoff"));
+            assertTrue(poster.isShown());
+            assertFalse((boolean)getField(a,"videoFrameReady"));
+            assertTrue(live.performClick());
+            assertNull(getField(a,"videoHandoff"));
+            assertTrue(poster.isShown());
+            a.onBackPressed();
+            ui.idleFor(300,TimeUnit.MILLISECONDS);
+            var second=simulateWallpaperStart(a,surface);
+            assertNotSame(first,second);
+            stale.run();
+            assertTrue(poster.isShown());
+            ui.idleFor(90,TimeUnit.MILLISECONDS);
+            assertNull(getField(a,"videoHandoff"));
+            assertFalse(poster.isShown());
+            assertTrue((boolean)getField(a,"videoFrameReady"));
+        }
+    }
+
+    private android.media.MediaPlayer simulateWallpaperStart(MainActivity a,android.view.View surface) {
+        surface.setVisibility(android.view.View.VISIBLE);
+        var source=new android.media.MediaPlayer();
+        org.robolectric.util.ReflectionHelpers.setField(a,"videoPlayer",source);
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"wallpaperRenderingStarted",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(android.media.MediaPlayer.class,source));
+        return source;
+    }
+
+    @Test @Config(sdk=28) public void onlyMiTvReturnUsesSilentRivendellAndFallbackIsBounded() {
+        ShadowBuild.setModel("MiTV-MSSP1");
+        RuntimeEnvironment.getApplication().getSharedPreferences("MainActivity",0).edit().clear()
+                .putBoolean("ocean_introduced",true).putInt("wallpaper_index",6)
+                .putLong("wallpaper_changed_at",System.currentTimeMillis()).commit();
+        try(var c=Robolectric.buildActivity(MainActivity.class).setup()){
+            MainActivity a=c.get();
+            var scene=new SceneCatalog.Scene();
+            scene.id=SceneStore.DEFAULT;
+            assertFalse(silentReturn(a,scene));
+            org.robolectric.util.ReflectionHelpers.setField(a,"returningFromIptv",true);
+            assertTrue(silentReturn(a,scene));
+            scene.id="night";
+            assertFalse(silentReturn(a,scene));
+            scene.id=SceneStore.DEFAULT;
+            assertFalse(silentReturn(a,null));
+            ShadowBuild.setModel("Other");
+            assertFalse(silentReturn(a,scene));
+            ShadowBuild.setModel("MiTV-MSSP1");
+            var silent=new RivendellWallpaper(()->fail("late frame"),()->fail("late error"));
+            org.robolectric.util.ReflectionHelpers.setField(a,"silentWallpaper",silent);
+            android.view.View surface=getField(a,"videoWallpaper"),poster=getField(a,"wallpaper");
+            surface.setVisibility(android.view.View.VISIBLE);
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"silentWallpaperStarted");
+            Runnable stale=getField(a,"videoHandoff");
+            assertNotNull(stale);
+            org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"fallbackWallpaper");
+            assertTrue((boolean)getField(a,"useSystemWallpaperPlayer"));
+            assertNull(getField(a,"silentWallpaper"));
+            assertFalse(silentReturn(a,scene));
+            stale.run();
+            silent.onRenderedFirstFrame();
+            assertTrue(poster.isShown());
+            assertNull(getField(a,"videoHandoff"));
+        }
+    }
+
+    private boolean silentReturn(MainActivity a,SceneCatalog.Scene scene) {
+        return org.robolectric.util.ReflectionHelpers.callInstanceMethod(a,"silentReturn",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(SceneCatalog.Scene.class,scene));
+    }
+
     @Test public void sameModelDifferentSdk(){ run("MiTV-MSSP1",6,false); }
 
     @Test public void xiaomiRecoversOnlyFromSteadyFiftyHertz() {

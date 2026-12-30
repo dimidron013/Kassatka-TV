@@ -320,7 +320,9 @@ final class TvMotion {
         } else if (panel instanceof TileMenu) {
             exit.scaleX(.94f).scaleY(.94f).setInterpolator(FLOW).setDuration(175);
         } else {
-            exit.withLayer().translationY(10*panel.getResources().getDisplayMetrics().density)
+            // Opening another activity can hide this overlay before its first draw.
+            // Let HWUI draw it normally instead of pre-building an unused layer.
+            exit.translationY(10*panel.getResources().getDisplayMetrics().density)
                     .setInterpolator(OUT).setDuration(PANEL_CLOSE_MS);
         }
         exit.withEndAction(()->{

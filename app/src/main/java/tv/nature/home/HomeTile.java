@@ -2,7 +2,6 @@ package tv.nature.home;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -52,12 +51,16 @@ final class HomeTile extends FrameLayout {
         // The banner margins preserve 16:9. Grow the focus shape from the artwork
         // equally on every side, independent of the surrounding slot.
         int stroke = Math.min(ringWidth, verticalInset);
+        // Fit a dark separator inside the existing margins, keeping the banner at 16:9.
+        int gap = Math.min(Math.max(1, ringWidth / 2), verticalInset - stroke);
+        int outset = stroke + gap;
         GradientDrawable ring = new GradientDrawable();
-        ring.setColor(Color.WHITE);
-        ring.setCornerRadius(radius + stroke);
+        ring.setColor(SoftLight.INK);
+        ring.setStroke(stroke, Color.WHITE);
+        ring.setCornerRadius(radius + gap + stroke / 2f);
         StateListDrawable focus = new StateListDrawable();
         focus.addState(new int[]{android.R.attr.state_focused}, new InsetDrawable(ring,
-                inset - stroke, verticalInset - stroke, inset - stroke, verticalInset - stroke));
+                inset - outset, verticalInset - outset, inset - outset, verticalInset - outset));
         tile.setBackground(focus);
         // InsetDrawable also reports the inset as padding. The artwork owns its margins.
         tile.setPadding(0, 0, 0, 0);
@@ -97,13 +100,13 @@ final class HomeTile extends FrameLayout {
 
         ImageView icon = new ImageView(getContext());
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int size = Math.round(width * 0.265f);
+        int size = Math.round(width * 0.245f);
         fallback.addView(icon, new LinearLayout.LayoutParams(size, size));
 
         TextView label = new TextView(getContext());
         label.setText(getContentDescription());
         label.setTextColor(Color.WHITE);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
+        SoftLight.type(label,650);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(2);
         label.setIncludeFontPadding(false);
@@ -111,7 +114,8 @@ final class HomeTile extends FrameLayout {
         int maxSize = Math.round(width * 0.115f);
         label.setAutoSizeTextTypeUniformWithConfiguration(
                 Math.max(1, maxSize / 2), maxSize, 1, TypedValue.COMPLEX_UNIT_PX);
-        fallback.addView(label, new LinearLayout.LayoutParams(-1, Math.round(width * 0.20f)));
+        // Leave room for two Manrope lines before auto-size starts shrinking the title.
+        fallback.addView(label, new LinearLayout.LayoutParams(-1, Math.round(width * 0.245f)));
         loader.load(icon, pkg);
     }
 

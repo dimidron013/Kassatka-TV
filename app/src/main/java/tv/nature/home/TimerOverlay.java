@@ -38,6 +38,7 @@ final class TimerOverlay {
     private View panel;
     private LinearLayout choiceCard;
     private ControlCenter controls;
+    private TimerLook.Clock dial;
     private ScrollView choiceScroll;
     private TextView[] choiceRows;
     private final View[] mainRows = new View[7];
@@ -69,6 +70,7 @@ final class TimerOverlay {
         if (showing) return;
         if (root != null) removeImmediately();
         root = (FrameLayout) LayoutInflater.from(service).cloneInContext(UiLanguage.wrap(service.getApplicationContext())).inflate(R.layout.dialog_timers, null);
+        TimerLook.panel(root);
         panel = root.findViewById(R.id.timerGlassCard);
         controls = new ControlCenter(root, true, this::hide);
         int[] rowIds = {R.id.btnTurnOnTv, R.id.btnRivendell, R.id.btnWatchRivendell,
@@ -195,8 +197,11 @@ final class TimerOverlay {
 
     private void updateMainFocus() {
         for (int i = 0; i < mainRows.length; i++) {
-            mainRows[i].setActivated(i == selectedMain);
-            mainRows[i].setBackgroundResource(i == selectedMain
+            boolean focused = choiceCard == null && i == selectedMain;
+            mainRows[i].setActivated(focused);
+            if (choiceCard!=null && i==selectedMain)
+                mainRows[i].setBackground(SoftLight.plate(root.getContext(),0x1689e7da,10));
+            else mainRows[i].setBackgroundResource(focused
                     ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle);
         }
         ScrollView scroll = root == null ? null : root.findViewById(R.id.timerItemsScroll);
@@ -287,13 +292,15 @@ final class TimerOverlay {
 
     private void renderState() {
         if (root == null) return;
-        values[0].setText(state.getString("on_label", "…"));
+        TimerLook.clock(values[0],state.getString("on_label","…"),state.getInt("on_mode",0)!=0);
         boolean video = state.getBoolean("video_enabled", false);
         int volume = state.getInt("video_volume", 40);
         values[1].setText(video ? volume + "%" : UiLanguage.text(R.string.ui_off_64,"Выкл"));
         SceneStore.timerLabels(service,root);
-        values[3].setText(state.getString("off_label", "…"));
-        values[4].setText(state.getString("sleep_label", "…"));
+        TimerLook.clock(values[3],state.getString("off_label","…"),state.getInt("off_mode",0)!=0);
+        if (hasCompanion) ((TextView)root.findViewById(R.id.labelSleepTimer)).setText(R.string.ui_sleep_timer);
+        TimerLook.status(values[4],state.getString("sleep_label","…"),
+                state.getLong("sleep_at",0)>System.currentTimeMillis());
     }
 
     private void submit(String method, Bundle extras) {
@@ -326,23 +333,46 @@ final class TimerOverlay {
                     if (choice == 0) saveClock(kind, 0, 0, 0);
                     else chooseHour(kind, choice);
                 });
+        if (choiceRows!=null && mode>=0 && mode<choiceRows.length-1)
+            TimerLook.checked(choiceRows[mode]);
+    }
+
+    private String eventTitle(String kind) {
+        return root.getContext().getString("on".equals(kind)?R.string.ui_turn_on_tv:R.string.ui_turn_off_tv);
+    }
+
+    private void clockPreview(boolean hour,int fixed) {
+        if (choiceCard==null) return;
+        dial=new TimerLook.Clock(choiceCard,hour,fixed);
+        dial.move(selectedChoice);
+        String prompt=hour ? root.getContext().getString(R.string.ui_hour)
+                : String.format(Locale.getDefault(),root.getContext().getString(R.string.ui_02d_minutes),fixed);
+        for(int i=0;i<choiceRows.length-1;i++) {
+            String digits=choiceRows[i].getText().toString();
+            choiceRows[i].setContentDescription(hour ? prompt+" "+digits : prompt.replace("__",digits));
+            choiceRows[i].setTextSize(18);
+            choiceRows[i].setGravity(Gravity.CENTER);
+            choiceRows[i].setFontFeatureSettings("tnum");
+        }
     }
 
     private void chooseHour(String kind, int mode) {
         String[] hours = new String[24];
         for (int i = 0; i < hours.length; i++)
             hours[i] = String.format(Locale.getDefault(), "%02d", i);
-        showChoices(UiLanguage.text(R.string.ui_hour,"Час"), hours, state.getInt(kind + "_hour", 0),
+        showChoices(eventTitle(kind), hours, state.getInt(kind + "_hour", 0),
                 hour -> chooseMinute(kind, mode, hour));
+        clockPreview(true,state.getInt(kind+"_minute",0));
     }
 
     private void chooseMinute(String kind, int mode, int hour) {
         String[] minutes = new String[12];
         for (int i = 0; i < minutes.length; i++)
             minutes[i] = String.format(Locale.getDefault(), "%02d", i * 5);
-        showChoices(String.format(Locale.getDefault(), UiLanguage.text(R.string.ui_02d_minutes,"%02d:__ · минуты"), hour), minutes,
+        showChoices(eventTitle(kind), minutes,
                 state.getInt(kind + "_minute", 0) / 5,
                 index -> saveClock(kind, mode, hour, index * 5));
+        clockPreview(false,hour);
     }
 
     private void saveClock(String kind, int mode, int hour, int minute) {
@@ -373,6 +403,10 @@ final class TimerOverlay {
             data.putInt("volume", VIDEO_VOLUMES[choice]);
             submit("video", data);
         });
+        if (choiceRows!=null) {
+            for (int i=0;i<VIDEO_VOLUMES.length;i++) TimerLook.level(choiceRows[i],VIDEO_VOLUMES[i]);
+            TimerLook.checked(choiceRows[index]);
+        }
     }
 
     private void previewVideo() {
@@ -407,18 +441,17 @@ final class TimerOverlay {
         closeChoices();
         choiceAction = action;
         choiceCard = new LinearLayout(service);
+        updateMainFocus();
         choiceCard.setOrientation(LinearLayout.VERTICAL);
         choiceCard.setPadding(dp(18), dp(18), dp(18), dp(14));
         choiceCard.setBackgroundResource(R.drawable.bg_glass_popup);
         TextView heading = new TextView(service);
         heading.setText(title);
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(28);
-        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        TimerLook.heading(heading);
         LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(-1, -2);
         headingParams.bottomMargin = dp(14);
         choiceCard.addView(heading, headingParams);
-        choiceScroll = new ScrollView(service);
+        choiceScroll = new EdgeScrollView(service);
         choiceScroll.setVerticalScrollBarEnabled(false);
         LinearLayout list = new LinearLayout(service);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -427,34 +460,35 @@ final class TimerOverlay {
             final int index = i;
             TextView row = new TextView(service);
             row.setText(labels[i]);
+            SoftLight.type(row,550);
             row.setTextColor(Color.WHITE);
             row.setTextSize(15);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(16), 0, dp(16), 0);
             row.setOnClickListener(v -> { selectedChoice = index; selectChoice(); });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(46));
+            row.setMinHeight(dp(46));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
             p.bottomMargin = dp(8);
             list.addView(row, p);
             choiceRows[i] = row;
         }
         choiceScroll.addView(list);
         choiceCard.addView(choiceScroll, new LinearLayout.LayoutParams(-1,
-                Math.min(dp(270), labels.length * dp(54))));
+                Math.min(dp(270), labels.length * dp(54)), 1));
         TextView back = new TextView(service);
         back.setText(UiLanguage.text(R.string.ui_back,"Назад"));
+        SoftLight.type(back,550);
         back.setTextColor(Color.WHITE);
         back.setTextSize(14);
         back.setGravity(Gravity.CENTER);
         back.setOnClickListener(v -> closeChoices());
-        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(100), dp(38));
+        back.setMinHeight(dp(38));
+        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(dp(100), -2);
         backParams.gravity = Gravity.END;
         backParams.topMargin = dp(9);
         choiceCard.addView(back, backParams);
         choiceRows[labels.length] = back;
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(dp(408), -2,
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        cardParams.rightMargin = dp(24);
-        root.addView(choiceCard, cardParams);
+        TimerLook.place(root,panel,choiceCard);
         selectedChoice = Math.max(0, Math.min(initial, labels.length - 1));
         updateChoiceFocus();
     }
@@ -467,14 +501,15 @@ final class TimerOverlay {
     private void updateChoiceFocus() {
         if (choiceRows == null) return;
         for (int i = 0; i < choiceRows.length; i++)
-            choiceRows[i].setBackgroundResource(i == selectedChoice
-                    ? R.drawable.timer_overlay_focus : R.drawable.timer_overlay_idle);
+            SoftLight.choice(choiceRows[i],i==selectedChoice);
         if (selectedChoice < choiceRows.length - 1) {
+            if (dial!=null) dial.move(selectedChoice);
             View target = choiceRows[selectedChoice];
             ScrollView scroll = choiceScroll;
             scroll.post(() -> {
-                if (scroll == choiceScroll)
-                    scroll.smoothScrollTo(0, Math.max(0, target.getTop() - dp(100)));
+                if (scroll != choiceScroll) return;
+                int inset = Math.min(dp(100), Math.max(0, scroll.getHeight() - target.getHeight()));
+                scroll.smoothScrollTo(0, Math.max(0, target.getTop() - inset));
             });
         }
     }
@@ -492,11 +527,17 @@ final class TimerOverlay {
     }
 
     private void closeChoices() {
-        if (choiceCard != null && root != null) root.removeView(choiceCard);
+        boolean restore = choiceCard != null && root != null;
+        if (restore) {
+            root.removeView(choiceCard);
+            panel.setVisibility(View.VISIBLE);
+        }
+        dial=null;
         choiceCard = null;
         choiceScroll = null;
         choiceRows = null;
         choiceAction = null;
+        if (restore && showing) updateMainFocus();
     }
 
     private int dp(int value) {

@@ -8,7 +8,7 @@ public final class LauncherApplication extends Application {
         UiLanguage.wrap(this);
         Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> {
-            try { DiagnosticLog.crash(this, failure); }
+            try { DiagnosticLog.crash(this, thread, failure); }
             catch (Throwable ignored) { }
             try { UsageStats.get(this).crash(); }
             catch (Throwable ignored) { }
@@ -20,6 +20,8 @@ public final class LauncherApplication extends Application {
                 }
             }
         });
+        try { ExitJournal.install(this); ExitContext.install(this); }
+        catch (RuntimeException | LinkageError ignored) { }
         UsageStats.get(this).installedVersion(BuildConfig.VERSION_CODE);
         DiagnosticLog.add(this, "App started " + BuildConfig.VERSION_NAME
                 + " (" + BuildConfig.VERSION_CODE + "), SDK=" + android.os.Build.VERSION.SDK_INT);

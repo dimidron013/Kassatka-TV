@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">播放列表中发现节目单</string>
+    <string name="iptv_connect">连接</string>
+    <string name="iptv_later">稍后</string>
+    <string name="iptv_epg_clear">断开节目单</string>
+    <string name="iptv_epg_match">匹配频道</string>
+    <string name="iptv_epg_shift">时间偏移（分钟）</string>
+    <string name="iptv_epg_partial">节目大幅减少。替换节目单？</string>
+    <string name="iptv_epg_unmatched">没有匹配频道</string>
+    <string name="iptv_epg_size">节目单过大</string>
+    <string name="iptv_epg_limit">条目过多</string>
+    <string name="iptv_epg_space">空间不足</string>
+    <string name="iptv_epg_updated">频道已更新</string>
+    <string name="iptv_epg_range">节目时段</string>
+    <string name="iptv_epg_success">上次更新</string>
+    <string name="iptv_epg_clear_match">自动匹配</string>
+    <string name="iptv_epg_apply">替换</string>
+</resources>

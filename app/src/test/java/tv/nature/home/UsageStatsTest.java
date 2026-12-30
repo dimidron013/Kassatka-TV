@@ -57,6 +57,8 @@ public class UsageStatsTest {
     }
 
     @Before public void init() {
+        // Status messages use the active resources, which may belong to another locale test.
+        UiLanguage.wrap(app);
         app.deleteSharedPreferences("usage_stats_v1");
         stats=service(Runnable::run);
         setStaticField(UsageStats.class,"instance",stats);

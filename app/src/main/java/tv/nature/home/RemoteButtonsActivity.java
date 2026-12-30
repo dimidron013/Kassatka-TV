@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
@@ -36,7 +35,8 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
     private boolean learning;
     private String capturedKey;
     private TextView status;
-    private TextView serviceRow;
+    private Dialog activePicker;
+    private TextView serviceValue;
     private LinearLayout rows;
     private final Runnable timeout = () -> {
         learning = false;
@@ -58,32 +58,40 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(22), dp(16), dp(22), dp(16));
-        card.setBackgroundResource(R.drawable.bg_glass_card);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(450), -1,
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(dp(500), -1,
                 Gravity.START | Gravity.TOP);
         cp.leftMargin = dp(30);
         cp.topMargin = dp(24);
         cp.bottomMargin = dp(24);
-        root.addView(card, cp);
+        SoftLight.menu(root,card,cp);
         setContentView(root);
 
         TextView title = text(UiLanguage.text(R.string.ui_remote_buttons,"Настройки пульта ТВ"), 25, Color.WHITE);
-        title.setTypeface(null, Typeface.BOLD);
+        SoftLight.type(title,700);
+        ServiceUi.icon(title,R.drawable.quick_remote,SoftLight.MINT,25);
         card.addView(title);
-        TextView hint = text(UiLanguage.text(R.string.ui_assignments_apply_only_to_this,"Назначения действуют только на этом ТВ"), 14, 0xFFD4E3F3);
+        TextView hint = text(UiLanguage.text(R.string.ui_assignments_apply_only_to_this,"Назначения действуют только на этом ТВ"), 14, SoftLight.SOFT);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
         hp.topMargin = dp(4);
         hp.bottomMargin = dp(4);
         card.addView(hint, hp);
 
-        status = text("", 14, 0xFFD4E3F3);
+        status = text("", 14, SoftLight.SOFT);
         status.setPadding(0, 0, 0, dp(6));
         card.addView(status);
-        row(card, UiLanguage.text(R.string.ui_learn_a_button,"Запомнить кнопку пульта"), this::startLearning, 34, 15, 4);
-        serviceRow=row(card, "", this::openAccessibilitySettings, 34, 15, 4);
-        row(card, UiLanguage.text(R.string.ui_open_tv_settings,"Открыть настройки ТВ"), this::openTvSettings, 34, 15, 4);
+        SoftLight.leading(row(card, UiLanguage.text(R.string.ui_learn_a_button,"Запомнить кнопку пульта"), this::startLearning, 34, 15, 4),R.drawable.quick_remote);
+        SoftLight.Pair service=assignment(getString(R.string.ui_remote_service_setup),"");
+        SoftLight.leading((TextView)service.getChildAt(0),R.drawable.quick_control);
+        serviceValue=(TextView)service.getChildAt(1);
+        service.setMinimumHeight(dp(34));
+        service.setOnClickListener(v->openAccessibilitySettings());
+        LinearLayout.LayoutParams serviceParams=new LinearLayout.LayoutParams(-1,-2);
+        serviceParams.bottomMargin=dp(4);
+        card.addView(service,serviceParams);
+        SoftLight.leading(row(card, UiLanguage.text(R.string.ui_open_tv_settings,"Открыть настройки ТВ"), this::openTvSettings, 34, 15, 4),R.drawable.quick_device);
         ScrollView scroll = new MenuScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        SoftLight.scrollGap(scroll);
         card.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -109,8 +117,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
     }
 
     private void updateStatus() {
-        serviceRow.setText(getString(R.string.setup_home_status,getString(R.string.ui_remote_service_setup),
-                HomeStatus.buttonsLabel(this)));
+        serviceValue.setText(HomeStatus.buttonsLabel(this));
         String state=HomeStatus.buttons(this);
         if ("unknown".equals(state)) status.setText(R.string.ui_no_data);
         else if ("disabled".equals(state))
@@ -229,9 +236,36 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         for (String key : keys) {
             String name = known.get(key);
             String action = RemoteButtonConfig.action(this, key);
-            row(rows, name + "  →  " + actionLabel(key, action),
-                    () -> chooseAction(key), 32, 15, 3).setTag(key);
+            String destination=actionLabel(key,action);
+            SoftLight.Pair binding=assignment(name,destination);
+            binding.setTag(key);
+            binding.setContentDescription(name+" → "+destination);
+            binding.setOnClickListener(v->chooseAction(key));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+            lp.bottomMargin=dp(3);
+            rows.addView(binding,lp);
         }
+    }
+
+    private SoftLight.Pair assignment(String name,String destination) {
+        SoftLight.Pair binding=new SoftLight.Pair(this);
+        binding.setFocusable(true);
+        binding.setDefaultFocusHighlightEnabled(false);
+        binding.setBackground(SoftLight.row(this,SoftLight.FOCUS));
+        binding.setPadding(dp(16),dp(4),dp(16),dp(4));
+        binding.setMinimumHeight(dp(32));
+        TextView physical=text(name,15,SoftLight.TEXT);
+        SoftLight.child(physical,false);
+        binding.addView(physical,new LinearLayout.LayoutParams(0,-2,1));
+        TextView assigned=text(destination,15,SoftLight.SOFT);
+        SoftLight.child(assigned,true);
+        assigned.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+        assigned.setPaddingRelative(dp(8),0,0,0);
+        assigned.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,R.drawable.soft_next,0);
+        assigned.setCompoundDrawablePadding(dp(12));
+        assigned.setCompoundDrawableTintList(SoftLight.colors(SoftLight.SOFT,SoftLight.SUB_INK,SoftLight.FOCUS));
+        binding.addView(assigned);
+        return binding;
     }
 
     private String actionLabel(String key, String action) {
@@ -271,12 +305,10 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         card.setPadding(dp(22), dp(22), dp(22), dp(22));
         card.setBackgroundResource(R.drawable.bg_glass_popup);
         TextView title = text(UiLanguage.text(R.string.ui_assign_action,"Назначить действие"), 23, Color.WHITE);
-        title.setTypeface(null, Typeface.BOLD);
+        SoftLight.type(title,700);
+        ServiceUi.icon(title,R.drawable.quick_remote,SoftLight.MINT,25);
         card.addView(title);
-        LinearLayout options = new LinearLayout(this);
-        options.setOrientation(LinearLayout.VERTICAL);
-        options.setPadding(0, dp(12), 0, 0);
-        card.addView(options);
+        LinearLayout options = dialogRows(card);
         choice(options, UiLanguage.text(R.string.ui_current_default,"Как сейчас (по умолчанию)"), key, RemoteButtonConfig.DEFAULT, dialog);
         choice(options, UiLanguage.text(R.string.ui_original_button_action,"Штатное действие кнопки"), key, RemoteButtonConfig.SYSTEM, dialog);
         choice(options, UiLanguage.text(R.string.ui_open_kassatka_tv,"Открыть Кассатка-ТВ"), key, RemoteButtonConfig.HOME, dialog);
@@ -285,9 +317,24 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
             dialog.dismiss();
             chooseApp(key);
         });
+        String saved=RemoteButtonConfig.action(this,key);
+        if (saved.startsWith("app:")) ServiceUi.checked(choose);
         row(card, getString(R.string.ui_back), dialog::dismiss).setGravity(Gravity.CENTER);
-        showSideDialog(dialog, card, false);
-        if (focusApps) choose.requestFocus();
+        View selected=options.findViewWithTag(saved);
+        showSideDialog(dialog, card, false, focusApps || selected==null ? choose : selected);
+    }
+
+    private LinearLayout dialogRows(LinearLayout card) {
+        ScrollView scroll = new MenuScrollView(this);
+        scroll.setFocusable(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        SoftLight.scrollGap(scroll);
+        card.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        options.setPadding(0, dp(12), 0, 0);
+        scroll.addView(options);
+        return options;
     }
 
     private void chooseApp(String key) {
@@ -298,15 +345,10 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         card.setPadding(dp(22), dp(22), dp(22), dp(22));
         card.setBackgroundResource(R.drawable.bg_glass_popup);
         TextView title = text(UiLanguage.text(R.string.ui_choose_app_153,"Выбрать приложение"), 23, Color.WHITE);
-        title.setTypeface(null, Typeface.BOLD);
+        SoftLight.type(title,700);
+        ServiceUi.icon(title,R.drawable.quick_remote,SoftLight.MINT,25);
         card.addView(title);
-        ScrollView scroll = new MenuScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        card.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        LinearLayout options = new LinearLayout(this);
-        options.setOrientation(LinearLayout.VERTICAL);
-        options.setPadding(0, dp(12), 0, 0);
-        scroll.addView(options);
+        LinearLayout options = dialogRows(card);
         Map<String, String> launches = new HashMap<>();
         for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,
                 Intent.CATEGORY_LAUNCHER}) {
@@ -324,34 +366,53 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         dialog.setOnCancelListener(d -> {
             if (!isFinishing() && !isDestroyed()) chooseAction(key,true);
         });
-        row(card, getString(R.string.ui_back), dialog::cancel).setGravity(Gravity.CENTER);
-        showSideDialog(dialog, card, true);
+        TextView back=row(card, getString(R.string.ui_back), dialog::cancel);
+        back.setGravity(Gravity.CENTER);
+        View selected=options.findViewWithTag(RemoteButtonConfig.action(this,key));
+        if (selected==null) selected=options.getChildAt(0);
+        showSideDialog(dialog, card, true, selected==null ? back : selected);
     }
 
-    private void showSideDialog(Dialog dialog, LinearLayout card, boolean fullHeight) {
+    private void showSideDialog(Dialog dialog, LinearLayout card, boolean fullHeight, View initial) {
+        initial.setFocusableInTouchMode(true);
+        initial.setFocusedByDefault(true);
+        initial.requestFocus();
         dialog.setContentView(card);
+        int width = Math.min(dp(430), getResources().getDisplayMetrics().widthPixels-dp(48));
+        int height = getResources().getDisplayMetrics().heightPixels;
+        if (height < dp(488)) fullHeight = true;
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             window.setWindowAnimations(R.style.GlassSideMotion);
-            window.setLayout(dp(430), fullHeight ? -1 : -2);
+            window.setLayout(width, fullHeight ? -1 : -2);
             window.setGravity(Gravity.RIGHT | Gravity.TOP);
         }
+        // The binding keeps keyboard focus behind the picker. Only the picker should glow.
+        activePicker=dialog;
+        rows.setAlpha(.54f);
+        dialog.setOnDismissListener(closed->{
+            if (activePicker==closed) {
+                rows.setAlpha(1f);
+                activePicker=null;
+            }
+        });
         dialog.show();
         if (window != null) {
-            window.setLayout(dp(430), fullHeight ? -1 : -2);
+            window.setLayout(width, fullHeight ? -1 : -2);
             WindowManager.LayoutParams p = window.getAttributes();
             p.gravity = Gravity.RIGHT | Gravity.TOP;
+            p.x = dp(24);
             p.y = dp(24);
-            p.height = fullHeight ? getResources().getDisplayMetrics().heightPixels - dp(48)
+            p.height = fullHeight ? height - dp(48)
                     : WindowManager.LayoutParams.WRAP_CONTENT;
             window.setAttributes(p);
         }
     }
 
     private void choice(LinearLayout parent, String label, String key, String action, Dialog dialog) {
-        row(parent, label, () -> {
+        TextView item=row(parent, label, () -> {
             RemoteButtonConfig.setAction(this, key, action);
             dialog.dismiss();
             render();
@@ -359,6 +420,8 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
             if (selected != null) selected.requestFocus();
             status.setText(UiLanguage.text(R.string.ui_assignment_saved,"Назначение сохранено"));
         });
+        item.setTag(action);
+        if (action.equals(RemoteButtonConfig.action(this,key))) ServiceUi.checked(item);
     }
 
     private TextView row(LinearLayout parent, String label, Runnable click) {
@@ -370,13 +433,13 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         TextView view = text(label, textSp, Color.WHITE);
         view.setGravity(Gravity.CENTER_VERTICAL);
         view.setPadding(dp(16), 0, dp(16), 0);
-        view.setSingleLine(true);
-        view.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        view.setMinHeight(dp(heightDp));
+        view.setSingleLine(false);
         view.setFocusable(true);
         view.setClickable(true);
-        view.setBackgroundResource(R.drawable.selector_timer_item);
+        SoftLight.action(view);
         view.setOnClickListener(v -> click.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(heightDp));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.bottomMargin = dp(marginDp);
         parent.addView(view, p);
         return view;
@@ -387,6 +450,7 @@ public final class RemoteButtonsActivity extends LocalizedActivity {
         text.setText(value);
         text.setTextSize(size);
         text.setTextColor(color);
+        SoftLight.type(text,500);
         return text;
     }
 

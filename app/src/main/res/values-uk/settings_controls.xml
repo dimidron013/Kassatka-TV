@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_weather_scene">Краєвид за погодою</string>
+    <string name="control_reflection">Відбиття вибраної плитки</string>
+    <string name="control_highlight">Виділяти останній вхід</string>
+    <string name="control_updates">Автоперевірка оновлень</string>
+    <string name="control_rotation">Зміна під час запуску</string>
+    <string name="control_volume">Звук заставки</string>
+    <string name="control_news">Сповіщати про нові заставки</string>
+    <string name="control_hold">Утримання кнопок гучності</string>
+    <string name="control_home_system">Системний екран</string>
+    <string name="control_home_app">Запуск застосунку</string>
+    <string name="control_delay">Запуск через</string>
+    <string name="control_no_signal">Немає сигналу</string>
+    <string name="control_read_only">Лише читання</string>
+    <string name="control_new">Нових %1$d</string>
+</resources>

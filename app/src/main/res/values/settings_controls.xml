@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_weather_scene">Пейзаж по погоде</string>
+    <string name="control_reflection">Отражение выбранной плитки</string>
+    <string name="control_highlight">Выделять последний вход</string>
+    <string name="control_updates">Автопроверка обновлений</string>
+    <string name="control_rotation">Смена при запуске</string>
+    <string name="control_volume">Звук заставки</string>
+    <string name="control_news">Уведомлять о новых заставках</string>
+    <string name="control_hold">Удержание громкости</string>
+    <string name="control_home_system">Штатный экран</string>
+    <string name="control_home_app">Запуск приложения</string>
+    <string name="control_delay">Задержка запуска</string>
+    <string name="control_no_signal">Нет сигнала</string>
+    <string name="control_read_only">Только чтение</string>
+    <string name="control_new">Новых %1$d</string>
+</resources>

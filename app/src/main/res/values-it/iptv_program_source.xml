@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">Guida trovata nella lista</string>
+    <string name="iptv_connect">Collega</string>
+    <string name="iptv_later">Più tardi</string>
+    <string name="iptv_epg_clear">Scollega guida</string>
+    <string name="iptv_epg_match">Abbina canale</string>
+    <string name="iptv_epg_shift">Offset orario, min</string>
+    <string name="iptv_epg_partial">Molti meno programmi. Sostituire la guida?</string>
+    <string name="iptv_epg_unmatched">Nessun canale corrispondente</string>
+    <string name="iptv_epg_size">Guida troppo grande</string>
+    <string name="iptv_epg_limit">Troppe voci</string>
+    <string name="iptv_epg_space">Spazio insufficiente</string>
+    <string name="iptv_epg_updated">Canali aggiornati</string>
+    <string name="iptv_epg_range">Programmazione</string>
+    <string name="iptv_epg_success">Ultimo aggiornamento</string>
+    <string name="iptv_epg_clear_match">Automatico</string>
+    <string name="iptv_epg_apply">Sostituisci</string>
+</resources>

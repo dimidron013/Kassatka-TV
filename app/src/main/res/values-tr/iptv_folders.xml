@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Klasörler</string>
+    <string name="iptv_folder_all">Tüm favoriler</string>
+    <string name="iptv_folder_new">Klasör oluştur</string>
+    <string name="iptv_folder_name">Klasör adı</string>
+    <string name="iptv_folder_invalid">Başka bir klasör adı seçin</string>
+    <string name="iptv_folder_rename">Yeniden adlandır</string>
+    <string name="iptv_folder_remove">Klasörden çıkar</string>
+    <string name="iptv_folder_add">Klasöre ekle</string>
+    <string name="iptv_folder_channels">Kanal sırası</string>
+    <string name="iptv_folder_pick">Taşınacak kanalı seçin</string>
+    <string name="iptv_folder_delete">Klasör silinsin mi? Kanallar favorilerde kalır.</string>
+    <string name="iptv_folder_empty">Klasör boş. Kanal listesindeki Klasörler seçeneğinden bir kanal ekleyin.</string>
+    <string name="iptv_folder_hint">Klasör seçin veya oluşturun</string>
+    <string name="iptv_folder_move">↑ ↓ Taşı · OK Kaydet · Geri İptal</string>
+    <string name="iptv_folder_unstar">Yıldız kaldırılsın mı? Kanal tüm klasörlerden çıkarılır (%1$d).</string>
+    <string name="iptv_folder_unmark">Favorilerden çıkar</string>
+    <string name="iptv_grid_available">İzlenebilir</string>
+    <string name="iptv_grid_from_start">Baştan izle</string>
+    <string name="iptv_grid_replay">Tekrar</string>
+    <string name="iptv_grid_depth">Tekrar · %1$d gün</string>
+    <string name="iptv_folder_member_count">Kanal klasörde · toplam %1$s</string>
+</resources>

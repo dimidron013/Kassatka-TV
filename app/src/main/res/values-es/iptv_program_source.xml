@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_found">Guía encontrada en la lista</string>
+    <string name="iptv_connect">Conectar</string>
+    <string name="iptv_later">Más tarde</string>
+    <string name="iptv_epg_clear">Desconectar guía</string>
+    <string name="iptv_epg_match">Vincular canal</string>
+    <string name="iptv_epg_shift">Desfase, min</string>
+    <string name="iptv_epg_partial">Hay muchos menos programas. ¿Sustituir la guía?</string>
+    <string name="iptv_epg_unmatched">Sin canales coincidentes</string>
+    <string name="iptv_epg_size">Guía demasiado grande</string>
+    <string name="iptv_epg_limit">Demasiadas entradas</string>
+    <string name="iptv_epg_space">Espacio insuficiente</string>
+    <string name="iptv_epg_updated">Canales actualizados</string>
+    <string name="iptv_epg_range">Programación</string>
+    <string name="iptv_epg_success">Última actualización</string>
+    <string name="iptv_epg_clear_match">Vínculo automático</string>
+    <string name="iptv_epg_apply">Sustituir</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_reminders">Rappels dans Kassatka</string>
+    <string name="iptv_remind_early">Rappel 5 minutes avant</string>
+    <string name="iptv_remind_start">Au début</string>
+    <string name="iptv_reminder_saved">Rappel enregistré</string>
+    <string name="iptv_reminder_check">Vérifiez l’heure</string>
+    <string name="iptv_reminders_empty">Aucun rappel</string>
+    <string name="iptv_reminder_watch">Regarder</string>
+</resources>

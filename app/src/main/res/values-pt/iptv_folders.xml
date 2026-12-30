@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="iptv_folders">Pastas</string>
+    <string name="iptv_folder_all">Todos os favoritos</string>
+    <string name="iptv_folder_new">Criar pasta</string>
+    <string name="iptv_folder_name">Nome da pasta</string>
+    <string name="iptv_folder_invalid">Escolha outro nome para a pasta</string>
+    <string name="iptv_folder_rename">Renomear</string>
+    <string name="iptv_folder_remove">Remover da pasta</string>
+    <string name="iptv_folder_add">Adicionar à pasta</string>
+    <string name="iptv_folder_channels">Ordem dos canais</string>
+    <string name="iptv_folder_pick">Selecione o canal a mover</string>
+    <string name="iptv_folder_delete">Excluir a pasta? Os canais continuarão nos favoritos.</string>
+    <string name="iptv_folder_empty">Pasta vazia. Adicione um canal em Pastas na lista de canais.</string>
+    <string name="iptv_folder_hint">Escolha ou crie uma pasta</string>
+    <string name="iptv_folder_move">↑ ↓ Mover · OK Salvar · Voltar Cancelar</string>
+    <string name="iptv_folder_unstar">Remover a estrela? O canal sairá de todas as pastas (%1$d).</string>
+    <string name="iptv_folder_unmark">Remover dos favoritos</string>
+    <string name="iptv_grid_available">Disponíveis</string>
+    <string name="iptv_grid_from_start">Ver desde o início</string>
+    <string name="iptv_grid_replay">Reprise</string>
+    <string name="iptv_grid_depth">Reprise · %1$d d</string>
+    <string name="iptv_folder_member_count">Canal na pasta · %1$s no total</string>
+</resources>
