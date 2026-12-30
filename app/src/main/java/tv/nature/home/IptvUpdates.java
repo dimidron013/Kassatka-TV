@@ -62,7 +62,7 @@ final class IptvUpdates {
                     // A primary disabled between the UI decision and this request must remain intact.
                     if(replacing!=null && (!IptvProviders.active(db,IptvProviders.PRIMARY) ||
                             (IptvCatalog.count(db)>0)!=replacing)) throw new Problem(Code.STALE);
-                    if(xml) guide=new IptvResource(db,true,address,now);
+                    if(xml) guide=new IptvResource(db,true,IptvSources.guideAddress(address),now);
                     else list=new IptvResource(db,false,address,now);
                 }
             }

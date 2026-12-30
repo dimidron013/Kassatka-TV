@@ -3,34 +3,34 @@
 </p>
 
 <p align="center">
-  <a href="media/home-4.22.png"><picture>
+  <a href="media/home-4.23.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.22 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.23 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.22/Kassatka-TV-4.22.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.22 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-4.23.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.23 for Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.22">Kassatka TV 4.22</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.23">Kassatka TV 4.23</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
   <sub>The earlier home screen tour includes English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video guide</a></sub>
 </p>
 
-## What’s new in 4.22
+## What’s new in 4.23
 
-**Soft Light** brings the same focus highlight and rounded panels to Home, settings and IPTV. Use the switches by the clock to open the control center. The first row takes you straight to all settings.
+**The built-in IPTV guide has moved.** If you already use it, Kassatka TV will switch to the new address on the next guide refresh. Your own URLs, files, channel matches and time shift stay in place.
 
 | Control center | Launcher settings |
 | :---: | :---: |
-| [![Shortcuts for IPTV, live TV and the sleep timer](media/controls-4.22.png)](media/controls-4.22.png) | [![Home screen, screensaver and remote settings](media/settings-4.22.png)](media/settings-4.22.png) |
+| [![Shortcuts for IPTV, live TV and the sleep timer](media/controls-4.23.png)](media/controls-4.23.png) | [![Home screen, screensaver and remote settings](media/settings-4.23.png)](media/settings-4.23.png) |
 
-**IPTV** now lets you combine playlists, organize favorites into folders and set program reminders. You can also choose audio tracks and subtitles. Catch-up playback requires a source that offers an archive.
+**First time using the guide?** Open the switches by the clock and choose **IPTV → XMLTV guide → Kassatka TV · TV guide (beta)**. Select **Update** to confirm. The guide covers a selection of channels.
 
-**Diagnostics** now keep more context about unexpected exits. You can review the log on the TV before sending it.
+If a refresh fails, the TV keeps the last verified schedule. You can still watch live channels without a guide.
 
 ## IPTV on the home screen
 
@@ -40,16 +40,16 @@ In **Favorite channels**, press <kbd>↑</kbd> or <kbd>↓</kbd> to select a cha
 | --- | --- |
 | Set up IPTV | Open the switches by the clock → press <kbd>↓</kbd> five times from the first row → **IPTV → Favorite channels** |
 | Add or remove a star | Press <kbd>OK</kbd> on a channel. **★ Favorites** shows just your starred channels |
-| See what’s on | Connect an **XMLTV guide**, then hold <kbd>OK</kbd> on a playlist channel |
+| See what’s on | In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel. Press <kbd>Back</kbd> to return to the list |
 | Watch with sound | Select **IPTV** at the top left of Home → choose a channel → press <kbd>OK</kbd> |
 
 | Favorite channels | TV guide |
 | :---: | :---: |
-| [![Stars beside selected channels](media/iptv-4.22.png)](media/iptv-4.22.png) | [![TV guide with a selected program and reminders](media/guide-4.22.png)](media/guide-4.22.png) |
+| [![Stars beside selected channels](media/iptv-4.23.png)](media/iptv-4.23.png) | [![TV guide with a selected program and reminders](media/guide-4.23.png)](media/guide-4.23.png) |
 
 *The screenshots show the Russian interface with sample apps and schedules.*
 
-[IPTV video guide · recorded on 4.14 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
+[IPTV setup video · 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
 
 **First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
 
@@ -65,7 +65,7 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 
 | All apps | Wallpapers |
 | :---: | :---: |
-| [![Stars mark pinned apps](media/apps-4.22.png)](media/apps-4.22.png) | [![A built-in wallpaper selected for preview](media/wallpapers-4.22.png)](media/wallpapers-4.22.png) |
+| [![Stars mark pinned apps](media/apps-4.23.png)](media/apps-4.23.png) | [![A built-in wallpaper selected for preview](media/wallpapers-4.23.png)](media/wallpapers-4.23.png) |
 
 **Continue watching.** Pick up a movie or series from your home screen. The row shows items from apps that share viewing progress with Android TV.
 
@@ -80,7 +80,7 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 
 | Audio and subtitles | Timers on compatible TVs |
 | :---: | :---: |
-| [![Current audio track and subtitle choices](media/audio-4.22.png)](media/audio-4.22.png) | [![Wake time, alarm volume and sleep timer](media/timers-4.22.png)](media/timers-4.22.png) |
+| [![Current audio track and subtitle choices](media/audio-4.23.png)](media/audio-4.23.png) | [![Wake time, alarm volume and sleep timer](media/timers-4.23.png)](media/timers-4.23.png) |
 
 </details>
 
@@ -92,9 +92,9 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.22**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+To **update to 4.23**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.22 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.22/Kassatka-TV-4.22.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.23 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-4.23.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
@@ -168,7 +168,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.22/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

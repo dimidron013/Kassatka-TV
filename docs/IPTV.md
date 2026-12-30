@@ -1,6 +1,6 @@
-# IPTV in Kassatka TV 4.22
+# IPTV in Kassatka TV 4.23
 
-[Video guide recorded on 4.14 · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.14/Kassatka-TV-IPTV-4.14.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
+[IPTV setup video · 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
 ## Two ways to open IPTV
 
@@ -38,17 +38,23 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 
 ## See what’s on
 
-1. In IPTV settings, open **XMLTV guide**. Enter a provider URL or select a file on USB. Import the schedule separately from the playlist. A new import replaces the previous schedule.
+1. In **IPTV** settings, open **XMLTV guide → Kassatka TV · TV guide (beta)**. The confirmation screen highlights **Cancel** first. Press <kbd>↓</kbd> to select **Update**, then press <kbd>OK</kbd>.
 2. In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel to see the current and upcoming shows in your TV’s time zone. The date changes after midnight.
 3. Press <kbd>Back</kbd> to return to that channel. Its star stays unchanged.
 
-**XMLTV guide** also offers **Kassatka TV · TV guide (beta)**. Availability depends on the server. After you confirm, only a successful download replaces the current schedule.
+**Built-in guide.** Version 4.23 uses a new address for the [compressed XMLTV schedule](https://storage.yandexcloud.net/kassatka-tv-iptv/Kassatka-TV/iptv/guide-ru-v1.xml.gz). If you already use the built-in guide, the next refresh will switch to the new address and keep your manual channel matches and time shift. If the server is unreachable or the file is damaged, the TV keeps the last verified schedule. Live channels work without a guide.
+
+**Refresh the schedule.** Return to **XMLTV guide** to check **Last update**. For an online guide, choose **Update** to refresh it now. To update a USB guide, import the new file.
+
+**Your own guide.** Under **XMLTV guide**, choose **Add from URL** or **Choose file · USB**. Import the schedule separately from the playlist. A successful import replaces the current schedule. Updating the app leaves your own URLs and files unchanged.
 
 In **Live TV menu → TV guide**, choose a future program to set a reminder for five minutes before the start or at the start. Use **Reminders** above the grid to review and remove reminders. If your provider makes a past program available in its archive, choose **Watch from start**. An XMLTV schedule alone cannot provide access to recordings.
 
-If no programs appear, check the TV’s date and time zone and make sure the channel ID or name matches the guide. Holding <kbd>OK</kbd> on an individually added M3U8 stream opens a removal confirmation.
+**If no programs appear.** The guide covers a selection of channels. Check your TV’s date and time zone. Once a guide is loaded, hold <kbd>OK</kbd> on a playlist channel in **Favorite channels** and choose **Match channel** at the bottom of the schedule. If all shows are off by the same amount, open **XMLTV guide → Time shift, min**.
 
-![Kassatka TV 4.22 program grid with a selected show and the Reminders button](../media/guide-4.22.png)
+Holding <kbd>OK</kbd> on an individually added M3U8 stream opens a removal confirmation.
+
+![Kassatka TV 4.23 program grid with a selected show and the Reminders button](../media/guide-4.23.png)
 
 *The screenshot uses sample guide data. Your channel lineup and schedule depend on your source.*
 

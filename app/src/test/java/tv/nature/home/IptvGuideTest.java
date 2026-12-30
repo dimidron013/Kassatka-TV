@@ -187,6 +187,83 @@ public class IptvGuideTest {
         assertEquals("News 0",IptvGuide.programs(app,"id:0",now,now+1,0,1).get(0).title);
     }
 
+    private static final String OLD_GUIDE="https://download.kassatka.online/Kassatka-TV/iptv/guide-ru-v1.xml.gz";
+    private static final String NEW_GUIDE="https://storage.yandexcloud.net/kassatka-tv-iptv/Kassatka-TV/iptv/guide-ru-v1.xml.gz";
+
+    private String storedGuide() throws IOException {
+        try(SQLiteDatabase db=IptvStore.open(app)) {
+            String value=DatabaseUtils.stringForQuery(db,"SELECT v FROM info WHERE k='guide'",null);
+            assertTrue(value.startsWith("sealed:"));
+            return IptvSecrets.reveal(IptvCatalog.GUIDE_KEY,value.substring("sealed:".length()));
+        }
+    }
+
+    @Test public void migrateBuiltInGuideOnlyAfterValidResponse() throws Exception {
+        playlist(2);
+        String xml="<tv>"+item(0)+item(1)+"</tv>";
+        IptvStore.importUrl(app,true,NEW_GUIDE,url->text(xml));
+        IptvGuide.bind(app,"id:1","0");
+        IptvGuide.shift(app,30);
+        try(SQLiteDatabase db=IptvStore.open(app)) {
+            IptvCatalog.saveGuide(db,OLD_GUIDE);
+            IptvCatalog.put(db,"guide_address",IptvRatings.id(OLD_GUIDE));
+            IptvCatalog.put(db,"guide_etag","old");
+            IptvCatalog.put(db,"guide_modified","Mon, 14 Jan 2024 12:00:00 GMT");
+        }
+        assertThrows(IOException.class,()->IptvStore.refreshGuide(app,url->{
+            assertEquals(NEW_GUIDE,url);
+            throw new IOException();
+        },()->false,false));
+        assertThrows(IOException.class,()->IptvStore.refreshGuide(app,url->{
+            assertEquals(NEW_GUIDE,url);
+            return text("<tv><programme");
+        },()->false,false));
+        assertEquals(OLD_GUIDE,storedGuide());
+        assertEquals("0",IptvGuide.mapped(app,"id:1").id);
+        assertEquals(30,IptvGuide.info(app).shiftMinutes);
+        AtomicInteger calls=new AtomicInteger();
+        IptvStore.Download transport=new IptvStore.Download() {
+            @Override public InputStream open(String url) {throw new AssertionError();}
+            @Override public IptvResource.Reply request(String url,String tag,String modified) {
+                assertEquals(NEW_GUIDE,url);
+                int n=calls.incrementAndGet();
+                assertEquals(n<=2?"":"new",tag);
+                assertEquals("",modified);
+                // A 304 before the first full response must trigger an unconditional retry.
+                return n==2?new IptvResource.Reply(text(xml),"new",""):new IptvResource.Reply(null,"","");
+            }
+        };
+        IptvStore.refreshGuide(app,transport,()->false,false);
+        assertEquals(NEW_GUIDE,storedGuide());
+        IptvStore.refreshGuide(app,transport,()->false,false);
+        assertEquals(3,calls.get());
+        assertEquals("0",IptvGuide.mapped(app,"id:1").id);
+        assertEquals(30,IptvGuide.info(app).shiftMinutes);
+    }
+
+    @Test @Config(sdk=26) public void onlyExactLegacyGuideMovesOnAndroidO() throws Exception {
+        assertEquals(NEW_GUIDE,IptvSources.GUIDE);
+        assertEquals("",IptvSources.guideAddress(""));
+        assertEquals(OLD_GUIDE+"?custom",IptvSources.guideAddress(OLD_GUIDE+"?custom"));
+        String id="Sample.ru@HD";
+        IptvStore.importUrl(app,false,LIST,url->text(list(1).replace("\"0\"","\""+id+"\"")));
+        String xml="<tv>"+show(id,now-60000,now+3600000,"Now")+"</tv>";
+        IptvStore.importUrl(app,true,OLD_GUIDE,url->{
+            assertEquals(NEW_GUIDE,url);
+            return text(xml);
+        });
+        assertEquals(NEW_GUIDE,storedGuide());
+        try(SQLiteDatabase db=IptvStore.open(app)) {
+            IptvCatalog.put(db,"guide",OLD_GUIDE);
+            assertEquals(NEW_GUIDE,IptvCatalog.get(db,"guide"));
+        }
+        IptvStore.importUrl(app,true,XML,url->{
+            assertEquals(XML,url);
+            return text(xml);
+        });
+        assertEquals(XML,storedGuide());
+    }
+
     @Test public void b4ConditionalResourceCacheAndIndependentUpdates() throws Exception {
         final String stamp="Mon, 14 Jan 2024 12:00:00 GMT";
         AtomicInteger calls=new AtomicInteger();

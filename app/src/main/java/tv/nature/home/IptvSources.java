@@ -21,7 +21,12 @@ import static tv.nature.home.IptvCatalog.put;
 /** A second, independently removable public playlist. Never replace the primary provider's IDs. */
 final class IptvSources {
     static final String ORG="https://iptv-org.github.io/iptv/languages/rus.m3u";
-    static final String GUIDE=UpdateFeed.BASE+"iptv/guide-ru-v1.xml.gz";
+    static final String GUIDE="https://storage.yandexcloud.net/kassatka-tv-iptv/Kassatka-TV/iptv/guide-ru-v1.xml.gz";
+    private static final String LEGACY_GUIDE=UpdateFeed.BASE+"iptv/guide-ru-v1.xml.gz";
+
+    static String guideAddress(String address) {
+        return LEGACY_GUIDE.equals(address)?GUIDE:address;
+    }
     private static final int LIMIT=2500;
     private static final int SHARED=0, ADDED=1, BACKUP=2;
     private IptvSources() {}

@@ -415,7 +415,7 @@ final class IptvProviders {
             db.execSQL("UPDATE providers SET guide='',guide_success=0,revision=revision+1 WHERE id=?",new String[]{id});
             IptvReminderStore.reconcile(db,System.currentTimeMillis());
         });
-        String validated=IptvParser.url(address);
+        String validated=IptvSources.guideAddress(IptvParser.url(address));
         if(validated==null) throw new Problem(Code.INVALID);
         check(cancelled);
         try(InputStream in=source.open(validated);

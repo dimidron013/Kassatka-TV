@@ -82,6 +82,12 @@ final class IptvCatalog {
     }
 
     static String get(SQLiteDatabase db,String k) {
+        String value=stored(db,k);
+        return "guide".equals(k)?IptvSources.guideAddress(value):value;
+    }
+
+    // Keep the old encrypted value until the replacement schedule commits successfully.
+    private static String stored(SQLiteDatabase db,String k) {
         String value=raw(db,k);
         if(!value.startsWith(SEALED) || !("guide".equals(k) || suggestion(k)))return value;
         try {
@@ -102,7 +108,7 @@ final class IptvCatalog {
 
     static void saveGuide(SQLiteDatabase db,String address) {
         if(address.isEmpty())put(db,"guide","");
-        else if(!address.equals(get(db,"guide")))put(db,"guide",SEALED+IptvSecrets.protect(GUIDE_KEY,address));
+        else if(!address.equals(stored(db,"guide")))put(db,"guide",SEALED+IptvSecrets.protect(GUIDE_KEY,address));
     }
 
     static void put(SQLiteDatabase db,String k,String v) {

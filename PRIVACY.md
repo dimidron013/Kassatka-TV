@@ -16,7 +16,7 @@
 
 На главном экране при наличии сети новый пустой каталог по умолчанию загружает плейлист DropTV с GitVerse. При выборе собственного источника телевизор запрашивает плейлист M3U и программу XMLTV по указанным адресам. Настройка **Обновлять раз в сутки** управляет повторными запросами к источникам по ссылке.
 
-Если подключить iptv-org, телевизор загружает русскоязычный список с `iptv-org.github.io`. Программа Кассатки (бета) загружается с `download.kassatka.online` при выборе этого источника. Для подключения Xtream Codes телевизор передаёт данные учётной записи указанному поставщику. Логотипы каналов и архивные передачи могут загружаться с адресов, предоставленных источником.
+Если подключить iptv-org, телевизор загружает русскоязычный список с `iptv-org.github.io`. Программа Кассатки (бета) загружается с `storage.yandexcloud.net` при выборе этого источника. Для подключения Xtream Codes телевизор передаёт данные учётной записи указанному поставщику. Логотипы каналов и архивные передачи могут загружаться с адресов, предоставленных источником.
 
 **Добавить с телефона** открывает на телевизоре временную страницу в локальной сети. Телефон передаёт выбор открытого плейлиста по HTTP без шифрования. Сеанс действует до пяти минут, добавление подтверждается на ТВ. Используйте доверенную сеть, не публикуйте QR-код и вводите личные ссылки только на телевизоре.
 
@@ -62,7 +62,7 @@ To help explain a crash, the diagnostic log can include the time and circumstanc
 
 When Home is online, an empty new catalog downloads the DropTV playlist from GitVerse by default. If you enter custom M3U or XMLTV URLs, the TV contacts those providers. **Refresh daily** controls recurring requests for linked sources.
 
-When enabled, iptv-org retrieves a Russian-language playlist from `iptv-org.github.io`. Selecting Kassatka TV’s guide (beta) requests schedule data from `download.kassatka.online`. For Xtream Codes, the TV submits account details to your chosen provider. Channel logos and archive playback can contact addresses supplied by the source.
+When enabled, iptv-org retrieves a Russian-language playlist from `iptv-org.github.io`. Selecting Kassatka TV’s guide (beta) requests schedule data from `storage.yandexcloud.net`. For Xtream Codes, the TV submits account details to your chosen provider. Channel logos and archive playback can contact addresses supplied by the source.
 
 **Add from phone** opens a temporary page on your TV’s local network. Your phone sends a public playlist selection over unencrypted HTTP. The session lasts up to five minutes and you confirm the request on the TV. Use a trusted network, keep the QR code private and enter private links directly on the TV.
 
