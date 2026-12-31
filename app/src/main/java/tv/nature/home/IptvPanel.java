@@ -88,7 +88,7 @@ final class IptvPanel extends FrameLayout {
     private final Runnable timeout=()->error(new IptvHealth.Result(R.string.iptv_timeout,0));
     private final Runnable stalled=this::resumeStream;
     private final Runnable hideInfo=()->{if(full&&ready)info(false);};
-    private long panelMinute=Long.MIN_VALUE;
+    private long panelMinute=Long.MIN_VALUE,guideBoundary=Long.MAX_VALUE;
     private void refreshVisiblePrograms(){
         long minute=System.currentTimeMillis()/60000L;
         if(previewOnly || panelMinute==minute)return;
@@ -98,15 +98,29 @@ final class IptvPanel extends FrameLayout {
         playbackLog.execute(()->{
             try{IptvGuide.updatePanel(getContext(),visible);}
             catch(java.io.IOException unavailable){return;}
-            post(()->{if(!disposed && minute==panelMinute)updateTitles();});
+            post(()->{if(!disposed && minute==panelMinute){updateTitles();scheduleTick();}});
         });
+    }
+    private void scheduleTick(){
+        if(disposed || previewOnly)return;
+        long now=System.currentTimeMillis();
+        guideBoundary=Long.MAX_VALUE;
+        for(int i=first;i<first+rows.length && i<channels.size();i++){
+            IptvStore.Channel item=channels.get(i);
+            IptvStore.Program current=item.current(now),next=item.next(now);
+            if(current!=null)guideBoundary=Math.min(guideBoundary,current.end);
+            if(next!=null)guideBoundary=Math.min(guideBoundary,next.start);
+        }
+        removeCallbacks(tick);
+        postDelayed(tick,Math.min(15000L,guideBoundary-now)+25);
     }
     private final Runnable tick=new Runnable() {
         @Override public void run(){
             if(disposed) return;
+            if(System.currentTimeMillis()>=guideBoundary)panelMinute=Long.MIN_VALUE;
             updateTitles();
             refreshVisiblePrograms();
-            postDelayed(this,15000L);
+            scheduleTick();
         }
     };
 
@@ -298,7 +312,7 @@ final class IptvPanel extends FrameLayout {
             video.setAlpha(0f);video.animate().alpha(1).setDuration(235).start();
         }
         switchTo(selected);
-        postDelayed(tick,15000L);
+        scheduleTick();
     }
 
     String selection() {return current().id;}
@@ -584,6 +598,7 @@ final class IptvPanel extends FrameLayout {
             rows[j].setSelected(first+j==selected);
         }
         updateRows(System.currentTimeMillis());
+        scheduleTick();
     }
     private boolean showSelection(){
         return scrollToRow(Math.max(selected-rows.length+1,Math.min(first,selected)));

@@ -30,6 +30,7 @@
     <string name="iptv_unknown">Не указано</string>
     <string name="iptv_hide_failed">Скрывать недоступные</string>
     <string name="iptv_starred_only">Только избранные</string>
+    <string name="iptv_has_guide">Есть телепрограмма</string>
     <string name="iptv_reset">Сбросить фильтры</string>
     <string name="iptv_daily">Обновлять раз в сутки</string>
     <string name="iptv_failed_hint">Фильтр скрывает каналы, которые не удалось воспроизвести.</string>

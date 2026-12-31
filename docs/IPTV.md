@@ -1,6 +1,6 @@
-# IPTV in Kassatka TV 4.23
+# IPTV in Kassatka TV 4.24
 
-[IPTV setup video · 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
+[IPTV setup video · recorded on 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
 ## Two ways to open IPTV
 
@@ -39,10 +39,15 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 ## See what’s on
 
 1. In **IPTV** settings, open **XMLTV guide → Kassatka TV · TV guide (beta)**. The confirmation screen highlights **Cancel** first. Press <kbd>↓</kbd> to select **Update**, then press <kbd>OK</kbd>.
-2. In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel to see the current and upcoming shows in your TV’s time zone. The date changes after midnight.
-3. Press <kbd>Back</kbd> to return to that channel. Its star stays unchanged.
+2. Go to **Favorite channels → Filters**, enable **Has TV guide** and choose **Apply**. The switch appears once a schedule is loaded. It works with search, country, category and the favorites filter.
+3. Hold <kbd>OK</kbd> on a channel with a calendar icon, or select **Guide** below the list. A short press on the channel toggles the star.
+4. Leave the guide open. When a new show starts, the current and upcoming rows update automatically. A future show you selected stays highlighted. Press <kbd>Back</kbd> to return to the channel.
 
-**Built-in guide.** Version 4.23 uses a new address for the [compressed XMLTV schedule](https://storage.yandexcloud.net/kassatka-tv-iptv/Kassatka-TV/iptv/guide-ru-v1.xml.gz). If you already use the built-in guide, the next refresh will switch to the new address and keep your manual channel matches and time shift. If the server is unreachable or the file is damaged, the TV keeps the last verified schedule. Live channels work without a guide.
+**What the calendar means.** The channel has at least one listing now or within the next eight days. Schedules may have gaps. You can still open the guide if the stream fails to play.
+
+**Built-in guide.** Kassatka TV downloads a [compressed XMLTV schedule](https://storage.yandexcloud.net/kassatka-tv-iptv/Kassatka-TV/iptv/guide-ru-v1.xml.gz). App updates preserve your playlists, favorites, channel matches and time shift. If the server is unreachable or the file is damaged, the TV keeps the last verified schedule. Live channels work without a guide.
+
+[Share feedback about the guide](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include your time zone, local time and channel. Keep personal details, logs and playlist URLs private.
 
 **Refresh the schedule.** Return to **XMLTV guide** to check **Last update**. For an online guide, choose **Update** to refresh it now. To update a USB guide, import the new file.
 

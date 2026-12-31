@@ -28,6 +28,7 @@
     <string name="iptv_unknown">Unspecified</string>
     <string name="iptv_hide_failed">Hide unavailable channels</string>
     <string name="iptv_starred_only">Favorites only</string>
+    <string name="iptv_has_guide">Has TV guide</string>
     <string name="iptv_reset">Reset filters</string>
     <string name="iptv_daily">Refresh daily</string>
     <string name="iptv_failed_hint">This filter hides channels that failed to play.</string>

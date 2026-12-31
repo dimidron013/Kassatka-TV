@@ -28,6 +28,7 @@
     <string name="iptv_unknown">Senza indicazione</string>
     <string name="iptv_hide_failed">Nascondi i canali non disponibili</string>
     <string name="iptv_starred_only">Solo preferiti</string>
+    <string name="iptv_has_guide">Con guida TV</string>
     <string name="iptv_reset">Reimposta filtri</string>
     <string name="iptv_daily">Aggiorna ogni giorno</string>
     <string name="iptv_failed_hint">Il filtro nasconde i canali che non è stato possibile riprodurre.</string>

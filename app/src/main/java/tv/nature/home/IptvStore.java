@@ -33,6 +33,7 @@ import static tv.nature.home.IptvCatalog.put;
 final class IptvStore {
     private static final String DROP_VISITED="drop_tv_visited";
     static final long DAILY_MS=TimeUnit.DAYS.toMillis(1);
+    static final long GUIDE_WINDOW_MS=TimeUnit.DAYS.toMillis(8);
     static final int MAGIC=0x49505401, MAX_CACHE=24*1024*1024, MAX_STARS=2000;
     private static final Snapshot EMPTY=new Snapshot(0,Collections.emptyList(),false,false,false);
     private static File cachedFile;
@@ -65,6 +66,7 @@ final class IptvStore {
             return this;
         }
         final boolean unavailable;
+        volatile boolean hasGuide;
         final List<String> alternatives;
         private volatile List<Program> schedule;
 
@@ -96,11 +98,20 @@ final class IptvStore {
             this.id=id;this.name=name;this.url=url;this.group=group;
             this.tvgId=tvgId;this.alias=alias;this.country=country;
             this.unavailable=unavailable;this.schedule=schedule;
+            hasGuide=hasPrograms(schedule);
             this.alternatives=alternatives.isEmpty()?Collections.emptyList():
                     Collections.unmodifiableList(new ArrayList<>(alternatives));
         }
         void updateSchedule(List<Program> items) {
             schedule=Collections.unmodifiableList(items);
+            hasGuide=hasPrograms(items);
+        }
+
+        private static boolean hasPrograms(List<Program> items) {
+            if(items.isEmpty())return false;
+            long now=System.currentTimeMillis();
+            for(Program item:items)if(item.start<now+GUIDE_WINDOW_MS && item.end>now)return true;
+            return false;
         }
 
         private static int after(List<Program> schedule,long now) {
@@ -237,9 +248,15 @@ final class IptvStore {
 
     static synchronized Page page(Context context,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner) throws IOException {
+        return page(context,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,owner,false);
+    }
+
+    static synchronized Page page(Context context,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner,
+            boolean guideOnly) throws IOException {
         try(SQLiteDatabase db=open(context)) {
             return IptvCatalog.page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,
-                    context.getResources().getConfiguration().getLocales().get(0),owner);
+                    context.getResources().getConfiguration().getLocales().get(0),owner,guideOnly);
         } catch(SQLiteException failed) {throw new IOException();}
     }
 

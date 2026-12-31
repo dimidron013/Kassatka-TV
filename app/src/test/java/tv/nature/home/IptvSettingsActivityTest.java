@@ -819,22 +819,7 @@ public class IptvSettingsActivityTest {
     }
 
     @Test public void scheduleIncludesCurrentAndNextRowsWithoutHistoryOrStarEdits() throws Exception {
-        document(1,playlist());
-        activity.onBackPressed();
-        choose(2);
-        StringBuilder xml=new StringBuilder("<tv>");
-        java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("yyyyMMddHHmmss Z",java.util.Locale.ROOT);
-        long now=System.currentTimeMillis();
-        for(int i=-1;i<4;i++) {
-            long start=now-300000L+3600000L*i;
-            xml.append("<programme channel='5' start='").append(date.format(new java.util.Date(start)))
-                .append("' stop='").append(date.format(new java.util.Date(start+3600000L)))
-                .append("'><title>Title ").append(i).append("</title></programme>");
-        }
-        document(2,xml.append("</tv>").toString());
-        choose(0);
-        settle();
-        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        openGuideSample();
         holdOk();
         settle();
         assertEquals(5,list.getCount());
@@ -851,6 +836,105 @@ public class IptvSettingsActivityTest {
         holdOk();
         settle();
         assertEquals(activity.getString(R.string.iptv_no_shows),((TextView)getField(activity,"hint")).getText().toString());
+    }
+
+    private long openGuideSample() throws Exception {
+        document(1,playlist());
+        activity.onBackPressed();
+        choose(2);
+        StringBuilder xml=new StringBuilder("<tv>");
+        java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("yyyyMMddHHmmss Z",java.util.Locale.ROOT);
+        long now=System.currentTimeMillis();
+        for(int i=-1;i<4;i++) {
+            long start=now-300000L+3600000L*i;
+            xml.append("<programme channel='5' start='").append(date.format(new java.util.Date(start)))
+                .append("' stop='").append(date.format(new java.util.Date(start+3600000L)))
+                .append("'><title>Title ").append(i).append("</title></programme>");
+        }
+        document(2,xml.append("</tv>").toString());
+        choose(0);
+        settle();
+        dpad(KeyEvent.KEYCODE_DPAD_RIGHT);
+        return now;
+    }
+
+    @Test public void guideIndicatorIsRecycledAndFilterResetsWithoutEditingFavorites() throws Exception {
+        openGuideSample();
+        String label=activity.getString(R.string.iptv_has_guide);
+        View row=list.getAdapter().getView(0,null,list);
+        TextView value=getField(row,"value");
+        assertNotNull(value.getCompoundDrawablesRelative()[2]);
+        assertTrue(value.getContentDescription().toString().contains(label));
+        list.getAdapter().getView(1,row,list);
+        assertNull(value.getCompoundDrawablesRelative()[2]);
+        assertNull(value.getContentDescription());
+        click("filterButton");
+        chooseRow(label);
+        assertToggle(4,true);
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(1,(int)getField(activity,"total"));
+        assertEquals("TV 5",rowName(0));
+        assertEquals(label,((TextView)getField(activity,"heading")).getText().toString());
+        click("filterButton");
+        chooseRow(activity.getString(R.string.iptv_reset));
+        assertToggle(4,false);
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(32,(int)getField(activity,"total"));
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+    }
+
+    @Test public void captionRefreshKeepsTheSamePlayerAndStopsWhenPaused() throws Exception {
+        openGuideSample();
+        list.requestFocusFromTouch();
+        list.setSelection(0);
+        waitForPreviewRead();
+        IptvPanel player=getField(activity,"preview");
+        assertNotNull(player);
+        TextView caption=getField(activity,"previewInfo");
+        assertTrue(caption.getText().toString().contains("Title 0"));
+        View card=getField(activity,"previewCard");
+        int width=getField(activity,"previewWidth");
+        assertEquals(width,card.getLayoutParams().width-card.getPaddingLeft()-card.getPaddingRight());
+        assertEquals(2,caption.getMaxLines());
+        IptvStore.Channel channel=getField(activity,"previewChannel");
+        long now=System.currentTimeMillis();
+        channel.updateSchedule(java.util.Collections.singletonList(new IptvStore.Program("Next",now-1000,now+60000)));
+        Runnable tick=getField(activity,"advancePreview");
+        tick.run();
+        assertTrue(caption.getText().toString().contains("Next"));
+        settle();
+        assertTrue(caption.getText().toString().contains("Title 0"));
+        assertSame(player,getField(activity,"preview"));
+        screen.pause();
+        tick.run();
+        settle();
+        assertNull(getField(activity,"previewChannel"));
+        assertNull(getField(activity,"preview"));
+        screen.resume();
+    }
+
+    @Test public void scheduleRollsOverWithoutLosingFutureSelectionOrReopeningAfterBack() throws Exception {
+        long now=openGuideSample();
+        holdOk();
+        settle();
+        list.setSelectionFromTop(2,list.getHeight()/3);
+        shadowOf(Looper.getMainLooper()).idle();
+        org.robolectric.util.ReflectionHelpers.callInstanceMethod(activity,"refreshSchedule",
+                org.robolectric.util.ReflectionHelpers.ClassParameter.from(long.class,now+3600000L));
+        settle();
+        assertEquals(4,list.getCount());
+        assertTrue(rowName(0).contains("Title 1"));
+        assertTrue(rowName(0).contains(activity.getString(R.string.iptv_guide_now)));
+        assertTrue(rowName(1).contains("Title 2"));
+        assertEquals(1,list.getSelectedItemPosition());
+        assertEquals(0,list.getFirstVisiblePosition());
+        Runnable oldTick=getField(activity,"advanceSchedule");
+        activity.onBackPressed();
+        oldTick.run();
+        settle();
+        assertEquals("TV 5",rowName(0));
+        assertNull(getField(activity,"scheduleChannel"));
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
     }
 
     @Test @Config(qualifiers="ru-w533dp-h853dp-port-hdpi")

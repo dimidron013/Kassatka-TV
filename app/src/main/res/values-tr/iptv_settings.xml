@@ -28,6 +28,7 @@
     <string name="iptv_unknown">Belirtilmemiş</string>
     <string name="iptv_hide_failed">Kullanılamayanları gizle</string>
     <string name="iptv_starred_only">Yalnızca favoriler</string>
+    <string name="iptv_has_guide">Yayın akışı olanlar</string>
     <string name="iptv_reset">Filtreleri sıfırla</string>
     <string name="iptv_daily">Günde bir kez güncelle</string>
     <string name="iptv_failed_hint">Bu filtre, oynatılamayan kanalları gizler.</string>

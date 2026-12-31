@@ -84,7 +84,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private TextView filterButton,starButton,previousPage,nextPage,range;
     private String query="",country="",group="";
     private String sourceFilter="",sourceLabel="";
-    private boolean availableOnly,favoritesOnly,orgOnly,openedOrg,choosingCountry;
+    private boolean availableOnly,favoritesOnly,orgOnly,guideOnly,openedOrg,choosingCountry;
     private int offset,total,selected,queryGeneration;
     private Future<?> pageRequest;
     private LinearLayout previewCard;
@@ -238,12 +238,14 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         paused=false;
         dolphins.setSwimming(true);
         updatePreview();
+        if(scheduleChannel!=null) refreshSchedule(System.currentTimeMillis());
     }
 
     @Override protected void onPause() {
         dolphins.setSwimming(false);
         if (checks!=null) home();
         paused=true;
+        suspendSchedule();
         if(phone!=null)phone.close();
         stopPreview();
         if (page==Page.LOADING_DROP) onBackPressed();
@@ -1283,7 +1285,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private void resetFilters() {
         selected=0;
         country=group=sourceFilter=sourceLabel="";
-        availableOnly=favoritesOnly=orgOnly=false;
+        availableOnly=favoritesOnly=orgOnly=guideOnly=false;
     }
 
     private void channels() {
@@ -1322,7 +1324,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         searchBar.addView(starButton,1,shortcut);
         search.setText(query);
         search.setSelection(query.length());
-        int filters=(country.isEmpty()?0:1)+(group.isEmpty()?0:1)+(availableOnly?1:0)+(favoritesOnly?1:0)+(orgOnly?1:0)+(sourceFilter.isEmpty()?0:1);
+        int filters=(country.isEmpty()?0:1)+(group.isEmpty()?0:1)+(availableOnly?1:0)+(favoritesOnly?1:0)
+                +(orgOnly?1:0)+(guideOnly?1:0)+(sourceFilter.isEmpty()?0:1);
         if (filters>0) {
             filterButton.setText(getString(R.string.iptv_active_filters,getString(R.string.iptv_filters),filters));
             filterButton.setTextColor(SoftLight.colors(SoftLight.MINT,SoftLight.INK,SoftLight.FOCUS));
@@ -1487,17 +1490,67 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         work(()->IptvGuide.bind(this,c.id,id),snap->{adopt(snap);schedule(c.id,0);},
                 R.string.ui_cannot_save_settings);
     }
+    private IptvStore.Channel scheduleChannel;
+    private List<IptvStore.Program> scheduleRows=java.util.Collections.emptyList();
+    private int schedulePage,scheduleGeneration;
+    private final Runnable advanceSchedule=()->refreshSchedule(System.currentTimeMillis());
+
+    private void suspendSchedule() {
+        ++scheduleGeneration;
+        list.removeCallbacks(advanceSchedule);
+    }
+
+    private void refreshSchedule(long now) {
+        IptvStore.Channel channel=scheduleChannel;
+        if(paused || page!=Page.SCHEDULE || channel==null || isFinishing() || isDestroyed()) return;
+        suspendSchedule();
+        int generation=scheduleGeneration,start=schedulePage;
+        worker.execute(()->{
+            try {
+                List<IptvStore.Program> programs=IptvGuide.programs(this,channel.id,now,
+                        now+IptvStore.GUIDE_WINDOW_MS,start,21);
+                runOnUiThread(()->{
+                    if(generation==scheduleGeneration && !isFinishing() && !isDestroyed())
+                        showSchedule(channel,programs,start,now);
+                });
+            } catch(IOException | RuntimeException failure) {
+                runOnUiThread(()->{
+                    if(generation==scheduleGeneration && !isFinishing() && !isDestroyed())
+                        list.postDelayed(advanceSchedule,30000);
+                });
+            }
+        });
+    }
+
     private void schedule(String id,int start){
         begin(Page.SCHEDULE,getString(R.string.iptv_programs),"");
         long now=System.currentTimeMillis();
         work(()->{
             IptvStore.Channel c=IptvStore.preview(this,id);
             return new android.util.Pair<>(c,c==null?java.util.Collections.<IptvStore.Program>emptyList():
-                    IptvGuide.programs(this,id,now,now+8L*86400000,start,21));
+                    IptvGuide.programs(this,id,now,now+IptvStore.GUIDE_WINDOW_MS,start,21));
         },pageData->showSchedule(pageData.first,pageData.second,start,now),R.string.iptv_read_error);
     }
 
     private void showSchedule(IptvStore.Channel channel,List<IptvStore.Program> programs,int startIndex,long now) {
+        boolean refresh=scheduleChannel!=null && list.getAdapter()==rows;
+        int selectedRow=list.getSelectedItemPosition();
+        int oldSize=Math.min(20,scheduleRows.size());
+        int action=refresh && selectedRow>=oldSize && selectedRow<rows.getCount()?rows.getItem(selectedRow).icon:0;
+        long selectedStart=refresh && selectedRow>=0 && selectedRow<oldSize?scheduleRows.get(selectedRow).start:Long.MIN_VALUE;
+        int focus=0;
+        scheduleChannel=channel;
+        scheduleRows=programs;
+        schedulePage=startIndex;
+        rows.clear();
+        java.util.Calendar midnight=java.util.Calendar.getInstance();
+        midnight.setTimeInMillis(now);
+        midnight.add(java.util.Calendar.DAY_OF_MONTH,1);
+        midnight.set(java.util.Calendar.HOUR_OF_DAY,0);
+        midnight.set(java.util.Calendar.MINUTE,0);
+        midnight.set(java.util.Calendar.SECOND,0);
+        midnight.set(java.util.Calendar.MILLISECOND,0);
+        long boundary=midnight.getTimeInMillis();
         Locale locale=getResources().getConfiguration().getLocales().get(0);
         java.text.SimpleDateFormat clock=new java.text.SimpleDateFormat("HH:mm",locale);
         java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("EEE, d MMM",locale);
@@ -1513,6 +1566,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
                 String title=(date.equals(today)?"":date+"  ·  ")+program.title;
                 String time=clock.format(start)+" – "+clock.format(new java.util.Date(program.end));
                 boolean live=program.start<=now && now<program.end;
+                if(program.start==selectedStart)focus=rows.getCount();
+                if(program.end>now)boundary=Math.min(boundary,live?program.end:program.start);
                 if(live) title=getString(R.string.iptv_guide_now)+"  ·  "+program.title;
                 rows.item(title,time,live?R.drawable.soft_live:R.drawable.soft_clock,0,null);
             }
@@ -1526,7 +1581,17 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             if(programs.size()>20)rows.item(getString(R.string.iptv_next_page),"",R.drawable.air_forward,0,()->schedule(channel.id,startIndex+20));
             rows.item(getString(R.string.iptv_epg_match),"",R.drawable.soft_link,R.drawable.soft_next,()->pickBinding(channel,"",0));
         }
-        show(0);
+        if(refresh) {
+            // Preserve a selected future airing or footer action when the expired row disappears.
+            if(action!=0)for(int i=0;i<rows.getCount();i++)if(rows.getItem(i).icon==action)focus=i;
+            View anchor=list.getSelectedView();
+            int top=anchor==null || focus==0?0:Math.max(0,anchor.getTop()-list.getListPaddingTop());
+            rows.notifyDataSetChanged();
+            list.setSelectionFromTop(focus,top);
+        } else show(0);
+        list.removeCallbacks(advanceSchedule);
+        if(!paused && channel!=null && !programs.isEmpty())
+            list.postDelayed(advanceSchedule,Math.max(50,boundary-System.currentTimeMillis()+25));
     }
 
     private void preparePreview(FrameLayout screen,int width) {
@@ -1552,7 +1617,9 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         previewInfo.setMaxLines(2);
         previewInfo.setEllipsize(TextUtils.TruncateAt.END);
         previewCard.addView(previewInfo,-1,-2);
-        FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL);
+        // Measure the caption at the video width on the first pass, before wrapping its height.
+        int cardWidth=previewWidth+previewCard.getPaddingLeft()+previewCard.getPaddingRight();
+        FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(cardWidth,-2,Gravity.END|Gravity.CENTER_VERTICAL);
         box.setMarginEnd(dp(28));
         screen.addView(previewCard,box);
     }
@@ -1560,6 +1627,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private void stopPreview() {
         list.removeCallbacks(loadPreview);
         list.removeCallbacks(retryPreview);
+        list.removeCallbacks(advancePreview);
+        previewChannel=null;
         ++previewGeneration;
         previewId=null;
         if(preview!=null) {
@@ -1604,6 +1673,44 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         });
     }
 
+    private IptvStore.Channel previewChannel;
+    private final Runnable advancePreview=this::refreshPreview;
+
+    private void previewCaption(IptvStore.Channel channel,long now) {
+        IptvStore.Program program=channel.current(now),next=channel.next(now);
+        String mute=getString(R.string.ui_muted);
+        String info=program==null?IptvHealth.restriction(this,channel.name):program.title;
+        previewInfo.setText(info.isEmpty()?mute:TextUtils.join(" · ",new String[]{mute,info}));
+        long boundary=program==null?Long.MAX_VALUE:program.end;
+        if(next!=null)boundary=Math.min(boundary,next.start);
+        list.removeCallbacks(advancePreview);
+        if(boundary!=Long.MAX_VALUE)list.postDelayed(advancePreview,boundary-now+25);
+    }
+
+    private void refreshPreview() {
+        IptvStore.Channel channel=previewChannel;
+        if(channel==null || paused || isFinishing() || isDestroyed())return;
+        int generation=previewGeneration;
+        previewCaption(channel,System.currentTimeMillis());
+        // Refill the two-program window without recreating the stream or its surface.
+        worker.execute(()->{
+            try { IptvGuide.updatePanel(this,java.util.Collections.singletonList(channel)); }
+            catch(IOException | RuntimeException failure) {
+                runOnUiThread(()->{
+                    if(generation==previewGeneration && !isFinishing() && !isDestroyed()){
+                        list.removeCallbacks(advancePreview);
+                        list.postDelayed(advancePreview,30000);
+                    }
+                });
+                return;
+            }
+            runOnUiThread(()->{
+                if(generation==previewGeneration && !isFinishing() && !isDestroyed())
+                    previewCaption(channel,System.currentTimeMillis());
+            });
+        });
+    }
+
     private void showPreview(Entry row,int generation,IptvStore.Channel channel,boolean retry) {
         if(generation!=previewGeneration || isFinishing() || isDestroyed() || row!=previewSelection()) return;
         if(channel==null) {
@@ -1620,10 +1727,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             return;
         }
         previewTitle.setText(channel.displayName());
-        IptvStore.Program program=channel.current(System.currentTimeMillis());
-        String mute=getString(R.string.ui_muted);
-        String info=program==null?IptvHealth.restriction(this,channel.name):program.title;
-        previewInfo.setText(info.isEmpty()?mute:TextUtils.join(" · ",new String[]{mute,info}));
+        previewChannel=channel;
+        previewCaption(channel,System.currentTimeMillis());
         MainActivity.prepareIptvPreview();
         if(Build.VERSION.SDK_INT==34 && WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT)) {
             android.view.Display display=list.getDisplay();
@@ -1643,6 +1748,9 @@ public final class IptvSettingsActivity extends LocalizedActivity {
 
     // Keep searches cancellable independently from star writes queued on the same worker.
     private void cancelPage() {
+        suspendSchedule();
+        scheduleChannel=null;
+        scheduleRows=java.util.Collections.emptyList();
         stopPreview();
         ++queryGeneration;
         if (pageRequest!=null) pageRequest.cancel(true);
@@ -1653,12 +1761,12 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         cancelPage();
         int generation=queryGeneration;
         String text=query.trim(),region=country,category=group,owner=sourceFilter;
-        boolean available=availableOnly,favorites=favoritesOnly,org=orgOnly;
+        boolean available=availableOnly,favorites=favoritesOnly,org=orgOnly,guided=guideOnly;
         pageRequest=worker.submit(()->{
             IptvStore.Page result;
             try {
                 result=IptvStore.page(this,text,region,category,available,favorites,org,
-                        target/BATCH*BATCH,BATCH,owner);
+                        target/BATCH*BATCH,BATCH,owner,guided);
             } catch (IOException | RuntimeException failure) {
                 result=null;
             }
@@ -1684,7 +1792,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
                     ?channel.group:region+" · "+channel.group;
             String id=channel.id;
             rows.add(new Entry(channel.displayName(),subtitle,id,()->toggle(id),channel.logo,
-                    channel.unavailable?R.drawable.service_warning:0,0));
+                    channel.unavailable?R.drawable.service_warning:0,channel.hasGuide?R.drawable.soft_guide:0));
         }
         updateCount();
         hint.setText(result==null?R.string.iptv_read_error:total==0?R.string.iptv_no_matches:R.string.iptv_keys);
@@ -1754,6 +1862,14 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         });
         if(data.multipleSources)rows.add(R.string.iptv_providers,
                 sourceFilter.isEmpty()?getString(R.string.iptv_all):sourceLabel,this::chooseSource);
+        if(data.hasGuide || guideOnly) {
+            int guideRow=rows.getCount();
+            rows.toggle(R.string.iptv_has_guide,guideOnly,()->{
+                selected=0;
+                guideOnly=!guideOnly;
+                filters(guideRow);
+            });
+        }
         rows.item(getString(R.string.iptv_reset),"",R.drawable.air_previous,0,()->{ resetFilters(); filters(0); });
         rows.item(getString(R.string.ui_apply),"",R.drawable.soft_check,0,this::channels);
         show(focus);
@@ -1864,8 +1980,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     }
 
     private void updateCount() {
-        heading.setText(orgOnly?R.string.iptv_org_only:R.string.iptv_favorites);
-        countLabel.setText(orgOnly?java.text.NumberFormat.getIntegerInstance(
+        heading.setText(guideOnly?R.string.iptv_has_guide:orgOnly?R.string.iptv_org_only:R.string.iptv_favorites);
+        countLabel.setText(orgOnly || guideOnly?java.text.NumberFormat.getIntegerInstance(
                 getResources().getConfiguration().getLocales().get(0)).format(total):favoritesCount());
         countLabel.setVisibility(View.VISIBLE);
     }
@@ -2143,9 +2259,10 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             boolean member=item.glyph==R.drawable.soft_check;
             boolean moving=item.glyph==R.drawable.soft_reorder;
             boolean marker=member || moving;
+            boolean guided=channel && item.glyph==R.drawable.soft_guide;
             row.value.setCompoundDrawablesRelativeWithIntrinsicBounds(marker?item.glyph:0,0,marker?0:item.glyph,0);
-            row.value.setCompoundDrawableTintList(marker || item.glyph==R.drawable.soft_next
-                    ?SoftLight.colors(member?SoftLight.MINT:SoftLight.SOFT,SoftLight.INK,SoftLight.SELECTED):null);
+            row.value.setCompoundDrawableTintList(guided || marker || item.glyph==R.drawable.soft_next
+                    ?SoftLight.colors(member || guided?SoftLight.MINT:SoftLight.SOFT,SoftLight.INK,SoftLight.SELECTED):null);
             boolean warning=item.icon==R.drawable.soft_trash
                     || item.icon==R.drawable.service_warning && page!=Page.FILTERS;
             boolean live=page==Page.SCHEDULE && item.icon==R.drawable.soft_live;
@@ -2161,6 +2278,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             row.value.setContentDescription(member && page==Page.FOLDERS?getString(R.string.iptv_folder_member_count,item.value)
                     :member?getString(R.string.soft_selected)+(item.value.isEmpty()?"":" · "+item.value)
                     :moving && !item.value.isEmpty()?getString(R.string.ui_move)+" · "+item.value
+                    :guided?getString(R.string.iptv_has_guide)+(item.value.isEmpty()?"":" · "+item.value)
                     :toggle?item.value:null);
             row.value.setCompoundDrawablePadding(toggle || item.value.isEmpty()?0:dp(9));
             row.value.setTextColor(SoftLight.colors(page==Page.SCHEDULE && !live?GOLD:
@@ -2198,7 +2316,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         if(title==R.string.iptv_playlist) return R.drawable.soft_playlist;
         if(title==R.string.iptv_providers) return R.drawable.soft_source;
         if(title==R.string.iptv_folders) return R.drawable.soft_folder;
-        if(title==R.string.iptv_guide) return R.drawable.soft_guide;
+        if(title==R.string.iptv_guide || title==R.string.iptv_has_guide) return R.drawable.soft_guide;
         if(title==R.string.ui_cancel) return R.drawable.quick_close;
         if(title==R.string.ui_update) return R.drawable.soft_refresh;
         if(title==R.string.iptv_daily) return R.drawable.soft_clock;

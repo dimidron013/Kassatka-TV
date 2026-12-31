@@ -28,6 +28,7 @@
     <string name="iptv_unknown">Keine Angabe</string>
     <string name="iptv_hide_failed">Nicht verfügbare Sender ausblenden</string>
     <string name="iptv_starred_only">Nur Favoriten</string>
+    <string name="iptv_has_guide">Mit TV-Programm</string>
     <string name="iptv_reset">Filter zurücksetzen</string>
     <string name="iptv_daily">Täglich aktualisieren</string>
     <string name="iptv_failed_hint">Der Filter blendet Sender aus, bei denen die Wiedergabe fehlgeschlagen ist.</string>

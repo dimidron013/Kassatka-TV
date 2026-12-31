@@ -28,6 +28,7 @@
     <string name="iptv_unknown">未指定</string>
     <string name="iptv_hide_failed">隱藏無法收看的頻道</string>
     <string name="iptv_starred_only">僅顯示喜愛的頻道</string>
+    <string name="iptv_has_guide">有電視節目表</string>
     <string name="iptv_reset">重設篩選條件</string>
     <string name="iptv_daily">每天更新一次</string>
     <string name="iptv_failed_hint">此篩選條件會隱藏播放失敗的頻道。</string>

@@ -384,6 +384,13 @@ final class IptvCatalog {
 
     static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner) {
+        return page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,locale,owner,false);
+    }
+
+    static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner,
+            boolean guideOnly) {
+        long now=System.currentTimeMillis();
         int size=Math.min(100,Math.max(1,limit));
         StringBuilder sql=new StringBuilder(favoritesOnly?STARRED:" FROM channels c");
         List<String> args=new ArrayList<>();
@@ -392,7 +399,7 @@ final class IptvCatalog {
         if(orgOnly) sql.append(" AND c.id IN (SELECT target FROM org_channels)");
         if(!country.isEmpty()) {sql.append(" AND c.country=?");args.add(value(country));}
         if(!group.isEmpty()) {sql.append(" AND c.category=?");args.add(value(group));}
-        if(availableOnly) {sql.append(" AND c.failed<=?");args.add(Long.toString(System.currentTimeMillis()-ERROR_AGE));}
+        if(availableOnly) {sql.append(" AND c.failed<=?");args.add(Long.toString(now-ERROR_AGE));}
         if(!query.isEmpty()) {
             String needle=query.trim().toLowerCase(Locale.ROOT);
             sql.append(" AND (instr(c.search,?)>0");
@@ -408,13 +415,35 @@ final class IptvCatalog {
             }
             sql.append(")");
         }
-        String[] params=args.toArray(new String[0]);
-        int total=(int)DatabaseUtils.longForQuery(db,"SELECT count(*)"+sql,params);
+        // Use the same half-open interval and provider clock as IptvGuide.programs.
+        // Filter by mapped IDs before paging, or probe just the displayed rows for badges.
+        long delta=IptvGuide.number(db,"guide_shift")*60000L;
+        String shift=delta==0?"":"-(CASE WHEN m.id GLOB 'p:*' THEN 0 ELSE "+delta+" END)";
+        String mapped="SELECT m.id FROM guide_map m WHERE "+(guideOnly?"":"m.id=c.id AND ")+
+                "EXISTS (SELECT 1 FROM shows p WHERE p.tvg=m.tvg AND p.start<?"+shift+" AND p.stop>?"+shift+")";
+        String to=Long.toString(now+IptvStore.GUIDE_WINDOW_MS),from=Long.toString(now);
+        if(guideOnly) {
+            sql.append(" AND c.id IN (").append(mapped).append(")");
+            args.add(to);
+            args.add(from);
+        }
+        int total=(int)DatabaseUtils.longForQuery(db,"SELECT count(*)"+sql,args.toArray(new String[0]));
         int start=Math.max(0,Math.min(offset,Math.max(0,total-1)/size*size));
         String order=favoritesOnly?"s.rowid":"c.rowid";
         List<Channel> items=new ArrayList<>(size);
-        try(Cursor c=db.rawQuery("SELECT "+COLUMNS+sql+" ORDER BY "+order+" LIMIT "+size+" OFFSET "+start,params)) {
-            while(c.moveToNext()) items.add(row(c,null,false));
+        String flag=guideOnly?"1":"EXISTS ("+mapped+")";
+        if(!guideOnly) {
+            args.add(0,from);
+            args.add(0,to);
+        }
+        try(Cursor c=db.rawQuery("SELECT "+COLUMNS+","+flag+" AS has_guide"+sql+
+                " ORDER BY "+order+" LIMIT "+size+" OFFSET "+start,args.toArray(new String[0]))) {
+            int badge=c.getColumnIndexOrThrow("has_guide");
+            while(c.moveToNext()) {
+                Channel channel=row(c,null,false);
+                channel.hasGuide=c.getInt(badge)!=0;
+                items.add(channel);
+            }
         }
         return new IptvStore.Page(items,total,start);
     }
