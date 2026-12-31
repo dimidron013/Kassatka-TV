@@ -7,6 +7,8 @@
     <string name="iptv_redirect">重定向</string>
     <string name="iptv_tls">TLS 错误</string>
     <string name="iptv_timeout">连接超时</string>
+    <string name="iptv_unstable">信号源不稳定</string>
+    <string name="iptv_reconnecting">正在重新连接…</string>
     <string name="iptv_dns">找不到服务器</string>
     <string name="iptv_playlist_stalled">直播流已停止更新</string>
     <string name="iptv_network">连接失败</string>

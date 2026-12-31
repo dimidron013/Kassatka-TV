@@ -252,6 +252,109 @@ public class IptvPanelTest {
         }
     }
 
+    @Test public void silentStartupReopensOnceAfterLastMediaBytesThenShowsUnstable() {
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("1","One","https://example.test/secret.m3u8","","","");
+        IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+        host.get().setContentView(p);
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        try {
+            p.start();
+            setField(p,"player",playing(0));
+            main.idleFor(100,TimeUnit.MILLISECONDS);
+            Player.Listener old=getField(p,"listener");
+            old.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            main.idleFor(5100,TimeUnit.MILLISECONDS);
+            IptvStartup first=getField(p,"activeStartup");
+            first.mediaBytes();
+            main.idleFor(7800,TimeUnit.MILLISECONDS);
+            assertSame(old,getField(p,"listener"));
+            main.idleFor(400,TimeUnit.MILLISECONDS);
+            IptvStartup next=getField(p,"activeStartup");
+            assertNotSame(first,next);
+            assertTrue(next.refreshManifest());
+            TextView status=getField(p,"status");
+            assertEquals(View.VISIBLE,status.getVisibility());
+            assertEquals(host.get().getString(R.string.iptv_reconnecting),status.getText().toString());
+            old.onRenderedFirstFrame();
+            assertFalse((boolean)getField(p,"ready"));
+            Player.Listener current=getField(p,"listener");
+            current.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            main.idleFor(8100,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"failed"));
+            assertNull(getField(p,"player"));
+            assertTrue(status.getText().toString().contains(host.get().getString(R.string.iptv_unstable)));
+            assertFalse(status.getText().toString().contains("secret"));
+        } finally {
+            p.dispose();
+            host.pause().stop().destroy();
+        }
+    }
+
+    @Test public void startupTimeoutCanRecoverButNeverRetriesAccessDenials() {
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("1","One","https://example.test/one.m3u8","","","");
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        try {
+            for(int code:new int[]{0,403,429}) {
+                IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+                host.get().setContentView(p);
+                p.start();
+                setField(p,"player",playing(0));
+                main.idleFor(100,TimeUnit.MILLISECONDS);
+                Player.Listener first=getField(p,"listener");
+                first.onPlayerError(new androidx.media3.common.PlaybackException("secret",
+                        code==0?new java.net.SocketTimeoutException():new IptvDataSource.HttpFailure(code),
+                        androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED));
+                main.idleFor(100,TimeUnit.MILLISECONDS);
+                assertEquals(code==0,(boolean)getField(p,"streamRetried"));
+                if(code==0) {
+                    Player.Listener current=getField(p,"listener");
+                    assertNotSame(first,current);
+                    current.onPlaybackStateChanged(Player.STATE_BUFFERING);
+                    current.onPlaybackStateChanged(Player.STATE_READY);
+                    current.onRenderedFirstFrame();
+                    assertTrue((boolean)getField(p,"ready"));
+                    assertEquals(View.INVISIBLE,((TextView)getField(p,"status")).getVisibility());
+                } else {
+                    assertTrue((boolean)getField(p,"failed"));
+                    assertNull(getField(p,"listener"));
+                }
+                p.dispose();
+                main.idleFor(21000,TimeUnit.MILLISECONDS);
+                assertNull(getField(p,"player"));
+            }
+        } finally {host.pause().stop().destroy();}
+    }
+
+    @Test public void mirrorPrecedesReconnectAndCancelsPendingStartupWatch() {
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var item=new IptvStore.Channel("p:1","One","https://example.test/one.m3u8",
+                "","","","",false,List.of(),List.of("https://example.test/b.m3u8"));
+        IptvPanel p=IptvPanel.preview(host.get(),item,false,640,360);
+        host.get().setContentView(p);
+        var main=org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper());
+        try {
+            p.start();
+            setField(p,"player",playing(0));
+            main.idleFor(100,TimeUnit.MILLISECONDS);
+            Player.Listener first=getField(p,"listener");
+            first.onPlaybackStateChanged(Player.STATE_BUFFERING);
+            ((IptvStartup)getField(p,"activeStartup")).mediaBytes();
+            main.idleFor(8100,TimeUnit.MILLISECONDS);
+            assertTrue(((IptvFallback)getField(p,"sources")).isBackup());
+            assertFalse((boolean)getField(p,"streamRetried"));
+            Player.Listener next=getField(p,"listener");
+            next.onRenderedFirstFrame();
+            main.idleFor(21000,TimeUnit.MILLISECONDS);
+            assertTrue((boolean)getField(p,"ready"));
+            assertSame(next,getField(p,"listener"));
+        } finally {
+            p.dispose();
+            host.pause().stop().destroy();
+        }
+    }
+
     @Test public void initialFrameDuringBufferingStillHasADeadlineAndOneReconnect() {
         var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
         var item=new IptvStore.Channel("1","One","https://example.test/one.m3u8","","","");

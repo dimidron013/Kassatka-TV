@@ -7,6 +7,8 @@
     <string name="iptv_redirect">Yönlendirme</string>
     <string name="iptv_tls">TLS hatası</string>
     <string name="iptv_timeout">Zaman aşımı</string>
+    <string name="iptv_unstable">Kaynak kararsız</string>
+    <string name="iptv_reconnecting">Yeniden bağlanılıyor…</string>
     <string name="iptv_dns">Sunucu bulunamadı</string>
     <string name="iptv_playlist_stalled">Canlı yayın artık güncellenmiyor</string>
     <string name="iptv_network">Bağlantı hatası</string>

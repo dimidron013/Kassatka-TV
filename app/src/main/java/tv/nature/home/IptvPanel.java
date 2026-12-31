@@ -59,7 +59,8 @@ final class IptvPanel extends FrameLayout {
     private View output;
     private final IptvLoadingRing ring;
     private static final int START_MS=500, REBUFFER_MS=1500, STALL_MS=8000;
-    private boolean buffering, outputRetried, streamRetried;
+    private boolean buffering, outputRetried, streamRetried, partialStream;
+    private IptvStartup activeStartup;
     private FramePulse pulse;
     // The video thread never touches the panel. Late frames belong to their original source.
     private static final class FramePulse {
@@ -455,14 +456,14 @@ final class IptvPanel extends FrameLayout {
     }
     private void showStatus(int message){
         removeCallbacks(updateBuffer);
-        boolean backup=message==R.string.iptv_backup_loading;
-        boolean cover=message==R.string.iptv_tuning || backup;
+        boolean caption=message==R.string.iptv_backup_loading || message==R.string.iptv_reconnecting;
+        boolean cover=message==R.string.iptv_tuning || caption;
         status.setBackgroundColor(cover?0xff0a1624:0x9906101e);
-        status.setTextColor(backup?SoftLight.MINT:SoftLight.TEXT);
+        status.setTextColor(caption?SoftLight.MINT:SoftLight.TEXT);
         status.setLineSpacing(0,1.12f);
-        status.setPadding(status.getPaddingLeft(),backup?ring.getLayoutParams().height*2:0,
+        status.setPadding(status.getPaddingLeft(),caption?ring.getLayoutParams().height*2:0,
                 status.getPaddingRight(),0);
-        status.setText(backup?getContext().getText(message):"");
+        status.setText(caption?getContext().getText(message):"");
         status.setVisibility(cover?VISIBLE:INVISIBLE);
         ring.setProgress(-1);
         ring.setVisibility(message==0?INVISIBLE:VISIBLE);
@@ -625,6 +626,7 @@ final class IptvPanel extends FrameLayout {
         selectedAt=SystemClock.elapsedRealtime();
         outputRetried=false;
         streamRetried=false;
+        partialStream=false;
         primaryFailure=null;
         sources=new IptvFallback(current(),IptvFallback.enabled(getContext()),
                 ratingsSupported && IptvRatings.enabled(getContext()));
@@ -640,6 +642,7 @@ final class IptvPanel extends FrameLayout {
         removeCallbacks(updateBuffer);
         ring.setVisibility(INVISIBLE);
         pulse=null;
+        activeStartup=null;
         buffering=false;
         cancelWarmup();
         stopWatch();
@@ -673,7 +676,8 @@ final class IptvPanel extends FrameLayout {
             badge.setText(recording==null && sources.isBackup()?getContext().getString(R.string.iptv_backup_badge,
                     live,getContext().getString(R.string.iptv_backup)):live);
         }
-        showStatus(recording==null && sources.isBackup()?R.string.iptv_backup_loading:R.string.iptv_tuning);
+        showStatus(streamRetried?R.string.iptv_reconnecting:
+                recording==null && sources.isBackup()?R.string.iptv_backup_loading:R.string.iptv_tuning);
         info(true);
         if(prepared!=null) play(true,prepared,null);
         else postDelayed(tune,delay);
@@ -715,12 +719,14 @@ final class IptvPanel extends FrameLayout {
             player.setVideoFrameMetadataListener((presentationUs,releaseNs,format,mediaFormat)->
                     signal.last=SystemClock.elapsedRealtime());
             removeCallbacks(checkVideo);
+            removeCallbacks(stalled);
             buffering=false;
             if(listener!=null)player.removeListener(listener);
             hls=useHls;
             // A working mirror can be the only reachable endpoint. Retry its slow playlist
             // once before returning to a primary that has already timed out.
             IptvStartup startup=resume!=null?resume:new IptvStartup(recording==null && sources.hasNext() && !sources.isBackup(),selectedAt);
+            activeStartup=startup;
             if(streamRetried) startup.reconnecting();
             listener=new Player.Listener(){
                 @Override public void onIsPlayingChanged(boolean playing){
@@ -769,9 +775,11 @@ final class IptvPanel extends FrameLayout {
                     if(state==Player.STATE_ENDED) {
                         if(recording!=null)recordingActions(R.string.iptv_replay_ended);
                         else error(new IptvHealth.Result(R.string.iptv_stream_ended,0));
-                    } else if(buffering && ready) {
-                        showStatus(R.string.iptv_buffering);
-                        watchBuffer(startup.live);
+                    } else if(buffering) {
+                        if(ready) {
+                            showStatus(R.string.iptv_buffering);
+                            watchBuffer(startup.live);
+                        } else if(recording==null && hls) postDelayed(stalled,STALL_MS);
                     } else if(state==Player.STATE_READY) {
                         if(ready){showStatus(0);removeCallbacks(timeout);}
                         signal.last=SystemClock.elapsedRealtime();
@@ -864,12 +872,18 @@ final class IptvPanel extends FrameLayout {
     // ExoPlayer can render a still frame while it is still waiting for a playable buffer.
     // A live playlist can be far behind the current window by the time the socket times out.
     private void resumeStream() {
-        if(disposed || failed || !buffering || !ready) return;
-        if(!reconnect()) timeout.run();
+        if(disposed || failed || !buffering || recording!=null) return;
+        // A playlist may keep refreshing while its media request has gone silent.
+        // Keep the hard first-frame deadline even when data trickles in.
+        if(!ready && activeStartup!=null) {
+            long wait=STALL_MS-activeStartup.idleMs();
+            if(wait>0) {postDelayed(stalled,wait);return;}
+        }
+        timeout.run();
     }
 
     private boolean reconnect() {
-        if(streamRetried || !hls || sources.hasNext()) return false;
+        if(streamRetried || !hls || sources.hasNext() || recording!=null) return false;
         streamRetried=true;
         logFailure("reconnect",0);
         startSource(80);
@@ -931,15 +945,23 @@ final class IptvPanel extends FrameLayout {
             logFailure("playlist",0);
             if(reconnect()) return;
         }
+        boolean network=result.http==0 && (result.reason==R.string.iptv_timeout ||
+                result.reason==R.string.iptv_network) && (!outputRetried || buffering);
+        if(network && hls && (ready || partialStream || activeStartup!=null && activeStartup.receivedMedia())) {
+            partialStream=true;
+            result=new IptvHealth.Result(R.string.iptv_unstable,0);
+        }
         // A remembered mirror may be tried first. Keep the actual primary's error until a frame arrives.
         if(!sources.isBackup()) primaryFailure=result;
-        if(sources.advance(!ready && result.reason==R.string.iptv_timeout)){
+        if(sources.advance(!ready && (result.reason==R.string.iptv_timeout || result.reason==R.string.iptv_unstable))){
+            partialStream=false;
             diagnostic("retry",result.http);
             ExitContext.finish("player","error");
             startSource(80);
             return;
         }
-        logFailure(result.reason==R.string.iptv_timeout?"timeout":
+        if(network && reconnect()) return;
+        logFailure(result.reason==R.string.iptv_unstable?"unstable":result.reason==R.string.iptv_timeout?"timeout":
                 result.reason==R.string.iptv_decoder?"decoder":"failed",result.http);
         if(!previewOnly) markPlayback(false);
         boolean returning=previousPending;

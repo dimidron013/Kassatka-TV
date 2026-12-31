@@ -16,6 +16,7 @@ final class IptvStartup extends DefaultLoadErrorHandlingPolicy {
     private final boolean preferMirror;
     private final long selectedAt;
     private volatile long playlist=-1,media=-1;
+    private volatile long lastProgress=SystemClock.elapsedRealtime();
     private volatile boolean retry,rendered;
     private volatile IOException expired;
     volatile boolean live;
@@ -35,7 +36,10 @@ final class IptvStartup extends DefaultLoadErrorHandlingPolicy {
     boolean header(byte[] sample,int length) {
         String prefix=IptvHealth.prefix(sample,length);
         if(prefix.startsWith("#EXTM3U")) {
-            if(playlist<0) playlist=elapsed();
+            if(playlist<0) {
+                playlist=elapsed();
+                lastProgress=SystemClock.elapsedRealtime();
+            }
             return true;
         }
         String type=length==0?"empty":prefix.startsWith("<")?"markup":
@@ -44,7 +48,12 @@ final class IptvStartup extends DefaultLoadErrorHandlingPolicy {
         return false;
     }
 
-    void mediaBytes() {if(media<0) media=elapsed();}
+    void mediaBytes() {
+        if(media<0) media=elapsed();
+        lastProgress=SystemClock.elapsedRealtime();
+    }
+    boolean receivedMedia() {return media>=0;}
+    long idleMs() {return SystemClock.elapsedRealtime()-lastProgress;}
     private long elapsed() {return SystemClock.elapsedRealtime()-selectedAt;}
 
     void frame(boolean backup) {

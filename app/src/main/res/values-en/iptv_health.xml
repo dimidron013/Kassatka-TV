@@ -7,6 +7,8 @@
     <string name="iptv_redirect">Redirect</string>
     <string name="iptv_tls">TLS error</string>
     <string name="iptv_timeout">Request timed out</string>
+    <string name="iptv_unstable">Source is unstable</string>
+    <string name="iptv_reconnecting">Reconnecting…</string>
     <string name="iptv_dns">Server not found</string>
     <string name="iptv_playlist_stalled">The live feed has stopped updating</string>
     <string name="iptv_network">Connection failed</string>

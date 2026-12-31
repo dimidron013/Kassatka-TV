@@ -34,10 +34,12 @@ import javax.net.ssl.SSLException;
 @androidx.annotation.OptIn(markerClass = androidx.media3.common.util.UnstableApi.class)
 final class IptvHealth {
     static final int MAX_MANIFEST=256*1024;
+    private static final int MAX_SAMPLE=64*1024, MIN_SAMPLE=188;
     private static final byte[] REJECTED_SIZE=new byte[0];
     private static final int FAST_MS=3000, RETRY_MS=6500;
     private static final Result OK=new Result(0,0);
     private static final Result FORMAT=new Result(R.string.iptv_format,0);
+    private static final Result UNSTABLE=new Result(R.string.iptv_unstable,0);
     private static final Pattern REGION=Pattern.compile("(?i)(?:^|\\s)\\[geo-blocked\\](?=\\s|$)");
     private static final Pattern SCHEDULE=Pattern.compile("(?i)(?:^|\\s)\\[not 24/7\\](?=\\s|$)");
 
@@ -173,13 +175,18 @@ final class IptvHealth {
         this.source=source;
     }
 
+    static final class ResponseStream extends FilterInputStream {
+        private final MediaResponse response;
+        ResponseStream(MediaResponse response) {
+            super(response.stream);
+            this.response=response;
+        }
+        @Override public void close() throws IOException {response.close();}
+    }
+
     static Result check(String url) {
-        return check(url,(origin,address,timeout,headers)->{
-            MediaResponse response=IptvDataSource.get(origin,address,timeout,timeout,headers);
-            return new FilterInputStream(response.stream) {
-                @Override public void close() throws IOException {response.close();}
-            };
-        });
+        return check(url,(origin,address,timeout,headers)->new ResponseStream(
+                IptvDataSource.get(origin,address,timeout,timeout,headers)));
     }
 
     static Result check(String url,Source source) {
@@ -359,11 +366,40 @@ final class IptvHealth {
         if (part.drmInitData!=null) return new Result(R.string.iptv_drm,0);
         if (!allowedSegment(origin,base,part)) throw new IptvDataSource.Blocked();
         String url=UriUtil.resolve(base,part.url);
-        String[] headers=part.byteRangeLength==C.LENGTH_UNSET ?
-                new String[]{"Accept-Encoding","identity"} :
-                new String[]{"Accept-Encoding","identity","Range","bytes="+part.byteRangeOffset+"-"+part.byteRangeOffset};
-        int first=fetch(url,InputStream::read,headers);
-        if (first<0 || (first=='<' && part.fullSegmentEncryptionKeyUri==null)) return FORMAT;
-        return OK;
+        boolean ranged=part.byteRangeLength!=C.LENGTH_UNSET;
+        int limit=ranged?(int)Math.min(part.byteRangeLength,MAX_SAMPLE):MAX_SAMPLE;
+        long start=part.byteRangeOffset;
+        if (limit<=0 || start<0 || start>Long.MAX_VALUE-(limit-1)) return FORMAT;
+        String[] headers=ranged ? new String[]{"Accept-Encoding","identity","Range","bytes="+start+"-"+(start+limit-1)} :
+                new String[]{"Accept-Encoding","identity"};
+        return fetch(url,in->sample(in,part,limit),headers);
+    }
+
+    // A server can send an initial burst then stall before the player has buffered a frame.
+    // Use a bounded sample, or the complete segment if its declared length is smaller.
+    private Result sample(InputStream in,HlsMediaPlaylist.SegmentBase part,int limit) throws IOException {
+        if (in instanceof ResponseStream stream) {
+            MediaResponse response=stream.response;
+            if (part.byteRangeOffset>0 && response.status!=206) return FORMAT;
+            if (part.byteRangeLength==C.LENGTH_UNSET && response.length>=0)
+                limit=(int)Math.min(limit,response.length);
+        }
+        byte[] buffer=new byte[4096];
+        int total=0;
+        try {
+            while (total<limit) {
+                budget();
+                int n=in.read(buffer,0,Math.min(buffer.length,limit-total));
+                if (n<=0) return total==0?FORMAT:UNSTABLE;
+                if (total==0 && buffer[0]=='<' && part.fullSegmentEncryptionKeyUri==null) return FORMAT;
+                total+=n;
+            }
+        } catch (IOException failed) {
+            if (total==0 || (failed instanceof InterruptedIOException && !(failed instanceof SocketTimeoutException)))
+                throw failed;
+            return UNSTABLE;
+        }
+        if (total==0) return FORMAT;
+        return total<MIN_SAMPLE?UNSTABLE:OK;
     }
 }

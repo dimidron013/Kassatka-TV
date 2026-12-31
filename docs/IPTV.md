@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.24
+# IPTV in Kassatka TV 4.25
 
 [IPTV setup video · recorded on 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
 
@@ -106,12 +106,13 @@ DropTV refreshes daily by default. Turn off **Refresh daily** to update manually
 
 ## Troubleshooting playback
 
-A small ring in the preview means the player is loading the stream. Wait for a picture or an error message. If the video freezes, Kassatka TV tries to recover playback and may switch to a backup source when available. If the live playlist stops updating, try a different channel and come back later.
+A ring in the preview means the player is loading the channel. If no video data arrives for eight seconds during HLS startup, the player tries an available backup when switching is enabled. If no backup remains, Kassatka TV retries once. While **Reconnecting…** is on screen, you can wait without pressing OK.
 
-Try a different channel. Broadcast schedules, region and provider policies can affect availability. **Check favorite channels** checks whether the sources respond. Use the preview to verify playback on your TV.
+**Check favorite channels** checks the HLS playlist and reads up to 64 KiB of a video segment. A stream that stops partway through may be marked **Source is unstable**. The check does not decode video. Open the preview to verify playback on your TV.
 
 | Message | What to try |
 | --- | --- |
+| Source is unstable | Check another channel. If it plays, try a backup or return to the first channel later |
 | Access denied · 401, 403 or 451 | Ask your provider about access and regional restrictions |
 | URL unavailable · 404 or 410 | Update your playlist or request a new link |
 | Request timed out, too many requests · 429, server error · 5xx | Try again later |

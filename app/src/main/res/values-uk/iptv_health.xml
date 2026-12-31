@@ -7,6 +7,8 @@
     <string name="iptv_redirect">Переспрямування</string>
     <string name="iptv_tls">Помилка TLS</string>
     <string name="iptv_timeout">Час очікування минув</string>
+    <string name="iptv_unstable">Джерело нестабільне</string>
+    <string name="iptv_reconnecting">Підключаємося знову…</string>
     <string name="iptv_dns">Сервер не знайдено</string>
     <string name="iptv_playlist_stalled">Ефір перестав оновлюватися</string>
     <string name="iptv_network">Збій з’єднання</string>

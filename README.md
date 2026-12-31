@@ -5,28 +5,28 @@
 <p align="center">
   <a href="media/home-4.23.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.24 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.25 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.24/Kassatka-TV-4.24.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.24 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/Kassatka-TV-4.25.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.25 for Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.24">Kassatka TV 4.24</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.25">Kassatka TV 4.25</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
   <sub>The earlier home screen tour includes English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video guide</a></sub>
 </p>
 
-## What’s new in 4.24
+## What’s new in 4.25
 
-**The guide updates while you browse.** The **Now** marker moves as the next show begins. If you select a show for later, it stays highlighted. Preview captions update without restarting the video.
+**IPTV reconnects automatically.** If video data stops arriving while an HLS channel loads, the player tries an available backup. If none remains, Kassatka TV retries once. The preview shows “Reconnecting…” during the retry.
 
-Open **IPTV → Favorite channels → Filters** and enable **Has TV guide**. Look for the calendar icon and hold **OK** to open a channel’s schedule.
+**Check favorite channels** now detects sources that start sending video and then stall. Learn [how to check your channels and interpret playback messages](docs/IPTV.md#troubleshooting-playback).
 
-[Share how the guide works on your TV](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include the model, Android version, channel and local time. Keep logs and playlist URLs private.
+## IPTV guide
 
 | Control center | Launcher settings |
 | :---: | :---: |
@@ -35,6 +35,10 @@ Open **IPTV → Favorite channels → Filters** and enable **Has TV guide**. Loo
 **First time using the guide?** Open the switches by the clock and choose **IPTV → XMLTV guide → Kassatka TV · TV guide (beta)**. Select **Update** to confirm. The guide covers a selection of channels.
 
 If a refresh fails, the TV keeps the last verified schedule. You can still watch live channels without a guide.
+
+Open **IPTV → Favorite channels → Filters** and enable **Has TV guide**. Look for the calendar icon and hold **OK** to open a channel’s schedule.
+
+[Share how the guide works on your TV](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include the model, Android version, channel and local time. Keep logs and playlist URLs private.
 
 ## IPTV on the home screen
 
@@ -96,9 +100,9 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.24**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+To **update to 4.25**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.24 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.24/Kassatka-TV-4.24.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.25 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/Kassatka-TV-4.25.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
@@ -172,7 +176,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.24/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

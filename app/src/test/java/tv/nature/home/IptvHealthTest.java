@@ -152,9 +152,13 @@ public class IptvHealthTest {
         assertEquals(R.string.iptv_hint_refresh,IptvHealth.failure(new IptvDataSource.HttpFailure(410)).hint(hours));
     }
 
-    @Test public void checksRelativeHlsAndOneByteWithoutRequestingKeys() {
+    private static InputStream shortSegment() {
+        return new IptvHealth.ResponseStream(MediaResponse.buffered(new byte[512]));
+    }
+
+    @Test public void checksRelativeHlsWithBoundedSampleWithoutRequestingKeys() {
         List<String> visited=new ArrayList<>();
-        ByteArrayInputStream segment=new ByteArrayInputStream(new byte[512]);
+        ByteArrayInputStream segment=new ByteArrayInputStream(new byte[128*1024]);
         IptvHealth.Result r=IptvHealth.check(INDEX,(origin,url,timeout,headers)->{
             visited.add(url);
             assertEquals("https://tv.example",origin);
@@ -164,11 +168,80 @@ public class IptvHealthTest {
                     "#EXT-X-KEY:METHOD=AES-128,URI=\"keys/private\"\n"+
                     "#EXTINF:5,\nold.ts\n#EXTINF:5,\n../latest.ts\n");
             assertEquals(BASE+"latest.ts",url);
+            assertArrayEquals(new String[]{"Accept-Encoding","identity"},headers);
             return segment;
         });
         assertEquals(0,r.reason);
         assertEquals(Arrays.asList(INDEX,BASE+"sub/child",BASE+"latest.ts"),visited);
-        assertEquals(511,segment.available());
+        assertEquals(64*1024,segment.available());
+    }
+
+    @Test public void shortDeclaredSegmentMustBeCompleteAndMoreThanAFirstByte() {
+        for (int length:new int[]{0,1,512}) {
+            IptvHealth.Result r=IptvHealth.check(INDEX,(o,url,t,h)->url.equals(INDEX)
+                    ?body(MEDIA+"#EXTINF:5,\npart.ts\n")
+                    :new IptvHealth.ResponseStream(MediaResponse.buffered(new byte[length])));
+            assertEquals(length==0?R.string.iptv_format:length==1?R.string.iptv_unstable:0,r.reason);
+        }
+        assertEquals(R.string.iptv_format,IptvHealth.check(INDEX,(o,url,t,h)->url.equals(INDEX)
+                ?body(MEDIA+"#EXTINF:5,\npart.ts\n"):body("<html>login</html>")).reason);
+    }
+
+    @Test public void firstBurstThenStallOrTruncationIsNotAPlayableSource() {
+        for (IOException failure:new IOException[]{null,new SocketTimeoutException(),new IOException("secret")}) {
+            int[] closed={0};
+            IptvHealth.Result r=IptvHealth.check(INDEX,(o,url,t,h)->{
+                if (url.equals(INDEX)) return body(MEDIA+"#EXTINF:5,\npart.ts\n");
+                return new InputStream() {
+                    int left=21733;
+                    @Override public int read() {throw new AssertionError();}
+                    @Override public int read(byte[] b,int off,int len) throws IOException {
+                        if (left==0) {
+                            if (failure!=null) throw failure;
+                            return -1;
+                        }
+                        int n=Math.min(left,Math.min(537,len));
+                        left-=n;
+                        return n;
+                    }
+                    @Override public void close() {closed[0]++;}
+                };
+            });
+            assertEquals(R.string.iptv_unstable,r.reason);
+            assertEquals(1,closed[0]);
+            assertFalse(r.text(RuntimeEnvironment.getApplication()).contains("secret"));
+        }
+    }
+
+    @Test public void segmentCancellationStopsAtTheNextReadWithoutRetrying() {
+        int[] reads={0};
+        try {
+            IptvHealth.Result r=IptvHealth.check(INDEX,(o,url,t,h)->url.equals(INDEX)
+                    ?body(MEDIA+"#EXTINF:5,\npart.ts\n")
+                    :new ByteArrayInputStream(new byte[128*1024]) {
+                        @Override public int read(byte[] b,int off,int len) {
+                            reads[0]++;
+                            Thread.currentThread().interrupt();
+                            return super.read(b,off,len);
+                        }
+                    });
+            assertTrue(Thread.currentThread().isInterrupted());
+            assertNotEquals(0,r.reason);
+            assertEquals(1,reads[0]);
+        } finally {Thread.interrupted();}
+    }
+
+    @Test public void byteRangeRespectsTheSampleLimitAndRequiresTheRequestedBytes() {
+        for (int size:new int[]{512,65536}) {
+            IptvHealth.Result r=IptvHealth.check(INDEX,(o,url,t,h)->{
+                if (url.equals(INDEX)) return body(MEDIA+"#EXTINF:5,\n#EXT-X-BYTERANGE:131072@4096\nfile.ts\n");
+                assertArrayEquals(new String[]{"Accept-Encoding","identity","Range","bytes=4096-69631"},h);
+                return new ByteArrayInputStream(new byte[size]);
+            });
+            assertEquals(size<65536?R.string.iptv_unstable:0,r.reason);
+        }
+        assertEquals(R.string.iptv_format,IptvHealth.check(INDEX,(o,url,t,h)->url.equals(INDEX)
+                ?body(MEDIA+"#EXTINF:5,\n#EXT-X-BYTERANGE:512@4096\nfile.ts\n"):shortSegment()).reason);
     }
 
     @Test public void reportsFailedSegmentAndRetriesAnotherQuality() {
@@ -178,8 +251,8 @@ public class IptvHealthTest {
             if (url.equals(BASE+"expired.ts")) throw new IptvDataSource.HttpFailure(410);
             if (url.equals(BASE+"ok.m3u8")) return body(MEDIA+"#EXTINF:5,\n#EXT-X-BYTERANGE:256@4096\nfile.ts\n");
             assertEquals(BASE+"file.ts",url);
-            assertTrue(Arrays.asList(headers).contains("bytes=4096-4096"));
-            return body("G");
+            assertTrue(Arrays.asList(headers).contains("bytes=4096-4351"));
+            return new ByteArrayInputStream(new byte[256]);
         };
         assertEquals(410,IptvHealth.check(BASE+"lost.m3u8",source).http);
         assertEquals(0,IptvHealth.check(INDEX,source).reason);
@@ -192,7 +265,7 @@ public class IptvHealthTest {
             if (timeouts.size()==1) throw new SocketTimeoutException();
             if (url.equals(INDEX)) return body(MEDIA+"#EXTINF:5,\npart.ts\n");
             assertEquals(BASE+"part.ts",url);
-            return body("G");
+            return shortSegment();
         });
         assertEquals(0,r.reason);
         assertEquals(Arrays.asList(3000,6500,6500),timeouts);
@@ -206,7 +279,7 @@ public class IptvHealthTest {
             if (url.equals(INDEX)) return body(MASTER+"sub/child\n");
             if (url.equals(BASE+"sub/child"))
                 return body(MEDIA+"#EXTINF:5,\n#EXT-X-BYTERANGE:256@4096\n../file.ts\n");
-            assertTrue(Arrays.asList(headers).contains("bytes=4096-4096"));
+            assertTrue(Arrays.asList(headers).contains("bytes=4096-4351"));
             return new InputStream() {
                 @Override public int read() throws IOException {
                     if (timeout==3000) throw new SocketTimeoutException();
@@ -250,7 +323,7 @@ public class IptvHealthTest {
                     assertTrue(Arrays.asList(headers).contains("no-cache"));
                     return body(MEDIA+"#EXTINF:5,\nseg.ts\n");
                 }
-                return body("G");
+                return shortSegment();
             });
             assertEquals(0,r.reason);
             assertEquals(List.of(INDEX,BASE+"sub/child",BASE+"sub/child",BASE+"sub/seg.ts"),visited);
@@ -290,7 +363,7 @@ public class IptvHealthTest {
                     return body(MEDIA+"#EXTINF:5,\n"+(refresh?"new.ts":"old.ts")+"\n");
                 }
                 if (url.endsWith("old.ts")) throw new IptvDataSource.HttpFailure(status);
-                return body("G");
+                return shortSegment();
             });
             assertEquals(0,result.reason);
             assertEquals(List.of(INDEX,BASE+"sub/child",BASE+"sub/old.ts",BASE+"sub/child",

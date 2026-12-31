@@ -7,6 +7,8 @@
     <string name="iptv_redirect">Redirection</string>
     <string name="iptv_tls">Erreur TLS</string>
     <string name="iptv_timeout">Délai dépassé</string>
+    <string name="iptv_unstable">Source instable</string>
+    <string name="iptv_reconnecting">Reconnexion…</string>
     <string name="iptv_dns">Serveur introuvable</string>
     <string name="iptv_playlist_stalled">Le flux en direct ne se met plus à jour</string>
     <string name="iptv_network">Échec de connexion</string>
