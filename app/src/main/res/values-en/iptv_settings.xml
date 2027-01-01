@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Has TV guide</string>
     <string name="iptv_reset">Reset filters</string>
     <string name="iptv_daily">Refresh daily</string>
-    <string name="iptv_failed_hint">This filter hides channels that failed to play.</string>
+    <string name="iptv_failed_hint">Green means the source responded, red means an error and gray means no recent check.</string>
     <string name="iptv_prev_page">Previous page</string>
     <string name="iptv_next_page">Next page</string>
     <string name="iptv_no_matches">No channels found</string>

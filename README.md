@@ -5,51 +5,43 @@
 <p align="center">
   <a href="media/home-4.23.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.25 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.28 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/Kassatka-TV-4.25.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.25 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.28 for Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.25">Kassatka TV 4.25</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.28">Kassatka TV 4.28</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
-  <sub>The earlier home screen tour includes English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV video guide</a></sub>
+  <sub>The earlier home screen tour includes English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV setup</a></sub>
 </p>
 
-## What’s new in 4.25
+## What’s new in 4.28
 
-**IPTV reconnects automatically.** If video data stops arriving while an HLS channel loads, the player tries an available backup. If none remains, Kassatka TV retries once. The preview shows “Reconnecting…” during the retry.
+**Reach the live TV menu with the arrow keys.** Select **IPTV** at the top left of Home. From the first channel, press <kbd>↑</kbd> to highlight **⋯ Menu**, then press <kbd>OK</kbd> or <kbd>→</kbd>. Further down the list, hold <kbd>OK</kbd> on any channel to open the same menu.
 
-**Check favorite channels** now detects sources that start sending video and then stall. Learn [how to check your channels and interpret playback messages](docs/IPTV.md#troubleshooting-playback).
+**Working channels only.** Run **Control center → IPTV → Check favorite channels**, then enable **Working channels only** in the live TV menu. [Read the status dots and restore the full list](docs/IPTV.md#find-working-channels).
 
-## IPTV guide
-
-| Control center | Launcher settings |
-| :---: | :---: |
-| [![Shortcuts for IPTV, live TV and the sleep timer](media/controls-4.23.png)](media/controls-4.23.png) | [![Home screen, screensaver and remote settings](media/settings-4.23.png)](media/settings-4.23.png) |
-
-**First time using the guide?** Open the switches by the clock and choose **IPTV → XMLTV guide → Kassatka TV · TV guide (beta)**. Select **Update** to confirm. The guide covers a selection of channels.
-
-If a refresh fails, the TV keeps the last verified schedule. You can still watch live channels without a guide.
-
-Open **IPTV → Favorite channels → Filters** and enable **Has TV guide**. Look for the calendar icon and hold **OK** to open a channel’s schedule.
-
-[Share how the guide works on your TV](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include the model, Android version, channel and local time. Keep logs and playlist URLs private.
+**New starter favorites.** The initial selection no longer includes ANTENNA. Updating the app keeps your playlists and stars.
 
 ## IPTV on the home screen
 
-In **Favorite channels**, press <kbd>↑</kbd> or <kbd>↓</kbd> to select a channel. Press <kbd>←</kbd> or <kbd>→</kbd> for the previous or next page. A full page holds up to five channels.
+**IPTV at the top left** opens your favorites for viewing. **IPTV in the control center** opens settings. Select the switches by the clock, then **IPTV** below **Remote**.
 
 | What you want to do | Where to go |
 | --- | --- |
-| Set up IPTV | Open the switches by the clock → press <kbd>↓</kbd> five times from the first row → **IPTV → Favorite channels** |
-| Add or remove a star | Press <kbd>OK</kbd> on a channel. **★ Favorites** shows just your starred channels |
-| See what’s on | In **Favorite channels**, hold <kbd>OK</kbd> on a playlist channel. Press <kbd>Back</kbd> to return to the list |
-| Watch with sound | Select **IPTV** at the top left of Home → choose a channel → press <kbd>OK</kbd> |
+| Watch a channel | Open **IPTV** on Home. Press <kbd>↑</kbd> or <kbd>↓</kbd> to see a muted preview on the right, then <kbd>OK</kbd> for full screen with sound |
+| Open the guide, search or folders | Choose **⋯ Menu** above the first channel or hold <kbd>OK</kbd> on any channel in the side panel |
+| Return to the channel | If you used the menu button, press <kbd>Back</kbd> and then <kbd>↓</kbd>. The same channel stays selected |
+| Add or remove a star | Open **Control center → IPTV → Favorite channels**. Press <kbd>OK</kbd> on a channel. **★ Favorites** shows your starred channels |
+| Browse the catalog in settings | <kbd>↑</kbd> and <kbd>↓</kbd> select a row. <kbd>←</kbd> and <kbd>→</kbd> change pages. Each page holds up to five channels |
+| Open a channel schedule | In settings, hold <kbd>OK</kbd> on a playlist channel with a calendar icon |
+
+[IPTV setup for 4.28](docs/IPTV.md) · [Remote controls](docs/IPTV.md#live-tv-menu) · [Troubleshooting playback](docs/IPTV.md#troubleshooting-playback)
 
 | Favorite channels | TV guide |
 | :---: | :---: |
@@ -57,15 +49,32 @@ In **Favorite channels**, press <kbd>↑</kbd> or <kbd>↓</kbd> to select a cha
 
 *The screenshots show the Russian interface with sample apps and schedules.*
 
-[IPTV setup video · recorded on 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [IPTV setup and troubleshooting](docs/IPTV.md)
+<details>
+<summary>Playlist and TV guide video</summary>
 
-**First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
+[Watch the MP4 with Russian captions](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4). The video was recorded on 4.23, before the **⋯ Menu** button and **Working channels only** filter were added.
+
+</details>
+
+**First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, make sure a playlist is loaded, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
 
 **Add a source.** Open **IPTV → Sources → Add source** to keep your current playlist and add an M3U link, a USB file, an Xtream Codes account or an individual HLS stream. To add a public playlist from your phone on the same trusted network, choose **Add from phone** and confirm on the TV.
 
-**Find a program.** Connect an XMLTV guide, then open **Control center → Live TV menu → TV guide**. Choose a future program to set a reminder. Use **Folders** to switch between groups of favorite channels.
+**More channels in Russian.** In IPTV settings, choose **M3U playlist → iptv-org · In Russian → Enable iptv-org**. The [iptv-org list](https://github.com/iptv-org/iptv) supplements your existing playlist.
 
 [RUVIPIEN](https://gitverse.ru/RUVIPIEN) publishes DropTV in the public [IPTVMIR](https://gitverse.ru/RUVIPIEN/IPTVMIR) project on GitVerse. [View the playlist on the main branch](https://gitverse.ru/RUVIPIEN/IPTVMIR/content/main/IPTV_MEGA_PLAYLIST.m3u). Playback depends on your region, network, provider and the codecs your TV supports.
+
+## IPTV guide
+
+| Control center | Launcher settings |
+| :---: | :---: |
+| [![Shortcuts for IPTV, live TV and the sleep timer](media/controls-4.23.png)](media/controls-4.23.png) | [![Home screen, screensaver and remote settings](media/settings-4.23.png)](media/settings-4.23.png) |
+
+1. In the control center, open **IPTV → XMLTV guide → Kassatka TV · TV guide (beta)** and choose **Update**. The guide covers a selection of channels. If a refresh fails, the TV keeps the last verified schedule.
+2. To find channels with listings, open **Favorite channels → Filters**, enable **Has TV guide** and choose **Apply**.
+3. To browse the grid, open **⋯ Menu → TV guide** in the side panel. Choose a future program to set a reminder.
+
+[Share feedback about the guide](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include your TV model, Android version, channel and local time. Keep logs and playlist URLs private.
 
 ## Put your favorites first
 
@@ -100,9 +109,9 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.25**, open **Settings → System → Updates → Check now**. Confirm the download and installation.
+To **update to 4.28**, open **Settings → System → Updates → Check now**. Kassatka TV checks the update server and GitHub and offers the newest version it can find. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.25 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/Kassatka-TV-4.25.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.28 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
@@ -119,7 +128,8 @@ If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.25 A
 | Return to the same favorite | Press <kbd>Back</kbd> in All apps |
 | Open the control center | Press <kbd>↑</kbd> until you reach the switches next to the clock, then press <kbd>OK</kbd> |
 | Open settings | Select the first tile in All apps or the first row in the control center |
-| Open IPTV settings | In the control center, press <kbd>↑</kbd> once from the dimming slider and select **IPTV** |
+| Open the live TV menu | In the side panel, press <kbd>↑</kbd> from the first channel, then <kbd>OK</kbd>. You can also hold <kbd>OK</kbd> on any channel |
+| Open IPTV settings | In the control center, select **IPTV** below **Remote** |
 
 **Restore a hidden app.** Some system utilities are hidden by default. Go to **All apps → App visibility → Hidden**, select a tile and press **OK**. Hiding an app only affects the catalog. Pinned apps stay on your home screen.
 
@@ -154,7 +164,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 
 ## Support
 
-[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues) with your TV model, Android version and the steps to reproduce it. Help us test IPTV on different TVs. Include the app version, source type (DropTV, your own playlist or a single M3U8 stream), country, error text and whether the problem affects the preview or full screen. Keep playlist and stream URLs, tokens, passwords and personal details out of reports and screenshots.
+[Report an issue](https://github.com/dimidron013/Kassatka-TV/issues) with your TV model, Android version and the steps to reproduce it. Help us test IPTV on different TVs. Include the app version, source type (DropTV, iptv-org, your own playlist or a single M3U8 stream), country, error text and whether the problem affects the preview or full screen. Keep playlist and stream URLs, tokens, passwords and personal details out of reports and screenshots.
 
 <details>
 <summary><strong>Send a diagnostic log</strong></summary>
@@ -176,7 +186,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.25/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

@@ -31,6 +31,18 @@ public class IptvAirSequenceTest {
         p.start();
     }
     @After public void close(){p.dispose();}
+    @Test public void workingSliceRestoresOrderWithoutEditingFavorites(){
+        IptvAvailability.observe(channels.get(2).id,true,IptvStore.revision());
+        IptvAvailability.observe(channels.get(8).id,true,IptvStore.revision());
+        for(int count:new int[]{2,100}){
+            p.openMenu();
+            IptvAirMenu menu=getField(p,"menu");
+            callInstanceMethod(p,"toggleWorking",ClassParameter.from(IptvAirMenu.class,menu));
+            assertEquals(count,((List<?>)getField(p,"channels")).size());
+            assertEquals("ch3",p.selection());
+            assertEquals(100,channels.size());
+        }
+    }
     private void press(int code){
         assertTrue(p.key(new KeyEvent(ACTION_DOWN,code)));
         assertTrue(p.key(new KeyEvent(ACTION_UP,code)));

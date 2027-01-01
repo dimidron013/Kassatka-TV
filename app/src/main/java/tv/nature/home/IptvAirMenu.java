@@ -291,11 +291,15 @@ final class IptvAirMenu {
     }
 
     void history(String name,boolean enabled,Runnable action){
+        toggle(R.drawable.soft_clock,name,enabled,action);
+    }
+
+    void toggle(int icon,String name,boolean enabled,Runnable action){
         TextView view=add(name,action);
         android.graphics.drawable.Drawable toggle=owner.getContext().getDrawable(
                 enabled?R.drawable.soft_on:R.drawable.soft_off).mutate();
         toggle.setBounds(0,0,px(34),px(19));
-        IptvAirStyle.icon(view,R.drawable.soft_clock,px(20),px(13),SoftLight.SOFT);
+        IptvAirStyle.icon(view,icon,px(20),px(13),SoftLight.SOFT);
         view.setCompoundDrawablesRelative(view.getCompoundDrawablesRelative()[0],null,toggle,null);
         view.setContentDescription(name+" · "+owner.getContext().getString(enabled?R.string.ui_on:R.string.ui_off_64));
         view.setMinHeight(px(39));

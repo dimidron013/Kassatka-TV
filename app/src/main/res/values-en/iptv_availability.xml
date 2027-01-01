@@ -1,0 +1,7 @@
+<resources>
+    <string name="iptv_working_only">Working channels only</string>
+    <string name="iptv_working_empty">Check your favorite channels first</string>
+    <string name="iptv_unchecked">No recent data</string>
+    <string name="iptv_source_outage">Channels with errors · %2$d (%1$s)</string>
+    <string name="iptv_monitor_active">Monitoring active</string>
+</resources>

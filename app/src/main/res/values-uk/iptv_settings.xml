@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Є телепрограма</string>
     <string name="iptv_reset">Скинути фільтри</string>
     <string name="iptv_daily">Оновлювати раз на добу</string>
-    <string name="iptv_failed_hint">Фільтр приховує канали, які не вдалося відтворити.</string>
+    <string name="iptv_failed_hint">Зелений — джерело відповідає, червоний — помилка, сірий — немає свіжих даних.</string>
     <string name="iptv_prev_page">Попередня сторінка</string>
     <string name="iptv_next_page">Наступна сторінка</string>
     <string name="iptv_no_matches">Каналів не знайдено</string>

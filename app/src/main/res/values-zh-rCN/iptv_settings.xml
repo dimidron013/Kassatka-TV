@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">有电视节目单</string>
     <string name="iptv_reset">重置筛选条件</string>
     <string name="iptv_daily">每天更新一次</string>
-    <string name="iptv_failed_hint">此筛选条件会隐藏播放失败的频道。</string>
+    <string name="iptv_failed_hint">绿色表示信号源有响应，红色表示出错，灰色表示暂无近期数据。</string>
     <string name="iptv_prev_page">上一页</string>
     <string name="iptv_next_page">下一页</string>
     <string name="iptv_no_matches">未找到频道</string>

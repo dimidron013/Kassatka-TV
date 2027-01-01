@@ -52,6 +52,7 @@ final class IptvRatings {
 
     static void setEnabled(Context context,boolean enabled) {
         context.getSharedPreferences("iptv",Context.MODE_PRIVATE).edit().putBoolean(PREF,enabled).apply();
+        if(!enabled)IptvAvailability.clearRemote();
     }
 
     static final class Feed {
@@ -71,7 +72,7 @@ final class IptvRatings {
         return feed!=null && feed.fresh(System.currentTimeMillis()/1000)?feed.scores.getOrDefault(url,-1):-1;
     }
 
-    private static boolean eligible(String url) {
+    static boolean eligible(String url) {
         if(url.indexOf('?')>=0 || !url.equals(IptvParser.url(url,false))) return false;
         int port=java.net.URI.create(url).getPort();
         return port==-1 || port==443;
@@ -159,6 +160,10 @@ final class IptvRatings {
     }
 
     static void download(HttpsURLConnection http,File file) throws IOException {
+        download(http,file,"ratingsHttp=");
+    }
+
+    static void download(HttpsURLConnection http,File file,String statusLabel) throws IOException {
         try {
             http.setInstanceFollowRedirects(false);
             http.setUseCaches(false);
@@ -167,7 +172,7 @@ final class IptvRatings {
             http.setRequestProperty("Accept-Encoding","identity");
             int status=http.getResponseCode();
             if(status!=200) {
-                Log.d(TAG,"ratingsHttp="+status);
+                Log.d(TAG,statusLabel+status);
                 throw new IOException();
             }
             long expected=http.getContentLengthLong();
@@ -194,7 +199,10 @@ final class IptvRatings {
         if(snapshot==null || !snapshot.ratingsSupported || snapshot.favorites.isEmpty()) return;
         Context app=context.getApplicationContext();
         worker.execute(()->{
-            try {refresh(app,snapshot,IptvRatings::download,System.currentTimeMillis()/1000);}
+            try {
+                refresh(app,snapshot,IptvRatings::download,System.currentTimeMillis()/1000);
+                IptvAvailability.refresh(app,snapshot);
+            }
             finally {if(onComplete!=null) new Handler(Looper.getMainLooper()).post(onComplete);}
         });
     }

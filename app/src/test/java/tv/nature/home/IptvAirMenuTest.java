@@ -144,9 +144,14 @@ public class IptvAirMenuTest {
             IptvAirMenu air=getField(p,"menu");
             assertEquals(0,air.position());
             for(int i=0;i<6;i++)press(p,KEYCODE_DPAD_DOWN);
-            shot(p,"air-compact-menu",1280,720);
             assertEquals(6,air.position());
             View layer=p.findViewWithTag("iptvAirMenu");
+            TextView filter=layer.findViewWithTag(air.position());
+            assertEquals(app.getString(R.string.iptv_working_only),filter.getText().toString());
+            assertTrue(filter.isFocused());
+            press(p,KEYCODE_DPAD_DOWN);
+            shot(p,"air-compact-menu",1280,720);
+            assertEquals(7,air.position());
             TextView last=layer.findViewWithTag(air.position());
             assertEquals(app.getString(R.string.ui_back),last.getText().toString());
             assertTrue(last.isFocused());

@@ -892,6 +892,18 @@ public class CatalogTest {
         assertEquals(2,channelRows.length);
         assertTrue(channelRows[0].getHeight()>0 && channelRows[0].getHeight()<=previewHeight/3);
         assertEquals(channelRows[0].getHeight(),channelRows[1].getHeight());
+        press(KEYCODE_DPAD_UP);
+        TextView header=org.robolectric.util.ReflectionHelpers.getField(first,"more");
+        assertSame(header,root.findFocus());
+        assertEquals(home.getString(R.string.iptv_menu_button),header.getText().toString());
+        screenshot("soft-live-menu-focus");
+        press(KEYCODE_DPAD_CENTER);
+        assertNotNull(first.findViewWithTag("iptvAirMenu"));
+        press(KEYCODE_BACK);
+        assertSame(header,root.findFocus());
+        press(KEYCODE_DPAD_DOWN);
+        assertSame(first,root.findFocus());
+        assertEquals("one",first.selection());
         press(KEYCODE_DPAD_DOWN);
         assertEquals("two",first.selection());
         press(KEYCODE_MENU);

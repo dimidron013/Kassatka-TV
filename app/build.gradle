@@ -8,8 +8,8 @@ android {
         applicationId 'tv.nature.home'
         minSdk 26
         targetSdk 34
-        versionCode 206
-        versionName '4.25'
+        versionCode 209
+        versionName '4.28'
         testInstrumentationRunner 'tv.nature.home.RegressionInstrumentation'
     }
     androidResources { noCompress 'mp4' }

@@ -2,6 +2,7 @@
 <resources>
     <string name="iptv_air_menu">直播選單</string>
     <string name="iptv_more">更多</string>
+    <string name="iptv_menu_button">⋯ 選單</string>
     <string name="iptv_previous">上一個頻道</string>
     <string name="iptv_recent">最近觀看</string>
     <string name="iptv_enter_number">依編號選台</string>

@@ -79,6 +79,11 @@ final class IptvPanel extends FrameLayout {
     private IptvFallback sources;
     private IptvHealth.Result primaryFailure;
     private final boolean ratingsSupported,previewOnly;
+    private View[] signals;
+    private List<IptvStore.Channel> unfiltered;
+    private Runnable availabilityChanged;
+
+    void onAvailabilityChanged(Runnable callback){availabilityChanged=callback;}
     private IptvWarmup warmup;
     private long selectedAt;
     private final Runnable tune=this::playCurrent;
@@ -189,16 +194,12 @@ final class IptvPanel extends FrameLayout {
         addView(list,at(px(.05f),y,lw,vh));
         TextView heading=folderHeading=text(list,c.getString(R.string.iptv_favorites),.021f,WHITE,true);
         heading.setLayoutParams(at(0,0,lw-px(.154f),head));
-        more=text(this,str(R.string.iptv_more),.015f,MINT,true);
-        more.setGravity(Gravity.CENTER);
-        more.setOnClickListener(v->openMenu());
-        more.setContentDescription(str(R.string.iptv_air_menu));
-        more.setLayoutParams(at(px(.05f)+lw-px(.153f),y,px(.072f),head));
         counter=text(list,"",.0123f,SOFT,false);
         counter.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
         counter.setFontFeatureSettings("tnum");
-        counter.setLayoutParams(at(lw-px(.08f),0,px(.08f),head));
+        counter.setLayoutParams(at(lw-px(.065f),0,px(.065f),head));
         rows=new FrameLayout[count];
+        signals=new View[count];
         logos=new ImageView[count];
         names=new TextView[count]; numbers=new TextView[count]; shows=new TextView[count];
         int left=px(.061f),num= Math.min(rh-px(.012f),px(.04f));
@@ -223,6 +224,10 @@ final class IptvPanel extends FrameLayout {
             numbers[i].setGravity(Gravity.CENTER);
             numbers[i].setFontFeatureSettings("tnum");
             numbers[i].setLayoutParams(at((left-num)/2,(rh-num)/2,num,num));
+            View signal=signals[i]=new View(c);
+            signal.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int dot=px(.0095f);
+            box.addView(signal,at((left+num-dot)/2,(rh+num-dot)/2,dot,dot));
             names[i]=text(box,"",.016f,WHITE,true);
             selectedInk(names[i],WHITE,SoftLight.INK);
             names[i].setLayoutParams(at(left,rh/2-px(.0175f),lw-left-gap*2,px(.019f)));
@@ -240,6 +245,15 @@ final class IptvPanel extends FrameLayout {
             names[i].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             shows[i].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
+        more=text(list,str(R.string.iptv_menu_button),.015f,MINT,true);
+        more.setGravity(Gravity.CENTER);
+        more.setFocusableInTouchMode(true);
+        more.setBackground(rowStyle(SoftLight.PAPER,0xcc07121e,.011f,false));
+        more.setTextColor(SoftLight.colors(MINT,SoftLight.INK,SoftLight.SELECTED));
+        more.setShadowLayer(0,0,0,0);
+        more.setOnClickListener(v->openMenu());
+        more.setContentDescription(str(R.string.iptv_air_menu));
+        more.setLayoutParams(at(lw-px(.152f),px(.002f),px(.085f),head-px(.004f)));
         video=new FrameLayout(c);
         video.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
         video.setClipToOutline(true);
@@ -367,11 +381,22 @@ final class IptvPanel extends FrameLayout {
             IptvStore.Channel item=channels.get(first+i);
             IptvStore.Program p=item.current(now);
             String sub=p==null?item.group:p.title;
-            if(rows[i].getContentDescription()!=null && TextUtils.equals(names[i].getText(),item.displayName())
+            int state=IptvAvailability.state(item.id);
+            boolean changed=!Integer.valueOf(state).equals(signals[i].getTag());
+            if(changed){
+                signals[i].setTag(state);
+                GradientDrawable dot=new GradientDrawable();
+                dot.setShape(GradientDrawable.OVAL);
+                dot.setColor(IptvAvailability.color(state));
+                dot.setStroke(Math.max(1,px(.001f)),0xff102338);
+                signals[i].setBackground(dot);
+            }
+            if(!changed && rows[i].getContentDescription()!=null && TextUtils.equals(names[i].getText(),item.displayName())
                     && TextUtils.equals(shows[i].getText(),sub)) continue;
             shows[i].setText(sub);
             names[i].setText(item.displayName());
-            rows[i].setContentDescription(TextUtils.isEmpty(sub)?item.displayName():item.displayName()+", "+sub);
+            String label=TextUtils.isEmpty(sub)?item.displayName():item.displayName()+", "+sub;
+            rows[i].setContentDescription(state==IptvAvailability.UNKNOWN?label:label+", "+str(IptvAvailability.label(state)));
             FrameLayout.LayoutParams lp=(LayoutParams)names[i].getLayoutParams();
             int top=TextUtils.isEmpty(sub)?(rows[i].getLayoutParams().height-lp.height)/2:
                     rows[i].getLayoutParams().height/2-px(.0175f);
@@ -411,8 +436,8 @@ final class IptvPanel extends FrameLayout {
     private void resize(){
         if(!previewOnly && !disposed) ExitContext.screen(diagnosticScreen());
         int width=full?w:vw,height=full?h:vh;
+        if(full) focusMenuButton(false);
         list.setVisibility(full?INVISIBLE:VISIBLE);
-        more.setVisibility(full?INVISIBLE:VISIBLE);
         if(!full) showSelection();
         video.setLayoutParams(at(full?0:x,full?0:y,width,height));
         video.setBackground(round(0xff06101e,full?0:.015f,false));
@@ -581,6 +606,7 @@ final class IptvPanel extends FrameLayout {
     }
 
     private void bindRows(){
+        focusMenuButton(false);
         for(int j=0;j<rows.length;j++){
             if(first+j>=channels.size()){
                 rows[j].setVisibility(GONE);
@@ -604,12 +630,25 @@ final class IptvPanel extends FrameLayout {
     private boolean showSelection(){
         return scrollToRow(Math.max(selected-rows.length+1,Math.min(first,selected)));
     }
+    // The header can own focus without changing the tuned channel or its playback history.
+    private void focusMenuButton(boolean active){
+        if(more.isSelected()==active)return;
+        more.setSelected(active);
+        int row=selected-first;
+        if(row>=0 && row<rows.length)rows[row].setSelected(!active);
+        if(menu==null && grid==null && !disposed)restorePanelFocus();
+    }
+    private void restorePanelFocus(){
+        if(more.isSelected())more.requestFocusFromTouch();
+        else requestFocusFromTouch();
+    }
     private void choose(int i){
         if(menu!=null || i>=channels.size())return;
         if(i==selected)confirm();else switchTo(i);
     }
     private void switchTo(int i){
         if(disposed) return;
+        focusMenuButton(false);
         if(previousLoading){request++;previousPending=previousLoading=false;}
         stopWatch();
         selected=i;
@@ -750,6 +789,7 @@ final class IptvPanel extends FrameLayout {
                     startup.frame(recording==null && sources.isBackup());
                     if(!ready && recording==null) {
                         sources.rendered();
+                        observe(true);
                         if(!previewOnly) markPlayback(true);
                     }
                     ready=true;
@@ -963,6 +1003,7 @@ final class IptvPanel extends FrameLayout {
         if(network && reconnect()) return;
         logFailure(result.reason==R.string.iptv_unstable?"unstable":result.reason==R.string.iptv_timeout?"timeout":
                 result.reason==R.string.iptv_decoder?"decoder":"failed",result.http);
+        if(recording==null)observe(false);
         if(!previewOnly) markPlayback(false);
         boolean returning=previousPending;
         previousPending=false;
@@ -977,6 +1018,10 @@ final class IptvPanel extends FrameLayout {
             String backup=context.getString(R.string.iptv_backup_badge,
                     context.getString(R.string.iptv_backup),result.text(context));
             message=primaryFailure==null?backup:message+"\n"+backup;
+        }
+        if(!previewOnly && recording==null){
+            String warning=IptvAvailability.warning(context,favorites,current().id);
+            if(!warning.isEmpty())message=warning+"\n"+message;
         }
         message+="\n"+context.getString(previewOnly?cause.hint(current().name):R.string.iptv_retry_short);
         playbackError(message);
@@ -1001,6 +1046,12 @@ final class IptvPanel extends FrameLayout {
         status.setBackgroundColor(0xde091521);
         status.setText(notice);
         status.setVisibility(VISIBLE);
+    }
+
+    private void observe(boolean playable){
+        IptvAvailability.observe(current().id,playable,catalogRevision);
+        if(!previewOnly)updateRows(System.currentTimeMillis());
+        else if(availabilityChanged!=null)availabilityChanged.run();
     }
 
     private void markPlayback(boolean playable) {
@@ -1184,7 +1235,7 @@ final class IptvPanel extends FrameLayout {
         list.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         video.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if(restore && guideOrigin>=0)air(guideOrigin);
-        else requestFocusFromTouch();
+        else restorePanelFocus();
     }
     private void showReminders(IptvStore.Channel c,IptvStore.Program p){
         if(reminders!=null || grid==null)return;
@@ -1260,7 +1311,7 @@ final class IptvPanel extends FrameLayout {
         menu=null;
         list.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         video.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        if(!disposed)requestFocusFromTouch();
+        if(!disposed)restorePanelFocus();
     }
     void openMenu(){air(0);}
     private void air(int pos){
@@ -1277,12 +1328,43 @@ final class IptvPanel extends FrameLayout {
         view.action(R.drawable.setup_search,str(R.string.iptv_grid_search),()->guide(true,4));
         if(full && tracks.available()) view.action(R.drawable.timer_speaker,str(R.string.iptv_tracks),this::chooseTracks);
         view.action(R.drawable.soft_folder,str(R.string.iptv_folders),this::folders);
+        view.toggle(R.drawable.soft_check,str(R.string.iptv_working_only),unfiltered!=null,()->toggleWorking(view));
         view.action(R.drawable.air_back,str(R.string.ui_back),this::dismiss);
         view.focus(pos);
     }
     private TextView folderHeading;
     private IptvFolders.Selection folder;
     private boolean restoreChoice;
+
+    // Keep a stable slice during navigation. A failed tune must not move focus or
+    // start a different channel under the viewer's hands.
+    private void toggleWorking(IptvAirMenu view){
+        if(menu!=view || disposed || catalogRevision!=IptvStore.revision())return;
+        String id=selection();
+        List<IptvStore.Channel> target;
+        if(unfiltered==null){
+            target=new java.util.ArrayList<>();
+            for(IptvStore.Channel c:channels)if(IptvAvailability.state(c.id)==IptvAvailability.UP)target.add(c);
+            if(target.isEmpty()){view.title(str(R.string.iptv_working_empty));return;}
+            unfiltered=channels;
+        }else{
+            target=unfiltered;
+            unfiltered=null;
+        }
+        int next=0;
+        for(int i=0;i<target.size();i++)if(target.get(i).id.equals(id)){next=i;break;}
+        boolean same=target.get(next).id.equals(id)&&!failed;
+        dismiss();
+        if(!same)stopWatch();
+        channels=target;
+        selected=next;
+        first=Math.max(0,selected-rows.length+1);
+        folderHeading.setText(unfiltered!=null?str(R.string.iptv_working_only):
+                folder!=null&&channels==folder.channels&&folder.id!=IptvFolders.ALL?folder.name:str(R.string.iptv_favorites));
+        bindRows();
+        if(!same)switchTo(next);
+        else counter.setText(getContext().getString(R.string.iptv_position,selected+1,channels.size()));
+    }
 
     void restoreFolder(IptvFolders.Selection choice){
         restoreChoice=true;
@@ -1292,6 +1374,7 @@ final class IptvPanel extends FrameLayout {
     }
 
     private void applyFolder(IptvFolders.Selection choice){
+        unfiltered=null;
         folder=choice;
         channels=choice.channels;
         selected=0;
@@ -1420,6 +1503,7 @@ final class IptvPanel extends FrameLayout {
             dismiss();
             returnRecent=recent;
             if(!same)stopWatch();
+            if(channels!=context)unfiltered=null;
             channels=context;
             folderHeading.setText(folder!=null&&folder.channels==context&&folder.id!=IptvFolders.ALL
                     ?folder.name:str(R.string.iptv_favorites));
@@ -1573,7 +1657,7 @@ final class IptvPanel extends FrameLayout {
             if(e.isCanceled())return true;
             if(menu!=null)menu.confirm();
             else if(numericList!=null)finishNumber();
-            else if(e.getEventTime()-e.getDownTime()>=600)openMenu();
+            else if(more.isSelected() || e.getEventTime()-e.getDownTime()>=600)openMenu();
             else confirm();
         }
         return true;
@@ -1638,7 +1722,10 @@ final class IptvPanel extends FrameLayout {
                 key==KeyEvent.KEYCODE_CHANNEL_UP || key==KeyEvent.KEYCODE_CHANNEL_DOWN))cancelNumber();
         switch(key){
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                if(press)confirm();
+                if(press){
+                    if(more.isSelected())openMenu();
+                    else confirm();
+                }
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if(press)goBack();
@@ -1646,6 +1733,17 @@ final class IptvPanel extends FrameLayout {
             case KeyEvent.KEYCODE_DPAD_UP:case KeyEvent.KEYCODE_CHANNEL_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:case KeyEvent.KEYCODE_CHANNEL_DOWN:
                 if(down){
+                    if(key==KeyEvent.KEYCODE_DPAD_DOWN && more.isSelected()){
+                        focusMenuButton(false);
+                        return true;
+                    }
+                    if(key==KeyEvent.KEYCODE_DPAD_UP && !full && selected==0){
+                        if(!more.isSelected()){
+                            showSelection();
+                            focusMenuButton(true);
+                        }else if(press)up.run();
+                        return true;
+                    }
                     int next=selected+((key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_CHANNEL_UP)?-1:1);
                     if(next>=0&&next<channels.size())switchTo(next);
                     else if(full) switchTo((next+channels.size())%channels.size());

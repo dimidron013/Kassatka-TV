@@ -1,0 +1,7 @@
+<resources>
+    <string name="iptv_working_only">仅显示可用频道</string>
+    <string name="iptv_working_empty">请先检测收藏频道</string>
+    <string name="iptv_unchecked">暂无近期数据</string>
+    <string name="iptv_source_outage">%1$s 有 %2$d 个频道出错</string>
+    <string name="iptv_monitor_active">监测已开启</string>
+</resources>

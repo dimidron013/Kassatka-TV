@@ -35,6 +35,7 @@ final class IptvFallback {
     static void setEnabled(Context context,boolean enabled) {
         if(!enabled) recent.evictAll();
         context.getSharedPreferences("iptv",Context.MODE_PRIVATE).edit().putBoolean(PREF,enabled).apply();
+        if(!enabled)IptvAvailability.clearRemote();
     }
 
     IptvFallback(IptvStore.Channel channel,boolean allowBackup) {

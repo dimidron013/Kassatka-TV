@@ -22,7 +22,7 @@
 
 Выделение канала в избранном может открыть сетевой поток ещё до нажатия **OK**. Превью без звука, просмотр, проверка доступности и переход на резервный источник обращаются к серверам поставщиков. Эти серверы видят IP подключения и запрошенный адрес, который может содержать данные доступа. Предпочитайте HTTPS. Локальный HTTP передаёт запрос без шифрования.
 
-Для DropTV с резервными источниками Кассатка может загрузить общий файл рейтингов с `download.kassatka.online`. Телевизор сопоставляет адреса локально. Сервис рейтингов не получает от приложения выбранные каналы, адреса потоков и их хеши. Эту функцию можно отключить в разделе IPTV.
+Для DropTV с резервными источниками Кассатка может загрузить общие файлы рейтингов и недавних проверок доступности с `download.kassatka.online`. Телевизор сопоставляет адреса локально. Сервис рейтингов не получает от приложения выбранные каналы, адреса потоков и их хеши. Эту функцию можно отключить в разделе IPTV.
 
 Плейлист, адреса источников, избранные каналы и программа хранятся на телевизоре. Выберите **Настройки → Главный экран → IPTV → Удалить данные IPTV** и подтвердите удаление. Исходные файлы на флешке и у поставщика сохранятся. Не публикуйте личные ссылки, токены и снимки с данными доступа.
 
@@ -68,7 +68,7 @@ When enabled, iptv-org retrieves a Russian-language playlist from `iptv-org.gith
 
 Highlighting a channel in Favorite channels can start a network stream before you press **OK**. Muted previews, playback, availability checks and fallback streams contact provider servers. These servers see your IP address and the requested URL, which may contain access credentials. Prefer HTTPS. Local HTTP sends requests in clear text.
 
-For DropTV with backup sources, Kassatka TV can download a common ratings file from `download.kassatka.online`. The TV matches addresses locally. The app does not send channel selections, stream URLs or their hashes to the ratings service. You can turn ratings off in IPTV settings.
+For DropTV with backup sources, Kassatka TV can download shared ratings and recent availability data from `download.kassatka.online`. The TV matches addresses locally. The app does not send channel selections, stream URLs or their hashes to the ratings service. You can turn ratings off in IPTV settings.
 
 The TV stores the playlist, source URLs, favorite channels and guide. To remove them from this TV, choose **Settings → Home screen → IPTV → Delete IPTV data** and confirm. Original files on USB drives or provider servers remain in place. Keep private links, tokens and screenshots containing access details out of public reports.
 

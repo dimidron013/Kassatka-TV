@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Avec guide TV</string>
     <string name="iptv_reset">Réinitialiser les filtres</string>
     <string name="iptv_daily">Actualiser chaque jour</string>
-    <string name="iptv_failed_hint">Le filtre masque les chaînes dont la lecture a échoué.</string>
+    <string name="iptv_failed_hint">Vert — la source répond, rouge — erreur, gris — aucune donnée récente.</string>
     <string name="iptv_prev_page">Page précédente</string>
     <string name="iptv_next_page">Page suivante</string>
     <string name="iptv_no_matches">Aucune chaîne trouvée</string>

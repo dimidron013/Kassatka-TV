@@ -254,9 +254,15 @@ final class IptvStore {
     static synchronized Page page(Context context,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner,
             boolean guideOnly) throws IOException {
+        return page(context,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,owner,guideOnly,false);
+    }
+
+    static synchronized Page page(Context context,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner,
+            boolean guideOnly,boolean workingOnly) throws IOException {
         try(SQLiteDatabase db=open(context)) {
             return IptvCatalog.page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,
-                    context.getResources().getConfiguration().getLocales().get(0),owner,guideOnly);
+                    context.getResources().getConfiguration().getLocales().get(0),owner,guideOnly,workingOnly);
         } catch(SQLiteException failed) {throw new IOException();}
     }
 

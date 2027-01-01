@@ -2,6 +2,7 @@
 <resources>
     <string name="iptv_air_menu">Menú en directo</string>
     <string name="iptv_more">Más</string>
+    <string name="iptv_menu_button">⋯ Menú</string>
     <string name="iptv_previous">Canal anterior</string>
     <string name="iptv_recent">Recientes</string>
     <string name="iptv_enter_number">Por número</string>

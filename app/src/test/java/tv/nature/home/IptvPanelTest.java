@@ -160,7 +160,12 @@ public class IptvPanelTest {
         assertEquals("ch2",panel.selection());
         press(panel,KEYCODE_DPAD_UP);
         press(panel,KEYCODE_DPAD_UP);
+        assertEquals(0,callbacks[1]);
+        assertTrue(((View)getField(panel,"more")).isSelected());
+        press(panel,KEYCODE_DPAD_UP);
         assertEquals(1,callbacks[1]);
+        press(panel,KEYCODE_DPAD_DOWN);
+        assertEquals("ch1",panel.selection());
         for(int i=0;i<6;i++) press(panel,KEYCODE_DPAD_DOWN);
         assertEquals("ch7",panel.selection());
         assertFalse(panel.key(new KeyEvent(ACTION_DOWN,KEYCODE_VOLUME_UP)));
@@ -177,6 +182,52 @@ public class IptvPanelTest {
         press(panel,KEYCODE_BACK);
         assertEquals(1,callbacks[0]);
         panel.dispose();
+    }
+
+    @Test public void menuButtonKeepsPreviewAndRestoresFocusEvenWithOnlyOneFavorite(){
+        var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
+        var channel=new IptvStore.Channel("one","TV","https://example.org/a","","","");
+        IptvPanel panel=new IptvPanel(host.get(),1920,1080,760,List.of(channel),"one",
+                ()->fail("Unexpected back"),()->fail("Unexpected exit above header"));
+        try {
+            host.get().setContentView(panel);
+            panel.start();
+            TextView button=getField(panel,"more");
+            View[] rows=getField(panel,"rows");
+            Object route=getField(panel,"sources");
+            assertNotNull(route);
+            assertEquals("⋯ Меню",button.getText().toString());
+            assertEquals("Меню эфира",button.getContentDescription());
+            assertTrue(rows[0].isSelected());
+            press(panel,KEYCODE_DPAD_UP);
+            assertTrue(button.isFocused());
+            assertTrue(button.isSelected());
+            assertEquals(SoftLight.INK,button.getCurrentTextColor());
+            assertFalse(rows[0].isSelected());
+            assertTrue(panel.key(new KeyEvent(1,50,ACTION_DOWN,KEYCODE_DPAD_UP,1)));
+            press(panel,KEYCODE_DPAD_CENTER);
+            assertNotNull(panel.findViewWithTag("iptvAirMenu"));
+            assertFalse(panel.getKeepScreenOn());
+            press(panel,KEYCODE_BACK);
+            assertTrue(button.isFocused());
+            press(panel,KEYCODE_DPAD_DOWN);
+            assertTrue(panel.isFocused());
+            assertFalse(button.isSelected());
+            assertTrue(rows[0].isSelected());
+            assertEquals("one",panel.selection());
+            assertSame(route,getField(panel,"sources"));
+            assertTrue(button.performClick());
+            assertNotNull(panel.findViewWithTag("iptvAirMenu"));
+            press(panel,KEYCODE_BACK);
+            press(panel,KEYCODE_ENTER);
+            assertTrue(panel.getKeepScreenOn());
+            press(panel,KEYCODE_DPAD_UP);
+            assertFalse(button.isSelected());
+            assertTrue(panel.getKeepScreenOn());
+        } finally {
+            panel.dispose();
+            host.pause().stop().destroy();
+        }
     }
 
     @Test public void releasedFullscreenIgnoresQueuedClicksAndNavigation(){

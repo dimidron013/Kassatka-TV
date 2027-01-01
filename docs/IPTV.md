@@ -1,16 +1,54 @@
-# IPTV in Kassatka TV 4.25
+# IPTV in Kassatka TV 4.28
 
-[IPTV setup video · recorded on 4.23 · Russian captions · MP4](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4) · [Русский](IPTV.ru.md) · [Project home](../README.md)
+[Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
 ## Two ways to open IPTV
 
-**To manage channels**, open the control center using the switches by the clock. From the first settings row, press <kbd>↓</kbd> five times, then <kbd>OK</kbd>. **IPTV** sits below **Remote**. When you have favorite channels, **Live TV menu** appears next to it. You can also use **Settings → Home screen → IPTV**.
+**To watch**, select **IPTV** at the top left of Home. Your favorites appear on the left with a muted preview on the right. The shortcut appears when the list includes at least one starred channel.
 
-**To watch**, choose **IPTV** at the top left of Home. This shortcut appears once you star a channel. Highlight a channel to see a preview, then press <kbd>OK</kbd> for full screen with sound. Press <kbd>Back</kbd> to return to the list and again to close the panel.
+**To set up IPTV**, select the switches by the clock, then **IPTV** below **Remote**. You can also use **Settings → Home screen → IPTV**. If the shortcut is missing from Home, open **Favorite channels** here, highlight a channel and press <kbd>OK</kbd> to give it a star. If the catalog is empty, [load a playlist first](#first-launch).
+
+## Live TV menu
+
+Open **IPTV** on Home. Move to the **first channel in the list**, then press <kbd>↑</kbd> once more to highlight **⋯ Menu** beside the heading. Press <kbd>OK</kbd> or <kbd>→</kbd>. Further down the list, hold <kbd>OK</kbd> on any channel to skip the trip to the top.
+
+| Where you are | Remote | Result |
+| --- | --- | --- |
+| A channel in the side panel | <kbd>↑</kbd> or <kbd>↓</kbd> | Select a channel. Up from the first channel highlights **⋯ Menu** |
+| **⋯ Menu** button | <kbd>↓</kbd> | Return to the channel without restarting the preview |
+| **⋯ Menu** button | Release <kbd>↑</kbd> and press it again | Close the panel and focus the control center icon by the clock |
+| Live TV menu opened with **⋯ Menu** | <kbd>Back</kbd> | Return to the button. Press <kbd>↓</kbd> to return to the list |
+| A channel with a live preview | <kbd>OK</kbd> or <kbd>→</kbd> | Watch full screen with sound. If loading failed, the same action retries the connection |
+| A channel in the side panel or full screen | Hold <kbd>OK</kbd> | Open the **Live TV menu** |
+| Full screen | <kbd>Back</kbd> | Return to the preview. Press again to close the panel |
+
+Select **By number** for the on-screen keypad or **Recent channels** to return to a channel. You can also disable or clear history there. **TV guide** opens the grid, **Search** finds programs and **Folders** switches channel groups. During full-screen playback, **Audio and subtitles** appears when tracks are available.
+
+If you have favorite channels, you can also open **Control center → Live TV menu**.
+
+## Find working channels
+
+1. Open **Control center → IPTV → Check favorite channels**. This option appears once you have at least one favorite. Wait for the summary. The TV checks only the sources of your starred channels.
+2. Go back to Home and choose **IPTV → ⋯ Menu → Working channels only**. The current list will show channels with a recent successful result. Turn off the filter to restore the full list. Your stars stay in place.
+3. To filter the catalog, open **Control center → IPTV → Favorite channels → Filters → Working channels only → Apply**. You can combine this with country, category and other filters.
+
+| Status dot | Meaning |
+| --- | --- |
+| 🟢 Green | The source responded to a check or playback started |
+| 🔴 Red | The last attempt failed |
+| ⚪ Gray | No recent result |
+
+**Why is the list empty?** Results last up to 15 minutes. If all checks failed or the results expired, preview a channel or check your favorites again. To refresh the filtered list in the side panel, turn the filter off and on again. The list stays fixed while you browse so the selection never jumps to another channel on its own.
+
+**How does Hide unavailable channels differ?** It hides channels with a recorded playback failure in the past 24 hours and keeps unchecked channels visible. **Working channels only** requires recent confirmation. You can use one of these two filters at a time.
+
+A source check does not decode video. Even with a green dot, use the preview to verify playback on your TV. If three or more channels on one server fail, Kassatka TV may show the number of affected channels and the server name.
 
 ## First launch
 
-IPTV is on by default. When you first open Home with an empty catalog and a network connection, Kassatka TV loads DropTV and stars up to ten channels. Updating the app preserves your existing playlist and favorites.
+IPTV is on by default. When you first open Home with an empty catalog and a network connection, Kassatka TV loads DropTV and stars up to ten channels. Kassatka TV matches channel names and groups. Possible matches include КИНОТВ, ОТР and Don 24. The exact selection depends on the playlist. To start with the Russian-language iptv-org list in an empty catalog, select **Sources → Add source → iptv-org · In Russian**. The app also looks for up to ten matches in this case.
+
+Updating the app preserves your existing playlist and favorites. If you still see previously starred ANTENNA channels, you can remove their stars manually in settings without resetting IPTV data.
 
 If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. After deleting your IPTV data, you can start the download manually. To switch from your own playlist to DropTV, open **M3U playlist → DropTV · IPTVMIR → Replace**.
 
@@ -23,16 +61,16 @@ If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. Af
 - On a trusted network, open **Sources → Add from phone**. Connect your phone to the same network, scan the QR code, choose a public playlist and confirm on the TV. The code is valid for up to five minutes. Enter private links and account details directly on your TV.
 - To organize favorites, select **Folders → Create folder**. Use **Folders** in the live TV menu to switch between folders and all favorites.
 
-## Live TV menu
+## Setup video
 
-Hold <kbd>OK</kbd> on a channel in the side panel or during full-screen playback. Select **By number** for the on-screen keypad or **Recent channels** to return to a channel. You can also disable or clear history there. During full-screen playback, **Audio and subtitles** appears when tracks are available. Highlight an option and press <kbd>OK</kbd> to apply it.
+[Playlists, favorites and the TV guide · MP4 with Russian captions](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4). This video was recorded on 4.23. For the new button and filter, see [remote controls in 4.28](#live-tv-menu).
 
 ## Manage favorites
 
-1. Open **Favorite channels**. The first page shows five channels. Press <kbd>↑</kbd> or <kbd>↓</kbd> to select a row. A muted preview appears on the right when the stream is available.
+1. Open **Control center → IPTV → Favorite channels**. Each page shows up to five channels. Press <kbd>↑</kbd> or <kbd>↓</kbd> to select a row. A muted preview appears on the right when the stream is available.
 2. Press <kbd>←</kbd> or <kbd>→</kbd> to turn a page. The selection stays on the same row. If the last page is shorter, it moves to the closest available channel. Shorter screens fit two or four rows per page.
 3. Press <kbd>OK</kbd> briefly to add or remove a star. To review all your stars, select **★ Favorites** by the search field. Narrow screens show only ★. This clears your search and filters. Press <kbd>OK</kbd> on any channel you want to unstar. Choose **All** to return to the full list.
-4. To narrow favorites by country or category, combine **Filters → Favorites only** with other filters. If a channel is missing, clear the search field and choose **Reset filters**. **Hide unavailable channels** hides channels that failed to play on your TV.
+4. To narrow favorites by country or category, combine **Filters → Favorites only** with other filters. If a channel is missing, clear the search field and choose **Reset filters**. [Compare the two availability filters](#find-working-channels).
 
 Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favorites** and **Filters** by country or category. Press <kbd>↓</kbd> on the last row to reach **Guide**. Press the opposite arrow to return to the list. <kbd>Back</kbd> takes you straight to IPTV settings from any page of the list.
 
@@ -120,6 +158,6 @@ A ring in the preview means the player is loading the channel. If no video data 
 | TLS error | Check the TV’s date and time |
 | Unknown format or unsupported codec | Check the direct stream link or try another stream format |
 
-If the channel has multiple sources, enable **Switch to a backup source**. With DropTV, you can also turn on **Use source ratings**. The TV can use available scores to choose a source. The preview may show the result of a backup attempt on its own line.
+If the channel has multiple sources, enable **Switch to a backup source**. With DropTV, you can also turn on **Use source ratings**. Recent monitoring data, when available, supplements checks on the TV. A historical score alone cannot turn the status dot green. The preview may show the result of a backup attempt on its own line.
 
 [Report an issue](https://github.com/dimidron013/Kassatka-TV/issues). Include the channel name, TV model, Android and app versions, source type, on-screen message and whether the problem affects the preview or full screen. Keep playlists, stream links, tokens, passwords and personal information out of public reports.

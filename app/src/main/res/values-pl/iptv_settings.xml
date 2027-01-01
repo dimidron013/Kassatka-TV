@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Z programem TV</string>
     <string name="iptv_reset">Resetuj filtry</string>
     <string name="iptv_daily">Aktualizuj raz dziennie</string>
-    <string name="iptv_failed_hint">Filtr ukrywa kanały, których nie udało się odtworzyć.</string>
+    <string name="iptv_failed_hint">Zielony — źródło odpowiada, czerwony — błąd, szary — brak aktualnych danych.</string>
     <string name="iptv_prev_page">Poprzednia strona</string>
     <string name="iptv_next_page">Następna strona</string>
     <string name="iptv_no_matches">Nie znaleziono kanałów</string>

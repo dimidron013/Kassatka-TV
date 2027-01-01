@@ -154,7 +154,7 @@ final class IptvUpdates {
                 if(input!=null) {
                     if(!list.address.equals(list.previous)) put(db,"daily",IptvRatings.supports(list.address)?"1":"0");
                     IptvCatalog.replace(db,false,list.address,input,personalFile);
-                    if(seed) IptvCatalog.seedDropTv(db);
+                    if(seed) IptvCatalog.seedFavorites(db,IptvProviders.PRIMARY);
                 } else if(extra!=null) {
                     IptvHistory.Links history=new IptvHistory.Links(db);
                     IptvSources.merge(db,get(db,"playlist"));

@@ -53,6 +53,20 @@ public class IptvProvidersTest {
 
     @After public void cleanup() {IptvSecrets.testKeys(null);}
 
+    @Test public void firstPublicOrgSeedsOnlyOnceAndNeverSeedsPersonalLists() throws Exception {
+        String list="#EXTM3U\n#EXTINF:-1 group-title=\"News\",Don 24 (1080p)\nhttps://tv.example/live.m3u8\n"+
+                "#EXTINF:-1 group-title=\"ANTENNA (VPN)\",ещё Сваты\nhttps://tv.example/restricted.m3u8\n";
+        IptvStore.Download source=url->text(list);
+        IptvStore.Snapshot first=IptvProviders.addUrl(app,"iptv-org",IptvSources.ORG,source,()->false);
+        assertEquals(1,first.favorites.size());
+        assertEquals("Don 24 (1080p)",first.favorites.get(0).name);
+        assertTrue(IptvStore.toggle(app,first.favorites.get(0).id).favorites.isEmpty());
+        assertTrue(IptvProviders.refresh(app,find("iptv-org").id,source,()->false).favorites.isEmpty());
+        IptvStore.clear(app);
+        assertTrue(IptvProviders.addUrl(app,"iptv-org",A,source,()->false).favorites.isEmpty());
+        assertTrue(IptvProviders.addUrl(app,"extra",IptvSources.ORG,source,()->false).favorites.isEmpty());
+    }
+
     private String playlist(String token) {
         return "#EXTM3U\n#EXTINF:-1 tvg-id=\"same\",Same\nhttps://private.example/live.m3u8?key="+token+
                 "\n#EXTINF:-1 tvg-id=\"same\",Same\nhttps://private.example/alt.m3u8?key="+token+"\n";

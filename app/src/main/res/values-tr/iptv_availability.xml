@@ -1,0 +1,7 @@
+<resources>
+    <string name="iptv_working_only">Yalnızca çalışan kanallar</string>
+    <string name="iptv_working_empty">Önce favori kanalları kontrol edin</string>
+    <string name="iptv_unchecked">Güncel veri yok</string>
+    <string name="iptv_source_outage">Hatalı kanallar · %2$d (%1$s)</string>
+    <string name="iptv_monitor_active">İzleme etkin</string>
+</resources>

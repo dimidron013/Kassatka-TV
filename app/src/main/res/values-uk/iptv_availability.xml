@@ -1,0 +1,7 @@
+<resources>
+    <string name="iptv_working_only">Лише робочі канали</string>
+    <string name="iptv_working_empty">Спершу перевірте вибрані канали</string>
+    <string name="iptv_unchecked">Немає свіжих даних</string>
+    <string name="iptv_source_outage">Канали з помилками · %2$d (%1$s)</string>
+    <string name="iptv_monitor_active">Моніторинг підключено</string>
+</resources>

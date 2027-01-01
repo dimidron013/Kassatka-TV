@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Yayın akışı olanlar</string>
     <string name="iptv_reset">Filtreleri sıfırla</string>
     <string name="iptv_daily">Günde bir kez güncelle</string>
-    <string name="iptv_failed_hint">Bu filtre, oynatılamayan kanalları gizler.</string>
+    <string name="iptv_failed_hint">Yeşil — kaynak yanıt verdi, kırmızı — hata, gri — güncel veri yok.</string>
     <string name="iptv_prev_page">Önceki sayfa</string>
     <string name="iptv_next_page">Sonraki sayfa</string>
     <string name="iptv_no_matches">Kanal bulunamadı</string>

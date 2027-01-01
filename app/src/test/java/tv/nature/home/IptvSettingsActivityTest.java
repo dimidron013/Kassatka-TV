@@ -1315,8 +1315,7 @@ public class IptvSettingsActivityTest {
         countries.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         assertTrue(list.hasFocus());
         choose(0);
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals("Эфир",((EditText)getField(activity,"field")).getText().toString());
         assertEquals(1,list.getCount());
         assertEquals("Эфир 2",rowName(0));
@@ -1398,8 +1397,7 @@ public class IptvSettingsActivityTest {
         categories.onEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         assertTrue(list.hasFocus());
         choose(0);
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals("Дон",((EditText)getField(activity,"field")).getText().toString());
         assertEquals(1,list.getCount());
         assertEquals("Дон 1",rowName(0));
@@ -1416,8 +1414,7 @@ public class IptvSettingsActivityTest {
         choose(1);
         settle();
         choose(2); // Sports
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(1,list.getCount());
         assertEquals("TV 30",rowName(0));
         click("filterButton");
@@ -1457,30 +1454,45 @@ public class IptvSettingsActivityTest {
         choose(1);
         settle();
         choose(2); // Sports
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(2,list.getCount());
         assertEquals(activity.getString(R.string.iptv_filters)+" · 2",
                 ((TextView)getField(activity,"filterButton")).getText().toString());
         click("filterButton");
         choose(2);
         choose(3);
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(0,list.getCount());
         click("filterButton");
         choose(2);
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(1,list.getCount());
         choose(0);
         settle();
         assertEquals(0,list.getCount());
         click("filterButton");
-        choose(4);
-        choose(5);
-        settle();
+        chooseRow(activity.getString(R.string.iptv_reset));
+        chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(4,list.getCount());
+    }
+
+    @Test public void workingFilterRequiresPositiveDataAndResetRestoresCatalog() throws Exception {
+        document(1,"#EXTM3U\n#EXTINF:-1,One\nhttps://example.test/1\n"+
+                "#EXTINF:-1,Two\nhttps://example.test/2\n#EXTINF:-1,Three\nhttps://example.test/3\n");
+        IptvStore.Page all=IptvStore.page(activity,"","","",false,false,0,5);
+        IptvAvailability.observe(all.items.get(0).id,false,IptvStore.revision());
+        IptvAvailability.observe(all.items.get(2).id,true,IptvStore.revision());
+        click("filterButton");
+        chooseRow(activity.getString(R.string.iptv_hide_failed));
+        chooseRow(activity.getString(R.string.iptv_working_only));
+        assertFalse((boolean)getField(activity,"availableOnly"));
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(1,list.getCount());
+        assertEquals("Three",rowName(0));
+        click("filterButton");
+        chooseRow(activity.getString(R.string.iptv_reset));
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(3,list.getCount());
     }
 
     @Test public void secondUsbFileAddsAListWithoutReplacingTheFirst()throws Exception{

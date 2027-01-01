@@ -323,6 +323,9 @@ final class IptvProviders {
                 if(epoch!=IptvStore.catalogEpoch()) throw new Problem(Code.STALE);
                 if(old!=null) old.verify(db);
                 checkDuplicate(db,fingerprint,convert?PRIMARY:id);
+                boolean firstOrg=old==null && IptvSources.ORG.equals(address) &&
+                        DatabaseUtils.queryNumEntries(db,"providers")==0 &&
+                        DatabaseUtils.queryNumEntries(db,"channels")==0;
                 if(convert) delete(db,PRIMARY);
                 if(old==null || convert) {
                     db.execSQL("INSERT INTO providers(id,kind,name,enabled) VALUES(?,?,?,?)",
@@ -337,6 +340,7 @@ final class IptvProviders {
                 db.delete("channels","owner=?",new String[]{id});
                 db.delete("provider_streams","owner=?",new String[]{id});
                 payload.insert(db,enabled);
+                if(firstOrg) IptvCatalog.seedFavorites(db,id);
                 IptvGuideLinks.discover(db,id,payload.candidates);
                 long now=System.currentTimeMillis();
                 db.execSQL("UPDATE providers SET address=?,kind=?,fingerprint=?,checked=?,success=?,status='',"+

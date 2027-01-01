@@ -320,25 +320,40 @@ final class IptvCatalog {
                 alternatives,c.getString(8)).withArchive(archive).withSourceLabel(c.getString(11));
     }
 
-    // Called only inside the first DropTV import. Never repopulate stars on refresh.
-    static void seedDropTv(SQLiteDatabase db) {
-        if(!IptvRatings.supports(get(db,"playlist")) || DatabaseUtils.queryNumEntries(db,"stars")!=0) return;
+    // Only on a first public import. A refresh must respect even an empty favorites list.
+    static void seedFavorites(SQLiteDatabase db,String owner) {
+        boolean primary=IptvProviders.PRIMARY.equals(owner);
+        if(primary && !IptvRatings.supports(get(db,"playlist"))) return;
+        if(DatabaseUtils.queryNumEntries(db,"stars")!=0) return;
         String[][] defaults={
-                {"Retrovision Movies","Кинозалы"},
-                {"Retrovision Кинопанорама","Кинозалы"},
-                {"ещё Сваты","ANTENNA (VPN)"},
-                {"ANTENNA Российские комедии","ANTENNA (VPN)"},
-                {"ANTENNA Мелодрамы","ANTENNA (VPN)"},
-                {"ANTENNA Криминальные комедии","ANTENNA (VPN)"},
-                {"ANTENNA Высокий рейтинг","ANTENNA (VPN)"},
-                {"Москва 24","Russia"},
+                {"Russia-K HD (1080p)","Culture"},
+                {"КИНОТВ (576p)","🇷🇺 Streams-RU"},
+                {"Don 24 (1080p)","News"},
+                {"Patefona TV (720p)","Classic;Culture"},
+                {"Astrahan.Ru Sport (720p)","Sports"},
+                {"Univer TV (1080p)","Undefined"},
+                {"Moskva 24 (1080p)","General"},
+                {"Telekanal Krasnodar (1080p)","General"},
                 {"ОТР","Общественные"},
-                {"Санкт-Петербург","Wink (VPN 🇷🇺)"}
+                {"VIVA Russia (1080p)","Music"},
+                {"360° (1080p)","General"},
+                {"TNT (576p)","🇷🇺 Streams-RU"},
+                {"Samara-GIS (1080p) [Not 24/7]","Undefined"},
+                {"S1 (1080p) [Not 24/7]","Undefined"}
         };
-        for(String[] item:defaults) {
-            db.execSQL("INSERT OR IGNORE INTO stars(id) SELECT id FROM channels "+
-                    "WHERE station=? AND name=? AND category=? ORDER BY rowid LIMIT 1",
-                    new Object[]{station(item[0]),item[0],item[1]});
+        // Only primary channels have the station index populated. Match the exact group
+        // as well, so a similarly named regional or restricted variant cannot take its place.
+        try(SQLiteStatement add=db.compileStatement("INSERT OR IGNORE INTO stars(id) SELECT id FROM channels "+
+                "WHERE owner=? AND enabled=1 AND name=? AND category=? "+
+                (primary?"AND station=? ":"")+"ORDER BY rowid LIMIT 1")) {
+            add.bindString(1,owner);
+            int added=0;
+            for(String[] item:defaults) {
+                add.bindString(2,item[0]);
+                add.bindString(3,item[1]);
+                if(primary) add.bindString(4,station(item[0]));
+                if(add.executeInsert()!=-1 && ++added==10) break;
+            }
         }
     }
 
@@ -390,6 +405,12 @@ final class IptvCatalog {
     static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner,
             boolean guideOnly) {
+        return page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,locale,owner,guideOnly,false);
+    }
+
+    static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner,
+            boolean guideOnly,boolean workingOnly) {
         long now=System.currentTimeMillis();
         int size=Math.min(100,Math.max(1,limit));
         StringBuilder sql=new StringBuilder(favoritesOnly?STARRED:" FROM channels c");
@@ -426,6 +447,17 @@ final class IptvCatalog {
             sql.append(" AND c.id IN (").append(mapped).append(")");
             args.add(to);
             args.add(from);
+        }
+        // Restrict before counting and paging. Only SQLite row numbers enter this clause,
+        // so neither untrusted IDs nor the bind-variable limit affect a large playlist.
+        if(workingOnly){
+            java.util.Set<String> ok=IptvAvailability.working();
+            if(ok.isEmpty())return new IptvStore.Page(Collections.emptyList(),0,0);
+            sql.append(" AND c.rowid IN (NULL");
+            try(Cursor c=db.rawQuery("SELECT rowid,id FROM channels WHERE enabled=1",null)){
+                while(c.moveToNext())if(ok.contains(c.getString(1)))sql.append(',').append(c.getLong(0));
+            }
+            sql.append(')');
         }
         int total=(int)DatabaseUtils.longForQuery(db,"SELECT count(*)"+sql,args.toArray(new String[0]));
         int start=Math.max(0,Math.min(offset,Math.max(0,total-1)/size*size));

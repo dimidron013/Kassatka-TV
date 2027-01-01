@@ -31,7 +31,7 @@
     <string name="iptv_has_guide">Mit TV-Programm</string>
     <string name="iptv_reset">Filter zurücksetzen</string>
     <string name="iptv_daily">Täglich aktualisieren</string>
-    <string name="iptv_failed_hint">Der Filter blendet Sender aus, bei denen die Wiedergabe fehlgeschlagen ist.</string>
+    <string name="iptv_failed_hint">Grün — Quelle antwortet, Rot — Fehler, Grau — keine aktuellen Daten.</string>
     <string name="iptv_prev_page">Vorherige Seite</string>
     <string name="iptv_next_page">Nächste Seite</string>
     <string name="iptv_no_matches">Keine Sender gefunden</string>

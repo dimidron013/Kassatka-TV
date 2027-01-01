@@ -46,7 +46,7 @@ public class IptvStoreTest {
     private static final String SOURCE="https://tv.example/list.m3u8?token=test-secret";
     private static final String XML="https://tv.example/schedule.xml";
     static final String STARTER="#EXTM3U\n#EXTINF:-1 group-title=\"Общественные\",ОТР\nhttps://tv.example/one.m3u8\n"
-            +"#EXTINF:-1 group-title=\"Кинозалы\",Retrovision Movies\nhttps://tv.example/two.m3u8\n"
+            +"#EXTINF:-1 group-title=\"Culture\",Russia-K HD (1080p)\nhttps://tv.example/two.m3u8\n"
             +"#EXTINF:-1 group-title=\"Other\",Москва 24\nhttps://tv.example/three.m3u8\n";
     private Application app;
     private File file;
@@ -152,7 +152,7 @@ public class IptvStoreTest {
         Snapshot seeded=IptvStore.readChecked(app);
         assertTrue(seeded.autoRefresh);
         assertEquals(2,seeded.favorites.size());
-        assertEquals("Retrovision Movies",seeded.favorites.get(0).name);
+        assertEquals("Russia-K HD (1080p)",seeded.favorites.get(0).name);
         assertEquals("ОТР",seeded.favorites.get(1).name);
         assertFalse(IptvStore.firstVisit(app,true).second);
         for(Channel channel:seeded.favorites) IptvStore.toggle(app,channel.id);
@@ -165,6 +165,27 @@ public class IptvStoreTest {
         IptvStore.clear(app);
         assertFalse(IptvStore.refreshHome(app,unexpected,next));
         assertEquals(0,IptvStore.readChecked(app).count);
+    }
+
+    @Test public void starterSkipsRestrictedAndMissingRowsAndStopsAtTenInPriorityOrder() throws Exception {
+        String[] channels={"ANTENNA (VPN)|ещё Сваты","ANTENNA (VPN)|ANTENNA Мелодрамы",
+                "Кинозалы|Retrovision Movies","Other|Don 24 (1080p)","Undefined|S1 (1080p) [Not 24/7]",
+                "Undefined|Samara-GIS (1080p) [Not 24/7]","🇷🇺 Streams-RU|TNT (576p)",
+                "General|360° (1080p)","Music|VIVA Russia (1080p)","Общественные|ОТР",
+                "General|Telekanal Krasnodar (1080p)","General|Moskva 24 (1080p)",
+                "Undefined|Univer TV (1080p)","Sports|Astrahan.Ru Sport (720p)",
+                "Classic;Culture|Patefona TV (720p)","🇷🇺 Streams-RU|КИНОТВ (576p)","Culture|Russia-K HD (1080p)"};
+        StringBuilder list=new StringBuilder("#EXTM3U\n");
+        for(int i=0;i<channels.length;i++) {
+            list.append("#EXTINF:-1 group-title=\"").append(channels[i].replace("|","\","))
+                    .append("\nhttps://tv.example/").append(i).append(".m3u8\n");
+        }
+        Snapshot seeded=IptvStore.importDropTv(app,false,url->text(list.toString()),()->false);
+        assertEquals(10,seeded.favorites.size());
+        for(int i=0;i<10;i++) assertEquals("https://tv.example/"+(16-i)+".m3u8",seeded.favorites.get(i).url);
+        Snapshot merged=IptvStore.supplement(app,true,url->text(list.toString()),()->false);
+        assertEquals(10,merged.favorites.size());
+        for(int i=0;i<10;i++) assertEquals(seeded.favorites.get(i).id,merged.favorites.get(i).id);
     }
 
     @Test public void settingsClaimCancelledImportAndFailedFirstLoadBlockHomeRetries() throws Exception {
