@@ -30,6 +30,10 @@
 
 ## IPTV on the home screen
 
+[**▶ Set up IPTV on your TV**](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-IPTV-4.28.mp4) · Kassatka TV 4.28 · recorded on Haier · 1:30 · MP4, 1080p · Russian captions
+
+0:03 IPTV settings · 0:23 Star a channel · 0:28 Check favorites · 0:41 Live TV menu · 0:56 Working channels only
+
 **IPTV at the top left** opens your favorites for viewing. **IPTV in the control center** opens settings. Select the switches by the clock, then **IPTV** below **Remote**.
 
 | What you want to do | Where to go |
@@ -48,13 +52,6 @@
 | [![Stars beside selected channels](media/iptv-4.23.png)](media/iptv-4.23.png) | [![TV guide with a selected program and reminders](media/guide-4.23.png)](media/guide-4.23.png) |
 
 *The screenshots show the Russian interface with sample apps and schedules.*
-
-<details>
-<summary>Playlist and TV guide video</summary>
-
-[Watch the MP4 with Russian captions](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4). The video was recorded on 4.23, before the **⋯ Menu** button and **Working channels only** filter were added.
-
-</details>
 
 **First launch.** Once Home is online, Kassatka TV loads DropTV from GitVerse into a new, empty catalog and stars up to ten channels. Updating the app preserves your playlist and favorites. If the shortcut is missing from Home, make sure a playlist is loaded, open **Favorite channels** in IPTV settings and star at least one channel. Highlight a channel to see a muted live preview on the right.
 

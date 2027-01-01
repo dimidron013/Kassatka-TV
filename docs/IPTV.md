@@ -2,6 +2,10 @@
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
+[**▶ Set up IPTV on your TV**](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-IPTV-4.28.mp4) · Kassatka TV 4.28 · recorded on Haier · 1:30 · MP4, 1080p · Russian captions
+
+0:03 IPTV settings · 0:23 Star a channel · 0:28 Check favorites · 0:41 Live TV menu · 0:56 Working channels only
+
 ## Two ways to open IPTV
 
 **To watch**, select **IPTV** at the top left of Home. Your favorites appear on the left with a muted preview on the right. The shortcut appears when the list includes at least one starred channel.
@@ -60,10 +64,6 @@ If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. Af
 - To keep a second playlist, open **Sources → Add source**. You can add an M3U link, a file from USB, an Xtream Codes account or an individual HLS stream. Manage updates for individual playlists in **Sources**.
 - On a trusted network, open **Sources → Add from phone**. Connect your phone to the same network, scan the QR code, choose a public playlist and confirm on the TV. The code is valid for up to five minutes. Enter private links and account details directly on your TV.
 - To organize favorites, select **Folders → Create folder**. Use **Folders** in the live TV menu to switch between folders and all favorites.
-
-## Setup video
-
-[Playlists, favorites and the TV guide · MP4 with Russian captions](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.23/Kassatka-TV-IPTV-4.23.mp4). This video was recorded on 4.23. For the new button and filter, see [remote controls in 4.28](#live-tv-menu).
 
 ## Manage favorites
 
