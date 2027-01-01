@@ -11,13 +11,13 @@
 
 <p align="center">
   <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk"><img src="media/get-ru.svg" width="177" height="46" alt="Скачать Кассатка-ТВ 4.28 для Android TV"></a>&nbsp;
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-ru.svg" width="155" height="46" alt="Обзор главного экрана Кассатки, 24 секунды"></a>
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-ru.svg" width="155" height="46" alt="Обзор Кассатки-ТВ 4.28 на Haier, 1 минута 36 секунд"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.28">Кассатка-ТВ 4.28</a></strong> · Android 8.0 и новее · Один APK<br>
   Попробуйте без смены главного экрана.<br>
-  <sub>Обзор предыдущей версии с подсказками на русском и английском. <a href="#iptv-на-главном-экране">Настройка IPTV</a></sub>
+  <sub>Кассатка-ТВ 4.28 на Haier · 1:36 · Подсказки на русском и английском · <a href="#iptv-на-главном-экране">Настройка IPTV</a></sub>
 </p>
 
 ## Что нового в 4.28

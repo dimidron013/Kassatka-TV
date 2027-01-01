@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="155" height="46" viewBox="0 0 155 46" role="img" aria-labelledby="t">
-<title id="t">Обзор · 24 с</title>
+<title id="t">Обзор · 1:36</title>
 <defs><linearGradient id="mint" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#88f8dc"/><stop offset="1" stop-color="#35decf"/></linearGradient></defs>
 <rect x=".5" y=".5" width="154" height="45" rx="10" stroke="#476787" fill="#11253b"/>
 <g color="#ecf7ff" stroke="#ecf7ff" transform="translate(15,12) scale(.9)"><path fill="currentColor" d="M6 4c0-1.6 1-2 2-1.4l13 8.3c1 .7 1 1.5 0 2.2L8 21.4c-1 .6-2 .2-2-1.4Z"/></g>
-<text fill="#ecf7ff" x="91" y="29" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="16">Обзор · 24 с</text>
+<text fill="#ecf7ff" x="91" y="29" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="16">Обзор · 1:36</text>
 </svg>

@@ -11,13 +11,13 @@
 
 <p align="center">
   <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.28 for Android TV"></a>&nbsp;
-  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the 24-second home screen tour"></a>
+  <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the Kassatka TV 4.28 tour on Haier (1:36)"></a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.28">Kassatka TV 4.28</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
-  <sub>The earlier home screen tour includes English and Russian captions. <a href="#iptv-on-the-home-screen">IPTV setup</a></sub>
+  <sub>Kassatka TV 4.28 on Haier · 1:36 · English and Russian captions · <a href="#iptv-on-the-home-screen">IPTV setup</a></sub>
 </p>
 
 ## What’s new in 4.28
