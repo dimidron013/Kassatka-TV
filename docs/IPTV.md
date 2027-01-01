@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.28
+# IPTV in Kassatka TV 4.30
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
@@ -7,6 +7,8 @@
 0:03 IPTV settings · 0:23 Star a channel · 0:28 Check favorites · 0:41 Live TV menu · 0:56 Working channels only
 
 ## Two ways to open IPTV
+
+**On a phone**, swipe down on the wallpaper and tap **IPTV** below **All apps** to open settings. To watch, tap **IPTV** at the top left of Home. If your favorites are empty, this shortcut opens settings. The instructions below cover the TV remote.
 
 **To watch**, select **IPTV** at the top left of Home. Your favorites appear on the left with a muted preview on the right. The shortcut appears when the list includes at least one starred channel.
 

@@ -31,15 +31,17 @@ final class AppIconLoader {
     };
     private volatile boolean closed;
     private final int bannerWidth,iconSize,catalogIconSize;
+    private final boolean phone;
     AppIconLoader(Context context) {
         app = context.getApplicationContext();
+        phone=PhoneLayout.active(context);
         android.util.DisplayMetrics metrics=context.getResources().getDisplayMetrics();
         int span=Math.max(metrics.widthPixels,metrics.heightPixels);
         // Six tiles across with headroom for focus and launch transforms.
         bannerWidth=16*Math.max(16,Math.min(30,(span+79)/80));
         iconSize=Math.max(160,Math.min(320,span/12));
         // The small icon occupies 30dp, even when the studio source is a full-size vector.
-        catalogIconSize=Math.max(64,Math.min(160,Math.round(60*metrics.density)));
+        catalogIconSize=Math.max(64,Math.min(phone?240:160,Math.round(60*metrics.density)));
     }
 
     CatalogIndex catalogIndex(Runnable changed) { return new CatalogIndex(app,worker,ui,changed); }
@@ -184,10 +186,18 @@ final class AppIconLoader {
         LaunchTarget target=new LaunchTarget();
         worker.execute(()->{
             if (closed) return;
-            try { target.intent=launchIntent(app.getPackageManager(),pkg); }
+            try { target.intent=targetIntent(app.getPackageManager(),pkg); }
             catch (RuntimeException unavailable) { /* Retry through the normal launch path. */ }
         });
         return target;
+    }
+
+    Intent targetIntent(PackageManager packages,String pkg) {
+        if (phone) {
+            Intent touch=packages.getLaunchIntentForPackage(pkg);
+            if (touch!=null) return touch;
+        }
+        return launchIntent(packages,pkg);
     }
 
     static Intent launchIntent(PackageManager packages, String pkg) {
@@ -290,7 +300,7 @@ final class AppIconLoader {
             });
             return;
         }
-        Bitmap banner = readBanner(pkg);
+        Bitmap banner = phone?null:readBanner(pkg);
         Bitmap fallback = banner == null ? cachedIcon(pkg, true) : null;
         int color = fallback == null ? CatalogTile.NEUTRAL : catalogColor(pkg, fallback);
         if (closed) return;
@@ -331,7 +341,7 @@ final class AppIconLoader {
     private Bitmap cachedIcon(String pkg, boolean catalog) {
         try {
             PackageManager packages = app.getPackageManager();
-            Intent launch = launchIntent(packages, pkg);
+            Intent launch = targetIntent(packages, pkg);
             String key = (catalog ? "catalog:" : "icon:") + pkg + ":" + (launch == null ? null : launch.getComponent())
                     + ":" + packages.getPackageInfo(pkg, 0).lastUpdateTime;
             Bitmap bitmap = cache.get(key);

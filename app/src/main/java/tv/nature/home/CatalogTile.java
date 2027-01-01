@@ -23,6 +23,7 @@ final class CatalogTile extends FrameLayout {
     private final FrameLayout surface;
     private final View outline;
     private final boolean compact;
+    private final boolean phone;
     private final int stroke;
     private ColorDrawable pinShade;
     private Drawable star;
@@ -64,12 +65,13 @@ final class CatalogTile extends FrameLayout {
     private CatalogTile(Context context,String name,boolean compact) {
         super(context);
         this.compact = compact;
+        phone=PhoneLayout.active(context);
         setId(View.generateViewId());
         setFocusable(true);
         setDefaultFocusHighlightEnabled(false);
         setClickable(true);
         setContentDescription(name);
-        int radius = dp(compact ? 7 : 10);
+        int radius = dp(phone?compact?10:15:compact?7:10);
         outline = new View(context);
         GradientDrawable ring = new GradientDrawable();
         int line = dp(2);
@@ -86,6 +88,20 @@ final class CatalogTile extends FrameLayout {
         surface = new TileSurface(context, radius, fill);
         LayoutParams art = new LayoutParams(-1, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         addView(surface, art);
+        if (phone && !compact) {
+            TextView title=new TextView(context);
+            title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            title.setText(name);
+            title.setTextColor(SoftLight.TEXT);
+            title.setIncludeFontPadding(false);
+            title.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setShadowLayer(dp(3),0,dp(1),Color.BLACK);
+            SoftLight.type(title,550);
+            title.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,TypedValue.COMPLEX_UNIT_DIP);
+            addView(title,new LayoutParams(-1,dp(35),Gravity.BOTTOM));
+        }
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
@@ -99,8 +115,13 @@ final class CatalogTile extends FrameLayout {
         ((LayoutParams) outline.getLayoutParams()).topMargin = top - stroke;
         int available = slot - Math.max(border + (compact ? 0 : dp(24)), top + inset);
         int width = Math.max(1, Math.min(MeasureSpec.getSize(widthSpec) - border,
-                Math.round(available * 16f / 9f)));
-        int height = Math.round(width * 9f / 16f);
+                phone?dp(compact?46:54):Math.round(available * 16f / 9f)));
+        int height = phone?width:Math.round(width * 9f / 16f);
+        if (phone) {
+            int y=compact?(slot-height)/2:dp(8);
+            ((LayoutParams)surface.getLayoutParams()).topMargin=y;
+            ((LayoutParams)outline.getLayoutParams()).topMargin=y-stroke;
+        }
         surface.getLayoutParams().width = width;
         surface.getLayoutParams().height = height;
         outline.getLayoutParams().width = width + 2 * stroke;
@@ -122,6 +143,18 @@ final class CatalogTile extends FrameLayout {
     }
 
     private void showRow(Bitmap fallback,int drawable) {
+        if (phone) {
+            ImageView image=new ImageView(getContext());
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if(fallback==null) {
+                image.setImageResource(drawable);
+                int pad=dp(compact?8:11);
+                image.setPadding(pad,pad,pad,pad);
+            } else image.setImageBitmap(fallback);
+            surface.addView(image,new LayoutParams(-1,-1));
+            refreshFocus();
+            return;
+        }
         // A single label avoids a weighted row and an extra measure per app.
         String name=getContentDescription().toString();
         TextView label=new TextView(getContext());
@@ -191,7 +224,7 @@ final class CatalogTile extends FrameLayout {
     @Override protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
         if (star == null) return;
-        int size = Math.min(star.getIntrinsicWidth(), surface.getHeight() / 4);
+        int size = phone?dp(17):Math.min(star.getIntrinsicWidth(), surface.getHeight() / 4);
         int inset = size / 4;
         int right = surface.getRight() - inset, top = surface.getTop() + inset;
         star.setBounds(right - size, top, right, top + size);

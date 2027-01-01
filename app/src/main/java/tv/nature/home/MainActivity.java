@@ -81,6 +81,8 @@ public class MainActivity extends LocalizedActivity {
     private static final int DEFAULT_WALLPAPER = 0;
     static final int MAX_FAVORITES = 9;
     private static final int VISIBLE_FAVORITES = 6;
+    private boolean phone;
+    private boolean verticalPhone;
     private static final long WEATHER_INTERVAL_MS = 30L * 60L * 1000L;
     private static final String DEFAULT_WEATHER_CITY = "";
     // These are curated nature photos. The app downloads them only in the background
@@ -231,6 +233,7 @@ public class MainActivity extends LocalizedActivity {
     private FrameLayout root;
     private LinearLayout homeContent;
     private View homeStatus;
+    private View phoneClock;
     private DockClock dockClock;
     private View homeDock;
     private View appsPanel;
@@ -273,6 +276,9 @@ public class MainActivity extends LocalizedActivity {
     @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // Old overload only below API 33.
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        phone=PhoneLayout.active(this);
+        verticalPhone=phone && getResources().getConfiguration().orientation==
+                android.content.res.Configuration.ORIENTATION_PORTRAIT;
         if(getApplication() instanceof LauncherApplication) liveSource=IptvStore.HTTP;
         iconLoader = new AppIconLoader(this);
         catalogIndex = iconLoader.catalogIndex(this::catalogUpdated);
@@ -868,6 +874,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void scheduleDockHide() {
         handler.removeCallbacks(hideIdleDock);
+        if (phone) return;
         if (foreground && tileMenu == null && movingTile == null && !dockAutoHidden && canShowHomeChrome()
                 && homeContent.getVisibility() == View.VISIBLE)
             handler.postDelayed(hideIdleDock, DOCK_IDLE_MS);
@@ -917,8 +924,49 @@ public class MainActivity extends LocalizedActivity {
         scheduleDockHide();
     }
 
+    private float startX,startY;
+    private boolean homeGesture,gestureHandled;
+
+    private boolean phoneSwipe(MotionEvent event) {
+        int action=event.getActionMasked();
+        if (action==MotionEvent.ACTION_DOWN) {
+            gestureHandled=false;
+            startX=event.getX();
+            startY=event.getY();
+            homeGesture=foreground && (canShowHomeChrome() || movingTile!=null) && tileMenu==null && pendingLaunch==null
+                    && homeDock!=null && homeDock.isShown() && !resumeShelf.isOpen();
+        }
+        if(gestureHandled) return true;
+        if(event.getPointerCount()!=1 || action==MotionEvent.ACTION_CANCEL) homeGesture=false;
+        if(!homeGesture || action!=MotionEvent.ACTION_MOVE || (!canShowHomeChrome() && movingTile==null)
+                || tileMenu!=null) return false;
+        float dx=event.getX()-startX,dy=event.getY()-startY;
+        boolean vertical=Math.abs(dy)>Math.abs(dx)*1.3f && Math.abs(dy)>dp(64);
+        boolean across=Math.abs(dx)>Math.abs(dy)*1.3f && Math.abs(dx)>dp(42) && startY>=homeDock.getTop()-dp(20);
+        if(!(vertical && movingTile==null) && !across) return false;
+        // Cancel the original icon press before replacing or scrolling the shelf.
+        gestureHandled=true;
+        MotionEvent cancel=MotionEvent.obtain(event);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(cancel);
+        cancel.recycle();
+        if(vertical) {
+            if(dy<0) showApps(); else openControls();
+        } else {
+            FavoriteRow row=(FavoriteRow)((ViewGroup)homeDock).getChildAt(0);
+            int direction=(dx<0?1:-1)*(row.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-1:1);
+            if(movingTile!=null) shiftTile(-direction);
+            else {
+                View next=row.getChildAt(row.first+(direction>0?row.capacity:-1));
+                if(next!=null) { row.reveal(next); TvMotion.enter(row); }
+            }
+        }
+        return true;
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         lastMenuInput=SystemClock.uptimeMillis();
+        if (phone && phoneSwipe(event)) return true;
         if (event.getActionMasked()==MotionEvent.ACTION_DOWN && catalogVisibility!=null)
             catalogVisibility.scroll.finishOpening();
         return super.dispatchTouchEvent(event);
@@ -1101,6 +1149,7 @@ public class MainActivity extends LocalizedActivity {
                 catalogVisibility.close();
                 return;
             }
+            if(catalogVisibility!=null && catalogVisibility.search!=null) catalogVisibility.search.reset();
             // A retained hardware layer temporarily drops its focused listener
             // while folding. Never reuse that hierarchy or an editor session.
             if (catalogVisibility!=null && catalogVisibility.reusable
@@ -1176,7 +1225,10 @@ public class MainActivity extends LocalizedActivity {
         PackageManager pm = context.getPackageManager();
         List<ResolveInfo> found = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (String category : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER}) {
+        String[] categories=PhoneLayout.active(context)
+                ?new String[]{Intent.CATEGORY_LAUNCHER,Intent.CATEGORY_LEANBACK_LAUNCHER}
+                :new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER,Intent.CATEGORY_LAUNCHER};
+        for (String category : categories) {
             Intent query = new Intent(Intent.ACTION_MAIN).addCategory(category);
             for (ResolveInfo item : pm.queryIntentActivities(query,0)) {
                 if (item.activityInfo == null || !item.activityInfo.exported || !item.activityInfo.enabled
@@ -1294,7 +1346,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private void openTileMenu(View source) {
-        if (tileMenu!=null || !source.isShown() || !source.isFocused()) return;
+        if (tileMenu!=null || !source.isShown() || (!phone && !source.isFocused())) return;
         panels.clear(root);
         clearUndo();
         handler.removeCallbacks(hideIdleDock);
@@ -1380,6 +1432,12 @@ public class MainActivity extends LocalizedActivity {
         SoftLight.type(moveHint,600);
         moveHint.setBackgroundResource(R.drawable.bg_glass_card);
         moveHint.setPadding(dp(18),dp(10),dp(18),dp(10));
+        if (phone) {
+            moveHint.setText(getString(R.string.phone_move_actions,getString(R.string.ui_move),getString(R.string.ui_done)));
+            moveHint.setMinHeight(dp(48));
+            moveHint.setGravity(Gravity.CENTER);
+            moveHint.setOnClickListener(v->finishMove(true));
+        }
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin=dp(18)+Math.max(shell.getHeight(),dp(166));
         root.addView(moveHint,lp);
@@ -1699,7 +1757,7 @@ public class MainActivity extends LocalizedActivity {
         if(controls!=null) controls.liveAvailable(!channels.isEmpty());
         if(settingsOrigin!=null) settingsOrigin.liveAvailable(!channels.isEmpty());
         if (channels.isEmpty() && liveShortcut.isFocused()) centerButton.requestFocusFromTouch();
-        liveShortcut.setVisibility(channels.isEmpty()?View.GONE:View.VISIBLE);
+        liveShortcut.setVisibility(!phone && channels.isEmpty()?View.GONE:View.VISIBLE);
         resumeShelf.liveAvailable(!channels.isEmpty());
     }
 
@@ -1943,6 +2001,7 @@ public class MainActivity extends LocalizedActivity {
 
     private void dimDockForControls() {
         sceneNotice.setAlpha(controls==null?1f:0f);
+        if(phoneClock!=null) phoneClock.setAlpha(controls==null?1f:0f);
         ViewGroup shell=(ViewGroup)homeDock;
         ViewGroup shelf=(ViewGroup)shell.getChildAt(0);
         for(int i=0;i<shelf.getChildCount();i++){
@@ -1980,6 +2039,12 @@ public class MainActivity extends LocalizedActivity {
         returnToIptvControl=screen==IptvSettingsActivity.class;
         closeControls();
         if(returnToIptvControl) updatePanelVisibility(true);
+    }
+
+    void quickApplications() {
+        if(!phone || controls==null) return;
+        closeControls();
+        showApps();
     }
 
     void quickLiveMenu() {
@@ -2132,7 +2197,8 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout content = new LinearLayout(this);
         homeContent = content;
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(42), dp(26), dp(42), dp(10));
+        if (phone) content.setPadding(dp(16),dp(10),dp(16),dp(16));
+        else content.setPadding(dp(42), dp(26), dp(42), dp(10));
         content.setClipChildren(false);
         content.setClipToPadding(false);
         root.addView(content, new FrameLayout.LayoutParams(-1, -1));
@@ -2161,7 +2227,10 @@ public class MainActivity extends LocalizedActivity {
         liveShortcut.setContentDescription("IPTV · "+getString(R.string.iptv_favorites));
         liveShortcut.setFocusable(true);
         liveShortcut.setDefaultFocusHighlightEnabled(false);
-        liveShortcut.setOnClickListener(v->openLiveShortcut());
+        liveShortcut.setOnClickListener(v->{
+            if(phone && liveChannels.isEmpty()) startActivity(new Intent(this,IptvSettingsActivity.class));
+            else openLiveShortcut();
+        });
         liveShortcut.setOnFocusChangeListener((v,focused)->{
             int color=focused?SoftLight.INK:SoftLight.TEXT;
             liveShortcut.setTextColor(color);
@@ -2176,7 +2245,7 @@ public class MainActivity extends LocalizedActivity {
         header.addView(statusSlot, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout statusCapsule = new LinearLayout(this);
         statusCapsule.setGravity(Gravity.CENTER_VERTICAL);
-        statusCapsule.setPadding(dp(18), dp(5), dp(22), dp(5));
+        if (!phone) statusCapsule.setPadding(dp(18), dp(5), dp(22), dp(5));
         // Let the weather, network, and clock float over the wallpaper.
         statusSlot.addView(statusCapsule, new FrameLayout.LayoutParams(-2, -2, Gravity.END | Gravity.CENTER_VERTICAL));
         weatherStatus = text("", 17, SoftLight.TEXT, false);
@@ -2188,7 +2257,7 @@ public class MainActivity extends LocalizedActivity {
         weatherStatus.setSingleLine();
         weatherStatus.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         weatherParams.weight=1;
-        statusCapsule.addView(weatherStatus, weatherParams);
+        if(!verticalPhone) statusCapsule.addView(weatherStatus, weatherParams);
         networkStatus = new LinearLayout(this);
         networkStatus.setOrientation(LinearLayout.HORIZONTAL);
         networkStatus.setGravity(Gravity.CENTER);
@@ -2222,13 +2291,26 @@ public class MainActivity extends LocalizedActivity {
             signalBars[i] = bar;
         }
         LinearLayout.LayoutParams networkParams = new LinearLayout.LayoutParams(-2, dp(30));
-        networkParams.rightMargin = dp(16);
+        networkParams.rightMargin = dp(phone?3:16);
+        if (phone) {
+            networkLabel.setVisibility(View.GONE);
+            dotParams.rightMargin=0;
+            barsParams.leftMargin=dp(4);
+            weatherParams.rightMargin=dp(6);
+            weatherStatus.setTextSize(14);
+            if (getResources().getConfiguration().screenWidthDp<380) networkStatus.setVisibility(View.GONE);
+        }
         statusCapsule.addView(networkStatus, networkParams);
         centerButton=HomeControls.trigger(this);
         centerButton.setOnClickListener(v->openControls());
         centerButton.setPadding(dp(8),dp(10),dp(8),dp(10));
         LinearLayout.LayoutParams centerParams=new LinearLayout.LayoutParams(dp(40),dp(44));
         centerParams.rightMargin=dp(12);
+        if (phone) {
+            centerButton.setPadding(dp(12),dp(12),dp(12),dp(12));
+            centerParams.width=centerParams.height=dp(48);
+            centerParams.rightMargin=dp(3);
+        }
         statusCapsule.addView(centerButton,centerParams);
         LinearLayout clockColumn = new LinearLayout(this);
         clockColumn.setOrientation(LinearLayout.VERTICAL);
@@ -2237,7 +2319,7 @@ public class MainActivity extends LocalizedActivity {
         TextClock clock = dockClock!=null ? dockClock : new TextClock(this);
         clock.setFormat24Hour("HH:mm");
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(getResources().getConfiguration().screenWidthDp>=800?33:24);
+        clock.setTextSize(phone?22:getResources().getConfiguration().screenWidthDp>=800?33:24);
         SoftLight.type(clock,650);
         clock.setIncludeFontPadding(false);
         clock.setLetterSpacing(-.03f);
@@ -2248,7 +2330,7 @@ public class MainActivity extends LocalizedActivity {
         clockColumn.addView(clock);
         TextView date = new TextView(this);
         java.util.Locale locale=getResources().getConfiguration().getLocales().get(0);
-        String pattern=android.text.format.DateFormat.getBestDateTimePattern(locale,"MMMEd");
+        String pattern=android.text.format.DateFormat.getBestDateTimePattern(locale,verticalPhone?"MMMMEEEEd":"MMMEd");
         java.time.format.DateTimeFormatter calendarFormat=java.time.format.DateTimeFormatter.ofPattern(pattern,locale);
         date.setText(calendarFormat.format(java.time.LocalDate.now()));
         clock.addTextChangedListener(new android.text.TextWatcher() {
@@ -2262,10 +2344,42 @@ public class MainActivity extends LocalizedActivity {
         date.setTextColor(0xffe3eaf1);
         SoftLight.type(date,500);
         date.setIncludeFontPadding(false);
-        date.setTextSize(14);
+        date.setTextSize(phone?12:14);
         date.setGravity(Gravity.END);
-        clockColumn.addView(date);
-        statusCapsule.addView(clockColumn);
+        phoneClock=null;
+        if(verticalPhone) {
+            phoneClock=clockColumn;
+            clockColumn.setGravity(Gravity.CENTER_HORIZONTAL);
+            int heightDp=getResources().getConfiguration().screenHeightDp;
+            int pad=Math.max(8,Math.min(68,(heightDp-500)/6));
+            int size=heightDp<620?62:heightDp<720?78:94;
+            clockColumn.setPadding(0,dp(pad),0,dp(8));
+            clock.setMinWidth(0);
+            clock.setGravity(Gravity.CENTER);
+            clock.setFormat12Hour("h:mm a");
+            SoftLight.type(clock,550);
+            clock.setLetterSpacing(-.045f);
+            clock.setAutoSizeTextTypeUniformWithConfiguration(36,size,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+            clock.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(size+16)));
+            clock.setShadowLayer(dp(9),0,dp(2),0x74041220);
+            date.setGravity(Gravity.CENTER);
+            date.setSingleLine();
+            date.setShadowLayer(dp(4),0,dp(1),Color.BLACK);
+            date.setAutoSizeTextTypeUniformWithConfiguration(12,18,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
+            clockColumn.addView(date,0,new LinearLayout.LayoutParams(-1,dp(27)));
+            weatherStatus.setBackground(SoftLight.plate(this,0x85112438,22));
+            weatherStatus.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(SoftLight.MINT));
+            weatherStatus.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,17);
+            weatherStatus.setPadding(dp(16),0,dp(16),0);
+            weatherParams.rightMargin=0;
+            weatherParams.weight=0;
+            weatherParams.topMargin=dp(8);
+            clockColumn.addView(weatherStatus,weatherParams);
+            content.addView(clockColumn,new LinearLayout.LayoutParams(-1,-2));
+        } else {
+            clockColumn.addView(date);
+            statusCapsule.addView(clockColumn);
+        }
         restoreCachedWeather();
 
         sceneNotice=homeNotice(R.drawable.quick_pic);
@@ -2292,6 +2406,7 @@ public class MainActivity extends LocalizedActivity {
     // Keep all pins attached so reordering and saving still use the full package order.
     private static final class FavoriteRow extends LinearLayout implements Runnable {
         int first;
+        int capacity=VISIBLE_FAVORITES;
         private long navigationUntil;
         FavoriteRow(Context context) { super(context); }
 
@@ -2318,19 +2433,19 @@ public class MainActivity extends LocalizedActivity {
         @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
             super.onLayout(changed,l,t,r,b);
             // A new window changes tile positions without resizing the row itself.
-            if (getChildCount()>VISIBLE_FAVORITES && getFocusedChild() instanceof HomeTile tile
+            if (getChildCount()>capacity && getFocusedChild() instanceof HomeTile tile
                     && tile.reflection!=null) tile.reflection.align();
         }
 
         boolean reveal(View tile) {
             int index=indexOfChild(tile);
-            int start=Math.max(0,Math.min(first,getChildCount()-VISIBLE_FAVORITES));
+            int start=Math.max(0,Math.min(first,getChildCount()-capacity));
             if (index<start) start=Math.max(0,index);
-            else if (index>=start+VISIBLE_FAVORITES) start=index-VISIBLE_FAVORITES+1;
+            else if (index>=start+capacity) start=index-capacity+1;
             boolean shifted=first!=start;
             first=start;
             for(int i=0;i<getChildCount();i++)
-                getChildAt(i).setVisibility(i>=first && i<first+VISIBLE_FAVORITES ? VISIBLE : GONE);
+                getChildAt(i).setVisibility(i>=first && i<first+capacity ? VISIBLE : GONE);
             return shifted;
         }
 
@@ -2370,14 +2485,21 @@ public class MainActivity extends LocalizedActivity {
         // The mockup spaces the visible banners, excluding the focus insets of each HomeTile.
         float gapFraction=.018866f;
         int slot=Math.round(width*(1f-2*.0506f+gapFraction)/VISIBLE_FAVORITES);
-        HomeTile.Geometry geometry=new HomeTile.Geometry(slot,Math.round(width*gapFraction),dp(5));
+        if(phone) {
+            dock.capacity=Math.min(6,Math.max(3,(metrics.widthPixels-dp(32))/dp(72)));
+            slot=Math.min(dp(86),(metrics.widthPixels-dp(32))/dock.capacity);
+        }
+        HomeTile.Geometry geometry=phone?new HomeTile.Geometry(Math.min(dp(66),slot-dp(6)),dp(5))
+                :new HomeTile.Geometry(slot,Math.round(width*gapFraction),dp(5));
         int cardWidth=geometry.width, cardHeight=geometry.height;
         int gap=slot-cardWidth;
         int buttonSize=Math.max(dp(48),Math.round(width*.0525f));
         float frameHeight=width*9f/16f;
         int bottom=Math.max(0,Math.round(frameHeight*.0294f)-content.getPaddingBottom());
+        if(phone) { bottom=0;buttonSize=dp(52); }
         int shellHeight=Math.max(Math.round(frameHeight*(1f-.7182f))+dp(8)+geometry.verticalInset-content.getPaddingBottom(),
                 dp(8)+cardHeight+buttonSize+bottom);
+        if (phone) shellHeight=dp(12)+cardHeight+buttonSize;
         content.addView(dockShell,new LinearLayout.LayoutParams(-1,shellHeight));
         if (reflection!=null) reflectionRow.addView(reflection,new FrameLayout.LayoutParams(cardWidth,-1));
         for (int i = 0; i < count; i++) {
@@ -2390,12 +2512,12 @@ public class MainActivity extends LocalizedActivity {
             dock.addView(card, tile);
         }
         FrameLayout.LayoutParams shelfParams=new FrameLayout.LayoutParams(
-                slot*Math.min(VISIBLE_FAVORITES,count),cardHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+                slot*Math.min(dock.capacity,count),cardHeight,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
         dockShell.addView(dock,shelfParams);
         FrameLayout.LayoutParams mirrorSpace=new FrameLayout.LayoutParams(-1,dp(30));
         mirrorSpace.topMargin=cardHeight;
         dockShell.addView(reflectionRow,mirrorSpace);
-        appsAction=appsShortcut(Math.max(dp(14),Math.round(width*.0147f)));
+        appsAction=appsShortcut(phone?dp(24):Math.max(dp(14),Math.round(width*.0147f)));
         FrameLayout.LayoutParams shortcut=new FrameLayout.LayoutParams(buttonSize,buttonSize,
                 Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         shortcut.bottomMargin=bottom;
@@ -2448,7 +2570,14 @@ public class MainActivity extends LocalizedActivity {
         card.setClickable(true);
         card.setTag(pkg);
         card.setElevation(dp(2));
-        card.setOnClickListener(v -> launchTile(v,pkg));
+        card.setOnClickListener(v -> {
+            if (movingTile!=null) { if(v==movingTile) finishMove(true);return; }
+            launchTile(v,pkg);
+        });
+        if(phone) card.setOnLongClickListener(v->{
+            if (movingTile==null) openTileMenu(v);
+            return true;
+        });
         card.setOnFocusChangeListener((v, focused) -> {
             // Android can briefly give the first tile focus while its parent
             // becomes visible. Only animate the actual returning button.
@@ -2489,7 +2618,12 @@ public class MainActivity extends LocalizedActivity {
         button.setMaxLines(1);
         button.setEllipsize(TextUtils.TruncateAt.END);
         button.setAutoSizeTextTypeUniformWithConfiguration(11,14,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
-        button.setMaxWidth(dp(Math.max(100, (getResources().getConfiguration().screenWidthDp-214)/3)));
+        if (verticalPhone) {
+            button.setPadding(dp(4),dp(4),dp(4),dp(4));
+            button.setMinHeight(dp(48));
+            button.setMaxLines(2);
+            button.setBackground(SoftLight.plate(this,0x681b334b,16));
+        } else button.setMaxWidth(dp(Math.max(100, (getResources().getConfiguration().screenWidthDp-214)/3)));
         button.setFocusable(true);
         button.setClickable(true);
         button.setDefaultFocusHighlightEnabled(false);
@@ -2512,6 +2646,7 @@ public class MainActivity extends LocalizedActivity {
         grid.setAlpha(.94f);
         button.addView(grid,new FrameLayout.LayoutParams(iconSize,iconSize,Gravity.CENTER));
         button.setOnClickListener(v->showApps());
+        if (phone) button.setBackground(SoftLight.plate(this,0x80152c42,18));
         button.setOnLongClickListener(v->{
             if(!openLiveShortcut()) return false;
             quickOrigin=v;
@@ -2559,23 +2694,39 @@ public class MainActivity extends LocalizedActivity {
     private CatalogVisibility createCatalog() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(32), dp(21), dp(32), dp(22));
+        if (phone) panel.setPadding(dp(12),dp(12),dp(12),dp(12));
+        else panel.setPadding(dp(32), dp(21), dp(32), dp(22));
         panel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x99061120, 0x66061120, 0x59061120}));
         LinearLayout top = new LinearLayout(this);
         top.setPadding(dp(5), 0, dp(5), 0);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(top, new LinearLayout.LayoutParams(-1, -2));
+        if (!verticalPhone) panel.addView(top, new LinearLayout.LayoutParams(-1, -2));
         TextView heading = text(UiLanguage.text(R.string.ui_all_apps,"Все приложения"), 26, Color.WHITE, true);
         SoftLight.type(heading,700);
         heading.setMaxLines(1);
         heading.setAutoSizeTextTypeUniformWithConfiguration(14,26,1,android.util.TypedValue.COMPLEX_UNIT_DIP);
         heading.setEllipsize(TextUtils.TruncateAt.END);
         heading.setPadding(0,0,dp(8),0);
-        top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
+        if (verticalPhone) {
+            LinearLayout titleRow=new LinearLayout(this);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+            titleRow.setPadding(dp(6),0,0,dp(8));
+            titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+            ImageView close=new ImageView(this);
+            close.setImageResource(R.drawable.quick_close);
+            close.setColorFilter(SoftLight.TEXT);
+            close.setPadding(dp(12),dp(12),dp(12),dp(12));
+            close.setContentDescription(getString(R.string.ui_close));
+            close.setOnClickListener(v->onBackPressed());
+            titleRow.addView(close,dp(48),dp(48));
+            panel.addView(titleRow,-1,-2);
+            panel.addView(top,-1,-2);
+        } else top.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView toggleButton = editButton(UiLanguage.text(R.string.ui_edit_home,"Изменить главную"));
         toggleButton.setId(View.generateViewId());
-        top.addView(toggleButton);
+        if(verticalPhone) top.addView(toggleButton,new LinearLayout.LayoutParams(0,-2,1));
+        else top.addView(toggleButton);
         TextView status = text("", 14, SoftLight.SOFT, false);
         SoftLight.type(status,500);
         status.setVisibility(View.GONE);
@@ -2613,8 +2764,24 @@ public class MainActivity extends LocalizedActivity {
                 () -> updateEditorFocusLinks(toggleButton, grid, favoriteStrip, editMode[0]));
         visibility.panel=panel;
         visibility.editing=editMode;
+        if(phone) {
+            visibility.search=new PhoneCatalogSearch(this);
+            visibility.search.onFilter(()->{
+                scroll.finishOpening();
+                scroll.scrollTo(0,0);
+                visibility.populate(false);
+                visibility.restoreLinks.run();
+            });
+            LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);
+            searchParams.setMargins(dp(5),0,dp(5),dp(6));
+            panel.addView(visibility.search,panel.indexOfChild(top)+(verticalPhone?0:1),searchParams);
+        }
         toggleButton.setOnClickListener(v -> {
             visibility.reusable=false;
+            if(visibility.search!=null) {
+                visibility.search.reset();
+                visibility.search.setVisibility(editMode[0]?View.VISIBLE:View.GONE);
+            }
             editMode[0] = !editMode[0];
             visibility.populate(false);
             visibility.manageButton.setVisibility(editMode[0] ? View.GONE : View.VISIBLE);
@@ -2639,6 +2806,12 @@ public class MainActivity extends LocalizedActivity {
                 String pkg = item.pkg;
                 CatalogTile card = new CatalogTile(this, item);
                 card.setTag(pkg);
+                if(phone) card.setOnLongClickListener(v->{
+                    if(visibility.managing || editMode[0]) return false;
+                    visibility.search.dismissKeyboard();
+                    openTileMenu(v);
+                    return true;
+                });
                 card.setOnClickListener(v -> {
                     if (visibility.managing) {
                         visibility.change(card);
@@ -2648,7 +2821,10 @@ public class MainActivity extends LocalizedActivity {
                                 toggleButton, grid, moving, moveStart, null);
                         updateEditorFocusLinks(toggleButton, grid, favoriteStrip, true);
                     }
-                    else launchTile(v,pkg);
+                    else {
+                        if(visibility.search!=null) visibility.search.dismissKeyboard();
+                        launchTile(v,pkg);
+                    }
                 });
                 card.setOnFocusChangeListener((v, focused) -> {
                     card.focusChanged(focused);
@@ -2671,6 +2847,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private final class CatalogVisibility {
+        private PhoneCatalogSearch search;
         private LinearLayout panel;
         private boolean reusable=true;
         private final CatalogPreferences preferences = new CatalogPreferences(getPreferences(MODE_PRIVATE));
@@ -2707,6 +2884,9 @@ public class MainActivity extends LocalizedActivity {
             this.status = status;
             this.scroll = scroll;
             scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->scroll.bindVisible(iconLoader));
+            if(phone) scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if (b-t!=ob-ot) scroll.bindVisible(iconLoader);
+            });
             this.restoreLinks = restoreLinks;
             settings = CatalogTile.settings(MainActivity.this);
             settings.setOnClickListener(v -> {
@@ -2725,6 +2905,10 @@ public class MainActivity extends LocalizedActivity {
             editor.setNextFocusLeftId(manageButton.getId());
             manageButton.setOnClickListener(v -> {
                 reusable=false;
+                if(search!=null) {
+                    search.reset();
+                    search.setVisibility(View.GONE);
+                }
                 managing = true;
                 returnTile = null;
                 setHeading(UiLanguage.text(R.string.ui_app_visibility,"Видимость приложений"),false);
@@ -2745,8 +2929,9 @@ public class MainActivity extends LocalizedActivity {
             TextView button = editButton(title);
             button.setId(View.generateViewId());
             button.setVisibility(View.GONE);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = dp(9);
+            LinearLayout.LayoutParams lp = verticalPhone?new LinearLayout.LayoutParams(0,-2,1)
+                    :new LinearLayout.LayoutParams(-2,-2);
+            lp.rightMargin = dp(verticalPhone?6:9);
             top.addView(button, top.indexOfChild(editor), lp);
             return button;
         }
@@ -2773,16 +2958,19 @@ public class MainActivity extends LocalizedActivity {
         private void populate(boolean showHidden) {
             scroll.grid.removeAllViews();
             // The local shortcut is not an installed package or an editable favorite.
-            if (!managing && !editing[0]) scroll.addTile(settings);
+            if (!managing && !editing[0] && (search==null || search.matches(settings))) scroll.addTile(settings);
             for (CatalogTile card : cards) {
-                if (preferences.hidden((String)card.getTag(),card.getContentDescription()) == showHidden) {
+                if ((search==null || search.matches(card)) &&
+                        preferences.hidden((String)card.getTag(),card.getContentDescription()) == showHidden) {
                     scroll.addTile(card);
                 }
             }
+            if(search!=null) search.showCount(scroll.grid.getChildCount());
             scroll.bindVisible(iconLoader);
         }
 
         private void display(boolean showHidden, int position) {
+            if(phone && hiddenTab!=showHidden) scroll.scrollTo(0,0);
             hiddenTab = showHidden;
             TextView active = hiddenTab ? hidden : shown;
             active.requestFocus();
@@ -2817,6 +3005,7 @@ public class MainActivity extends LocalizedActivity {
 
         void close() {
             managing = false;
+            if(search!=null) search.setVisibility(View.VISIBLE);
             if (visibilityFromSettings) {
                 visibilityFromSettings=false;
                 MainActivity.this.onBackPressed();
@@ -2885,7 +3074,7 @@ public class MainActivity extends LocalizedActivity {
             String title=favoriteName(pkg);
             CatalogTile card = new CatalogTile(this, pkg, title, catalogIndex.keyFor(pkg), iconLoader);
             card.setTag(pkg);
-            card.setOnClickListener(v -> { });
+            card.setOnClickListener(v -> { if(phone) beginMove(v,pkg); });
             Runnable describe=()->status.setText(getString(moving[0]
                     ? R.string.ui_move_ok_pin_back_cancel : R.string.ui_ok_move_add_apps, title));
             card.setOnFocusChangeListener((v, focused) -> {
@@ -2939,7 +3128,7 @@ public class MainActivity extends LocalizedActivity {
                 }
                 return true;
             });
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(112), dp(62));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(phone?58:112), dp(62));
             params.rightMargin = dp(10);
             strip.addView(card, params);
         }
@@ -3009,7 +3198,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     private boolean launch(String pkg,Intent prepared) {
-        Intent intent = prepared!=null ? prepared : AppIconLoader.launchIntent(getPackageManager(), pkg);
+        Intent intent = prepared!=null ? prepared : iconLoader.targetIntent(getPackageManager(), pkg);
         if (intent != null) {
             try {
                 if (ValueAnimator.areAnimatorsEnabled()) {

@@ -56,7 +56,7 @@ final class IptvTracks {
         Context c=video.getContext();
         captions=new TextView(c);
         captions.setTextColor(Color.WHITE);
-        captions.setTextSize(TypedValue.COMPLEX_UNIT_PX,height*.048f);
+        captions.setTextSize(TypedValue.COMPLEX_UNIT_PX,PhoneLayout.portrait(c)?width*.044f:height*.048f);
         captions.setShadowLayer(3,1,1,Color.BLACK);
         captions.setBackgroundColor(0xb807111e);
         captions.setGravity(Gravity.CENTER);

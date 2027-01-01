@@ -67,7 +67,7 @@ final class IptvPanel extends FrameLayout {
         volatile long last;
     }
     private final DateFormat clock;
-    private final int w,h,vw,vh,y,x;
+    private final int w,h,vw,vh,y,x,unit;
     private int selected,first;
     private boolean full,disposed,failed,ready,hls,recovered;
     private int recentPlayerError;
@@ -155,6 +155,8 @@ final class IptvPanel extends FrameLayout {
         this.up=up;
         channels=this.favorites=favorites;
         w=width; h=height;
+        boolean stacked=!previewOnly && PhoneLayout.portrait(c);
+        unit=stacked?Math.round(Math.min(w*2.35f,920*getResources().getDisplayMetrics().density)):w;
         output=createOutput(c,Build.VERSION.SDK_INT>=34 && WallpaperCadence.applies(Build.MODEL,Build.VERSION.SDK_INT));
         if(previewOnly) {
             // The settings list owns selection and keys. Only allocate the video and its status here.
@@ -176,22 +178,32 @@ final class IptvPanel extends FrameLayout {
         }
         for(int i=0;i<channels.size();i++) if(channels.get(i).id.equals(previous)) selected=i;
         clock=android.text.format.DateFormat.getTimeFormat(c);
-        vh=Math.max(px(.16f),Math.min(px(.26f),dockY-px(.117f)));
-        vw=vh*16/9;
-        x=w-px(.05f)-vw;
-        y=Math.max(px(.079f),dockY-vh-px(.023f));
+        if(stacked) {
+            x=px(.016f);
+            vw=w-2*x;
+            vh=vw*9/16;
+            y=px(.025f);
+        } else {
+            vh=Math.max(px(.16f),Math.min(px(.26f),dockY-px(.117f)));
+            vw=vh*16/9;
+            x=w-px(.05f)-vw;
+            y=Math.max(px(.079f),dockY-vh-px(.023f));
+        }
         setFocusable(true);
         setFocusableInTouchMode(true);
         setOnClickListener(v->goBack());
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x0004182a,0x64031022,0x88061123,0x1304182a}));
-        int lw=px(.353f),head=px(.038f);
+        if(stacked) setBackgroundColor(0xf3091626);
+        int lw=stacked?vw:px(.353f),head=px(stacked?.056f:.038f);
+        int listTop=stacked?y+vh+px(.012f):y;
+        int available=stacked?Math.max(px(.063f),h-listTop-head-px(.02f)):vh-head;
         // One or two favourites keep the same density as a full list.
-        int capacity=vh<px(.21f)?3:4;
+        int capacity=stacked?Math.max(1,Math.min(9,available/px(.069f))):vh<px(.21f)?3:4;
         int count=Math.min(channels.size(),capacity);
-        int gap=px(.0058f), step=(vh-head)/capacity, rh=step-gap;
+        int gap=px(.0058f), step=stacked?Math.min(px(.08f),available/capacity):available/capacity, rh=step-gap;
         list=new ChannelList(c,step);
-        addView(list,at(px(.05f),y,lw,vh));
+        addView(list,at(stacked?x:px(.05f),listTop,lw,stacked?head+step*count:vh));
         TextView heading=folderHeading=text(list,c.getString(R.string.iptv_favorites),.021f,WHITE,true);
         heading.setLayoutParams(at(0,0,lw-px(.154f),head));
         counter=text(list,"",.0123f,SOFT,false);
@@ -332,7 +344,7 @@ final class IptvPanel extends FrameLayout {
 
     String selection() {return current().id;}
     private IptvStore.Channel current(){return channels.get(selected);}
-    private int px(float ratio){return Math.round(w*ratio);}
+    private int px(float ratio){return Math.round(unit*ratio);}
     private LayoutParams at(int x,int y,int width,int height){
         LayoutParams p=new LayoutParams(width,height,Gravity.TOP|Gravity.LEFT);
         p.leftMargin=x; p.topMargin=y; return p;

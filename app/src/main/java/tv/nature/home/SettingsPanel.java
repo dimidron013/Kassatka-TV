@@ -143,12 +143,19 @@ final class SettingsPanel extends ContextWrapper {
         cardParams.leftMargin = dp(30);
         cardParams.topMargin = dp(24);
         cardParams.bottomMargin = dp(24);
+        boolean verticalPhone=PhoneLayout.portrait(this);
+        if (verticalPhone) {
+            cardParams.width=-1;
+            cardParams.setMargins(0,dp(8),0,dp(8));
+            card.setPadding(dp(14),dp(14),dp(14),dp(8));
+        }
         root.addView(card, cardParams);
         contentRoot = root;
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(dp(54), dp(54));
+        int markSize=dp(verticalPhone?40:54);
+        LinearLayout.LayoutParams mark = new LinearLayout.LayoutParams(markSize,markSize);
         mark.setMarginEnd(dp(12));
         dolphins = new DolphinMark(this);
         header.addView(dolphins, mark);
@@ -160,6 +167,7 @@ final class SettingsPanel extends ContextWrapper {
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 getResources().getDimension(R.dimen.glass_menu_title_text));
         SoftLight.type(title,700);
+        if (verticalPhone) title.setTextSize(21);
         captions.addView(title);
         description = label(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"), 14, 0xFFD4E3F3);
         LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(-1, -2);
@@ -338,7 +346,8 @@ final class SettingsPanel extends ContextWrapper {
         }
         scroll.scrollTo(0,0);
         pageTitle(name);
-        if (section!=0) description.setText(UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"));
+        if (section!=0) description.setText(PhoneLayout.portrait(this)?getString(R.string.app_name)
+                :UiLanguage.text(R.string.ui_for_this_tv,"Для этого телевизора"));
         switch (section) {
             case 0: homeOptions(); break;
             case 1: saverOptions(); break;

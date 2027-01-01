@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_catalog_search">Поиск приложений</string>
+    <string name="phone_catalog_empty">Приложения не найдены</string>
+</resources>

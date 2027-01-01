@@ -15,6 +15,7 @@ import android.widget.ScrollView;
 final class CatalogScrollView extends ScrollView {
     final GridLayout grid;
     private final int gap;
+    private final boolean phone;
     private int rowHeight;
     private int columnWidth;
     private Bitmap page;
@@ -24,7 +25,8 @@ final class CatalogScrollView extends ScrollView {
     CatalogScrollView(Context context) {
         super(context);
         setFocusable(false);
-        setSmoothScrollingEnabled(false);
+        phone=PhoneLayout.active(context);
+        setSmoothScrollingEnabled(phone);
         setVerticalScrollBarEnabled(false);
         setVerticalFadingEdgeEnabled(false);
         setOverScrollMode(OVER_SCROLL_NEVER);
@@ -43,7 +45,8 @@ final class CatalogScrollView extends ScrollView {
                 drawChild(canvas,getChildAt(0),getDrawingTime());
             }
         };
-        grid.setColumnCount(getResources().getConfiguration().screenWidthDp >= 800 ? 6 : 5);
+        int width=getResources().getConfiguration().screenWidthDp;
+        grid.setColumnCount(phone?PhoneLayout.columns(width):width>=800?6:5);
         addView(grid, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
@@ -98,12 +101,13 @@ final class CatalogScrollView extends ScrollView {
         page=null;
     }
 
-    // At most four complete rows fit. Include one row ahead for D-pad navigation.
+    // TV shows up to four full rows. Phones scroll a variable number of fixed-height rows.
     void bindVisible(AppIconLoader loader) {
         int cols=grid.getColumnCount();
         int row=rowHeight>0 ? getScrollY()/rowHeight : 0;
         int first=Math.max(0,row-1)*cols;
-        int end=Math.min(grid.getChildCount(),(row+5)*cols);
+        int ahead=phone?2+(getHeight()+dp(107))/dp(108):5;
+        int end=Math.min(grid.getChildCount(),(row+ahead)*cols);
         for (int i=first;i<end;i++)
             ((CatalogTile)grid.getChildAt(i)).bindArtwork(loader);
     }
@@ -138,7 +142,7 @@ final class CatalogScrollView extends ScrollView {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int available = MeasureSpec.getSize(heightSpec);
         int rows = Math.max(1, Math.min(4, available / dp(101)));
-        int height = Math.max(dp(101), available / rows);
+        int height = phone?dp(108):Math.max(dp(101), available / rows);
         int width = MeasureSpec.getSize(widthSpec) / grid.getColumnCount();
         if (width > 2 * gap && (rowHeight != height || columnWidth != width)) {
             rowHeight = height;

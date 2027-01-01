@@ -47,6 +47,7 @@ final class HomeControls extends FrameLayout {
     private final boolean[] unavailable=new boolean[rows.length];
     private final float scale;
     final int leftEdge;
+    private final boolean phone;
     private final SeekBar dim;
     private int column;
     private boolean parked;
@@ -98,8 +99,12 @@ final class HomeControls extends FrameLayout {
         windowHeight=height;
         this.headerBottom=headerBottom;
         prefs=host.getPreferences(Context.MODE_PRIVATE);
-        scale=Math.min(Math.min(width/752f,height/1164f),(height-headerBottom)/950f);
-        int right=Math.round(Math.min(width*.05f,52*scale));
+        phone=PhoneLayout.active(host);
+        boolean vertical=phone && height>width;
+        float density=getResources().getDisplayMetrics().density;
+        scale=phone?Math.min((Math.min(width,500*density)-28*density)/664f,(height-headerBottom-24*density)/880f)
+                :Math.min(Math.min(width/752f,height/1164f),(height-headerBottom)/950f);
+        int right=vertical?(width-px(664))/2:Math.round(Math.min(width*.05f,52*scale));
         leftEdge=width-right-px(664);
         setClickable(true);
         setFocusable(false);
@@ -113,7 +118,7 @@ final class HomeControls extends FrameLayout {
         bg.setCornerRadius(px(34));
         card.setBackground(bg);
         LayoutParams pos=new LayoutParams(px(664),-2,Gravity.TOP|Gravity.END);
-        pos.topMargin=Math.max(headerBottom+px(14),px(144));
+        pos.topMargin=phone?headerBottom+px(12):Math.max(headerBottom+px(14),px(144));
         pos.rightMargin=right;
         addView(card,pos);
 
@@ -125,22 +130,25 @@ final class HomeControls extends FrameLayout {
         heading.setPadding(px(17),0,px(10),0);
         fit(heading,27,39);
         head.addView(heading,weighted());
-        ImageView close=icon(R.drawable.quick_close,58,MUTED);
-        close.setPadding(px(11),px(11),px(11),px(11));
+        ImageView close=icon(R.drawable.quick_close,phone?80:58,MUTED);
+        int padding=px(phone?20:11);
+        close.setPadding(padding,padding,padding,padding);
         head.addView(close);
         button(close,CLOSE,UiLanguage.text(R.string.ui_close,"Закрыть"),close,null,null);
-        card.addView(head,-1,px(86));
+        card.addView(head,-1,px(phone?98:86));
         card.addView(shortcutCell(SETTINGS,UiLanguage.text(R.string.ui_all_kassatka_tv_settings,"Все настройки Кассатка-ТВ"),
-                R.drawable.dock_settings),-1,px(80));
+                R.drawable.dock_settings),-1,px(phone?88:80));
         card.addView(new View(host),-1,px(10));
         pair(WIFI,"Wi-Fi","",R.drawable.quick_wifi,
              "Bluetooth",UiLanguage.text(R.string.ui_devices,"Устройства"),R.drawable.quick_bt);
-        pair(HDMI,"HDMI",UiLanguage.text(R.string.quick_hdmi_input,"Вход"),R.drawable.quick_hdmi,
+        if(!phone) pair(HDMI,"HDMI",UiLanguage.text(R.string.quick_hdmi_input,"Вход"),R.drawable.quick_hdmi,
              UiLanguage.text(R.string.ui_sleep_timer,"Таймер сна"),UiLanguage.text(R.string.ui_set_up,"Настроить"),R.drawable.quick_sleep);
         pair(WALL,UiLanguage.text(R.string.ui_wallpapers,"Обои"),"",R.drawable.quick_pic,
              UiLanguage.text(R.string.ui_screensavers,"Заставки"),UiLanguage.text(R.string.ui_catalog,"Каталог"),R.drawable.quick_play);
-        pair(REMOTE,UiLanguage.text(R.string.ui_remote,"Пульт"),UiLanguage.text(R.string.ui_buttons,"Кнопки"),R.drawable.quick_remote,
-             "Android TV",UiLanguage.text(R.string.ui_settings,"Настройки"),R.drawable.quick_device);
+        if(phone) pair(REMOTE,host.getString(R.string.ui_all_apps),host.getString(R.string.iptv_grid_search),R.drawable.dock_apps,
+                "Android",host.getString(R.string.ui_settings),R.drawable.quick_device);
+        else pair(REMOTE,UiLanguage.text(R.string.ui_remote,"Пульт"),UiLanguage.text(R.string.ui_buttons,"Кнопки"),R.drawable.quick_remote,
+                "Android TV",UiLanguage.text(R.string.ui_settings,"Настройки"),R.drawable.quick_device);
         divider();
         LinearLayout tv=line(false);
         tv.addView(shortcutCell(IPTV,"IPTV",R.drawable.iptv_shortcut),columnParams(false));
@@ -161,6 +169,7 @@ final class HomeControls extends FrameLayout {
         if (card.getParent()!=null) return false;
         TvMotion.reset(card);
         for (ImageView icon : icons) {
+            if(icon==null) continue;
             icon.animate().cancel();
             icon.setScaleX(1f);
             icon.setScaleY(1f);
@@ -187,13 +196,13 @@ final class HomeControls extends FrameLayout {
             values[i].setTextColor(rows[i].isFocused()?SoftLight.SUB_INK:MUTED);
         }
         setSubtitle(ANDROID,host.getString(R.string.ui_settings));
-        setSubtitle(REMOTE,host.getString(R.string.ui_buttons));
+        setSubtitle(REMOTE,host.getString(phone?R.string.iptv_grid_search:R.string.ui_buttons));
         sleepAt=0;
         status(BT,R.string.ui_devices,false);
-        status(SLEEP,R.string.ui_set_up,false);
+        if(!phone) status(SLEEP,R.string.ui_set_up,false);
         setSubtitle(WALL,wallpaper);
         setSubtitle(WIFI,host.quickNetwork());
-        setSubtitle(HDMI,UiLanguage.text(R.string.quick_hdmi_input,"Вход"));
+        if(!phone) setSubtitle(HDMI,UiLanguage.text(R.string.quick_hdmi_input,"Вход"));
         setSubtitle(SCENES,UiLanguage.text(R.string.ui_catalog,"Каталог"));
         readDim();
         postDelayed(poll,2000);
@@ -266,6 +275,7 @@ final class HomeControls extends FrameLayout {
         status(BT,bluetooth==BluetoothAdapter.STATE_ON?R.string.ui_on:
                 bluetooth==BluetoothAdapter.STATE_OFF?R.string.ui_off_64:R.string.ui_devices,
                 bluetooth==BluetoothAdapter.STATE_ON);
+        if(phone) return;
         sleepAt=deadline;
         status(SLEEP,0,deadline>now);
         updateSleep(now);
@@ -276,7 +286,7 @@ final class HomeControls extends FrameLayout {
         details=new FutureTask<>(()->{
             Context app=host.getApplicationContext();
             int bluetooth=bluetoothState(app);
-            long deadline=sleepDeadline(app);
+            long deadline=phone?0:sleepDeadline(app);
             host.runOnUiThread(()->{
                 if(isAttachedToWindow() && generation==detailsGeneration)
                     showStatus(bluetooth,deadline,System.currentTimeMillis());
@@ -524,10 +534,10 @@ final class HomeControls extends FrameLayout {
         seek.setProgressTintList(ColorStateList.valueOf(SoftLight.MINT));
         seek.setProgressBackgroundTintList(ColorStateList.valueOf(0x609AB6D9));
         seek.setSplitTrack(false);
-        row.addView(seek,-1,px(42));
+        row.addView(seek,-1,px(phone?68:42));
         row.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
         button(row,index,name,image,title,value);
-        row.setOnClickListener(v->{
+        if(!phone) row.setOnClickListener(v->{
             row.requestFocusFromTouch();
             Toast.makeText(host,UiLanguage.text(R.string.ui_adjust,"←  →   Изменить значение"),Toast.LENGTH_SHORT).show();
         });
@@ -546,7 +556,7 @@ final class HomeControls extends FrameLayout {
                 if(user) setDim(progress,s);
             }
         });
-        card.addView(row,-1,px(116));
+        card.addView(row,-1,px(phone?142:116));
         return seek;
     }
 
@@ -582,7 +592,7 @@ final class HomeControls extends FrameLayout {
             return super.dispatchKeyEvent(e);
         if(e.getAction()!=KeyEvent.ACTION_DOWN) return true;
         int i=0;
-        while(i<rows.length && !rows[i].isFocused()) i++;
+        while(i<rows.length && (rows[i]==null || !rows[i].isFocused())) i++;
         int next=i;
         if(i==rows.length) next=SETTINGS;
         else if(i==CLOSE) { if(key==KEYCODE_DPAD_DOWN) next=SETTINGS; }
@@ -606,11 +616,13 @@ final class HomeControls extends FrameLayout {
             if(key==KEYCODE_DPAD_DOWN) next=DIM;
         }else if(key==KEYCODE_DPAD_UP) next=column==1 && rows[AIR].getVisibility()==VISIBLE?AIR:IPTV;
         else if(key!=KEYCODE_DPAD_DOWN) return super.dispatchKeyEvent(e);
+        if(phone && (next==HDMI || next==SLEEP)) next+=key==KEYCODE_DPAD_DOWN?2:-2;
         if(next!=i) rows[next].requestFocusFromTouch();
         return true;
     }
 
     private void activate(int index){
+        if(phone && index==REMOTE) { host.quickApplications(); return; }
         switch(index){
             case CLOSE:host.closeControls();return;
             case WIFI:case BT:case ANDROID:

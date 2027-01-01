@@ -427,6 +427,33 @@ public class IptvSettingsActivityTest {
                 ((TextView)getField(activity,"filterButton")).getText().toString());
     }
 
+    @Test @Config(qualifiers="ru-sw420dp-w420dp-h933dp-port-xxhdpi-finger")
+    public void phoneTouchPreviewsButOnlyStarChangesFavorites() throws Exception {
+        shadowOf(activity.getPackageManager()).setSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN,true);
+        shadowOf(activity.getPackageManager()).setSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY,true);
+        reopen(this::sampleDrop,false);
+        settle();
+        document(1,playlist());
+        assertTrue(PhoneLayout.portrait(activity));
+        assertTrue((boolean)getField(activity,"verticalPhone"));
+        assertEquals("CHANNELS",getField(activity,"page").toString());
+        assertNull(getField(activity,"preview"));
+        choose(1);
+        assertNotNull("touch selection",getField(activity,"tappedChannel"));
+        assertNotNull("preview request",getField(activity,"previewId"));
+        waitForPreviewRead();
+        assertNotNull("preview request still active",getField(activity,"previewId"));
+        assertNotNull("preview panel",getField(activity,"preview"));
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+        choose(1);
+        assertNull(getField(activity,"preview"));
+        android.view.View row=list.getAdapter().getView(1,null,list);
+        android.view.View star=getField(row,"star");
+        assertTrue(star.performClick());
+        settle();
+        assertEquals(1,IptvStore.readChecked(activity).favorites.size());
+    }
+
     @Test public void previewFollowsFocusWithoutStarringAndStopsOnExit() throws Exception {
         reopen(this::sampleDrop,true);
         settle();

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Кассатка-ТВ</string>
+    <string name="phone_move_actions" translatable="false">↔\u2002%1$s\u2002·\u2002✓\u2002%2$s</string>
+    <string name="phone_preview_actions" translatable="false">▶\u2002%1$s\u2003★\u2002%2$s</string>
     <string name="remote_key_service_label">Кассатка-ТВ: кнопки пульта</string>
     <string name="remote_key_service_description">На Haier открывает Кассатка-ТВ кнопкой «Домой» и меню «Таймер» кнопкой Netflix. На Xiaomi кнопка MI открывает меню «Таймер». Содержимое экрана не обрабатывает.</string>
     <string name="scene_news_home">Новые заставки в каталоге · %1$d</string>

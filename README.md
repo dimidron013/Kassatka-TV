@@ -5,28 +5,41 @@
 <p align="center">
   <a href="media/home-4.23.png"><picture>
     <source media="(max-width: 600px)" srcset="media/hero-en-mobile.webp">
-    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.28 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
+    <img src="media/hero-en.webp" width="100%" alt="Kassatka TV 4.30 for Android TV and Google TV. Six favorites beneath a starry mountain sky.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.28 for Android TV"></a>&nbsp;
+  <a href="https://github.com/dimidron013/Kassatka-TV/releases/download/v4.30/Kassatka-TV-4.30.apk"><img src="media/get-en.svg" width="177" height="46" alt="Download Kassatka TV 4.30 for Android TV"></a>&nbsp;
   <a href="https://github.com/dimidron013/Kassatka-TV/raw/refs/heads/main/media/kassatka-tv.mp4"><img src="media/tour-en.svg" width="155" height="46" alt="Watch the Kassatka TV 4.28 tour on Haier (1:36)"></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.28">Kassatka TV 4.28</a></strong> · Android 8.0 and up · One APK<br>
+  <strong><a href="https://github.com/dimidron013/Kassatka-TV/releases/tag/v4.30">Kassatka TV 4.30</a></strong> · Android 8.0 and up · One APK<br>
   Try it without changing your default launcher.<br>
   <sub>Kassatka TV 4.28 on Haier · 1:36 · English and Russian captions · <a href="#iptv-on-the-home-screen">IPTV setup</a></sub>
 </p>
 
-## What’s new in 4.28
+## What’s new in 4.30
 
-**Reach the live TV menu with the arrow keys.** Select **IPTV** at the top left of Home. From the first channel, press <kbd>↑</kbd> to highlight **⋯ Menu**, then press <kbd>OK</kbd> or <kbd>→</kbd>. Further down the list, hold <kbd>OK</kbd> on any channel to open the same menu.
+**Kassatka TV was designed for Android TV and Google TV first.** Your TV keeps the same home screen, app grid and remote controls. The same APK now includes an experimental phone layout.
 
-**Working channels only.** Run **Control center → IPTV → Check favorite channels**, then enable **Working channels only** in the live TV menu. [Read the status dots and restore the full list](docs/IPTV.md#find-working-channels).
+In portrait mode, Home shows a large clock, the date and the weather for your selected city. Touch and hold an icon in the catalog to open its app menu.
 
-**New starter favorites.** The initial selection no longer includes ANTENNA. Updating the app keeps your playlists and stars.
+| Gesture on Home | What happens |
+| --- | --- |
+| Swipe up on the wallpaper | Open **All apps** and type part of a name. Hidden apps stay hidden. Tap the × in the search bar to see all visible apps again |
+| Swipe down on the wallpaper | Open **Control center** for settings, apps, IPTV and wallpaper dimming |
+| Swipe left or right across favorites | See more icons when the row is wider than the screen |
+
+<details>
+<summary>Preview the phone layout with sample data</summary>
+
+| Clock and weather | App search | Control center |
+| --- | --- | --- |
+| ![Clock and weather](media/phone-home.webp) | ![App search](media/phone-catalog.webp) | ![Control center](media/phone-center.webp) |
+
+</details>
 
 ## IPTV on the home screen
 
@@ -34,7 +47,7 @@
 
 0:03 IPTV settings · 0:23 Star a channel · 0:28 Check favorites · 0:41 Live TV menu · 0:56 Working channels only
 
-**IPTV at the top left** opens your favorites for viewing. **IPTV in the control center** opens settings. Select the switches by the clock, then **IPTV** below **Remote**.
+**IPTV at the top left** opens your favorites for viewing. **IPTV in the control center** opens settings. On TV, select the switches by the clock, then **IPTV** below **Remote**. On a phone, swipe down on the wallpaper and tap **IPTV** below **All apps**.
 
 | What you want to do | Where to go |
 | --- | --- |
@@ -45,7 +58,7 @@
 | Browse the catalog in settings | <kbd>↑</kbd> and <kbd>↓</kbd> select a row. <kbd>←</kbd> and <kbd>→</kbd> change pages. Each page holds up to five channels |
 | Open a channel schedule | In settings, hold <kbd>OK</kbd> on a playlist channel with a calendar icon |
 
-[IPTV setup for 4.28](docs/IPTV.md) · [Remote controls](docs/IPTV.md#live-tv-menu) · [Troubleshooting playback](docs/IPTV.md#troubleshooting-playback)
+[IPTV setup for 4.30](docs/IPTV.md) · [Remote controls](docs/IPTV.md#live-tv-menu) · [Troubleshooting playback](docs/IPTV.md#troubleshooting-playback)
 
 | Favorite channels | TV guide |
 | :---: | :---: |
@@ -106,14 +119,15 @@ Pin up to six apps to your home screen. Hold <kbd>OK</kbd> to open a tile’s me
 2. Install and open **Kassatka TV**. Choose a language. You can skip weather setup.
 3. To make Kassatka TV your default home screen, follow the setup guide. You can skip this step.
 
-To **update to 4.28**, open **Settings → System → Updates → Check now**. Kassatka TV checks the update server and GitHub and offers the newest version it can find. Confirm the download and installation.
+To **update to 4.30**, open **Settings → System → Updates → Check now**. Kassatka TV checks the update server and GitHub and offers the newest version it can find. Confirm the download and installation.
 
-If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.28 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/Kassatka-TV-4.28.apk) over your current version without uninstalling Kassatka TV.
+If the updater on Android 8.0 or 8.1 cannot find the update, install the [4.30 APK](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.30/Kassatka-TV-4.30.apk) over your current version without uninstalling Kassatka TV.
 
 ### Compatibility
 
 - **Android TV and Google TV** running Android 8.0 or later. One APK covers ARM32, ARM64, x86 and x86_64. Connect via Wi-Fi or Ethernet.
 - Your TV’s firmware determines whether you can change the default launcher, remap remote buttons or switch HDMI inputs. This APK does not run on Samsung Tizen or LG webOS.
+- **Phones.** The layout activates automatically on compact touchscreens with Android’s telephony feature (smallest width below 600 dp). No SIM is needed. Tablets and some firmware versions may show the TV layout.
 
 ## Remote controls
 
@@ -183,7 +197,7 @@ Automatic playback requires firmware that shares the power-on schedule. Some TVs
 <details>
 <summary><strong>For developers</strong></summary>
 
-[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.28/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
+[Build guide](BUILD.md) · [Release checksums](https://github.com/dimidron013/Kassatka-TV/releases/download/v4.30/SHA256SUMS.txt) · [Third-party notices and artwork](NOTICE.md)
 
 The source code is available under the [GNU GPL v3](LICENSE).
 

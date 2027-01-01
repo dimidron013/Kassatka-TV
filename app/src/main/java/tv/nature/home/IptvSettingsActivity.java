@@ -91,6 +91,8 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private FrameLayout previewHost;
     private TextView previewTitle,previewInfo;
     private int panelWidth,channelWidth,previewWidth,previewGeneration;
+    private boolean verticalPhone;
+    private String tappedChannel;
     private IptvPanel preview;
     private String previewId;
     interface PreviewReader { IptvStore.Channel read(String id) throws IOException; }
@@ -101,6 +103,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        verticalPhone=PhoneLayout.portrait(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -110,17 +113,23 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(null);
         panel.setPadding(dp(20),dp(18),dp(20),dp(16));
-        int width=Math.min(dp(554),getResources().getDisplayMetrics().widthPixels-dp(56));
+        if(verticalPhone) panel.setPadding(dp(12),dp(10),dp(12),dp(8));
+        int width=verticalPhone?getResources().getDisplayMetrics().widthPixels
+                :Math.min(dp(554),getResources().getDisplayMetrics().widthPixels-dp(56));
         FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(width,-1,Gravity.START|Gravity.TOP);
         box.setMargins(dp(28),dp(22),dp(28),dp(22));
-        screen.setBackground(SoftLight.shade(this,width+dp(28)));
+        if(verticalPhone) {
+            box.setMargins(0,dp(8),0,dp(8));
+            screen.setBackgroundColor(0xf3091626);
+        } else screen.setBackground(SoftLight.shade(this,width+dp(28)));
         screen.addView(panel,box);
         preparePreview(screen,width);
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(header,-1,-2);
         dolphins=new DolphinMark(this);
-        LinearLayout.LayoutParams mark=new LinearLayout.LayoutParams(dp(54),dp(54));
+        int markSize=dp(verticalPhone?40:54);
+        LinearLayout.LayoutParams mark=new LinearLayout.LayoutParams(markSize,markSize);
         mark.setMarginEnd(dp(12));
         header.addView(dolphins,mark);
         captions=new LinearLayout(this);
@@ -181,12 +190,22 @@ public final class IptvSettingsActivity extends LocalizedActivity {
                         && position>=0 && position<rows.getCount()) selected=offset+position;
                 updatePreview();
             }
-            @Override public void onNothingSelected(AdapterView<?> parent) { stopPreview(); }
+            @Override public void onNothingSelected(AdapterView<?> parent) {
+                if(tappedChannel==null) stopPreview();
+            }
         });
         list.setOnItemClickListener((parent,v,position,id)->{
             if ((!busy || page==Page.LOADING_DROP) && pageRequest==null && position>=0 && position<rows.getCount()
                     && rows.isEnabled(position)) {
                 if (page==Page.HOME) homeIndex=position;
+                if(verticalPhone && page==Page.CHANNELS && rows.getItem(position).id!=null) {
+                    selected=offset+position;
+                    String channel=rows.getItem(position).id;
+                    tappedChannel=channel.equals(tappedChannel)?null:channel;
+                    hideKeyboard();
+                    updatePreview();
+                    return;
+                }
                 Runnable action=rows.getItem(position).action;
                 if (action!=null) action.run();
             }
@@ -216,6 +235,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             return true;
         });
         panel.addView(list,new LinearLayout.LayoutParams(-1,0,1f));
+        if(verticalPhone) panel.addView(previewCard,-1,-2);
         setContentView(screen);
         begin(Page.HOME,"IPTV","");
         if (state!=null) guide=state.getBoolean("guide");
@@ -399,7 +419,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         if (page!=null && next!=page) TvMotion.slide(list,next.ordinal()<page.ordinal());
         page=next;
         int width=page==Page.CHANNELS?channelWidth:panelWidth;
-        if(rootPage) {
+        if(rootPage && !verticalPhone) {
             // The target width belongs to the buttons. Reserve the scrollbar separately.
             int targetWidth=Math.round(getResources().getDisplayMetrics().widthPixels*.466f)
                     +panel.getPaddingStart()+panel.getPaddingEnd()+list.getPaddingEnd();
@@ -1355,9 +1375,9 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         range.setSingleLine();
         range.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         for(TextView jump:new TextView[]{previousPage,nextPage}) jump.setPadding(0,0,0,0);
-        pager.addView(previousPage,dp(56),-1);
+        pager.addView(previousPage,dp(verticalPhone?46:56),-1);
         pager.addView(range,new LinearLayout.LayoutParams(0,-1,1));
-        pager.addView(nextPage,dp(56),-1);
+        pager.addView(nextPage,dp(verticalPhone?46:56),-1);
         guideButton=button(getString(R.string.iptv_programs),this::openSchedule);
         guideButton.setPadding(dp(6),0,dp(6),0);
         guideButton.setAutoSizeTextTypeUniformWithConfiguration(11,17,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -1601,9 +1621,13 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     private void preparePreview(FrameLayout screen,int width) {
         panelWidth=channelWidth=width;
         int available=getResources().getDisplayMetrics().widthPixels-dp(72);
-        if(available<dp(540)) return;
-        channelWidth=Math.min(width,Math.max(dp(340),available*63/100));
-        previewWidth=Math.min(dp(456),available-channelWidth)-dp(24);
+        if(verticalPhone) {
+            previewWidth=Math.min(width-dp(48),dp(Math.min(304,getResources().getConfiguration().screenHeightDp/3)));
+        } else {
+            if(available<dp(540)) return;
+            channelWidth=Math.min(width,Math.max(dp(340),available*63/100));
+            previewWidth=Math.min(dp(456),available-channelWidth)-dp(24);
+        }
         previewCard=new LinearLayout(this);
         previewCard.setOrientation(LinearLayout.VERTICAL);
         previewCard.setBackgroundResource(R.drawable.bg_glass_card);
@@ -1621,6 +1645,15 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         previewInfo.setMaxLines(2);
         previewInfo.setEllipsize(TextUtils.TruncateAt.END);
         previewCard.addView(previewInfo,-1,-2);
+        if(verticalPhone) {
+            previewCard.setGravity(Gravity.CENTER_HORIZONTAL);
+            previewCard.setPadding(dp(12),dp(6),dp(12),dp(6));
+            previewTitle.setTextSize(15);
+            previewTitle.setPadding(0,dp(4),0,0);
+            previewInfo.setMaxLines(1);
+            previewInfo.setTextSize(13);
+            return;
+        }
         // Measure the caption at the video width on the first pass, before wrapping its height.
         int cardWidth=previewWidth+previewCard.getPaddingLeft()+previewCard.getPaddingRight();
         FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(cardWidth,-2,Gravity.END|Gravity.CENTER_VERTICAL);
@@ -1645,8 +1678,15 @@ public final class IptvSettingsActivity extends LocalizedActivity {
 
     private Entry previewSelection() {
         int pos=list.getSelectedItemPosition();
-        if(paused || page!=Page.CHANNELS || pageRequest!=null || previewCard==null ||
-                !list.hasFocus() || pos<0 || pos>=rows.getCount()) return null;
+        if(paused || page!=Page.CHANNELS || pageRequest!=null || previewCard==null) return null;
+        if(verticalPhone) {
+            // A touch ListView has no selected position. Keep the explicit selection on this page only.
+            if(tappedChannel==null) return null;
+            for(int i=0;i<rows.getCount();i++)
+                if(tappedChannel.equals(rows.getItem(i).id)) return rows.getItem(i);
+            return null;
+        }
+        if(!list.hasFocus() || pos<0 || pos>=rows.getCount()) return null;
         return rows.getItem(pos);
     }
 
@@ -1761,6 +1801,7 @@ public final class IptvSettingsActivity extends LocalizedActivity {
 
     // Keep searches cancellable independently from star writes queued on the same worker.
     private void cancelPage() {
+        tappedChannel=null;
         suspendSchedule();
         scheduleChannel=null;
         scheduleRows=java.util.Collections.emptyList();
@@ -1793,6 +1834,10 @@ public final class IptvSettingsActivity extends LocalizedActivity {
     }
 
     private void display(IptvStore.Page result,int target,boolean focus) {
+        if(verticalPhone) {
+            tappedChannel=null;
+            stopPreview();
+        }
         rows.clear();
         total=result==null?0:result.total;
         batch=result;
@@ -1810,6 +1855,10 @@ public final class IptvSettingsActivity extends LocalizedActivity {
         updateCount();
         hint.setText(result==null?R.string.iptv_read_error:total==0?
                 (workingOnly?R.string.iptv_working_empty:R.string.iptv_no_matches):R.string.iptv_keys);
+        if(verticalPhone && total>0) {
+            hint.setLines(1);
+            hint.setText(getString(R.string.phone_preview_actions,getString(R.string.ui_preview),getString(R.string.iptv_quick_favorites)));
+        }
         pager.setVisibility(total>0?View.VISIBLE:View.GONE);
         previousPage.setVisibility(total>pageSize?View.VISIBLE:View.GONE);
         nextPage.setVisibility(total>pageSize?View.VISIBLE:View.GONE);
@@ -2269,6 +2318,13 @@ public final class IptvSettingsActivity extends LocalizedActivity {
                         favorite?0xff875500:SoftLight.SUB_INK,SoftLight.SELECTED));
             }
             row.star.setContentDescription(channel?getString(R.string.iptv_quick_favorites)+" · "+onOff(favorite):null);
+            if(verticalPhone && page==Page.CHANNELS && channel) {
+                row.star.setOnClickListener(v->{
+                    if(!busy && pageRequest==null && page==Page.CHANNELS && position<getCount()
+                            && getItem(position)==item && isEnabled(position)) IptvSettingsActivity.this.toggle(item.id);
+                });
+                row.star.setFocusable(false);
+            }
             boolean wrap=page==Page.FILES || page==Page.STORAGE || page==Page.SCHEDULE
                     || page==Page.FILTERS || page==Page.FACETS || detail || page==Page.HOME
                     || page==Page.PROVIDERS || page==Page.PROVIDER || page==Page.PROVIDER_CONFIRM
@@ -2370,13 +2426,19 @@ public final class IptvSettingsActivity extends LocalizedActivity {
             setGravity(Gravity.CENTER_VERTICAL);
             setMinimumHeight(dp(page==Page.CHANNELS?44:48));
             setPadding(dp(15),dp(6),dp(15),dp(6));
+            if(verticalPhone && page==Page.CHANNELS) {
+                setPadding(dp(5),dp(2),dp(8),dp(2));
+                star.setMinimumHeight(dp(48));
+                star.setPaddingRelative(dp(10),0,0,0);
+                star.setGravity(Gravity.CENTER_VERTICAL);
+            }
             setBackground(SoftLight.row(getContext(),SoftLight.SELECTED));
             name.setDuplicateParentStateEnabled(true);
             value.setDuplicateParentStateEnabled(true);
             star.setDuplicateParentStateEnabled(true);
             name.setCompoundDrawablePadding(dp(13));
             SoftLight.type(name,600);
-            addView(star,dp(38),-2);
+            addView(star,dp(verticalPhone?48:38),-2);
             if(page==Page.CHANNELS) {
                 logo=new android.widget.ImageView(IptvSettingsActivity.this);
                 logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);

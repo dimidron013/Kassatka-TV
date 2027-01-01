@@ -87,7 +87,9 @@ final class IptvGrid extends FrameLayout {
 
     IptvGrid(Context context,int w,int h,List<Channel> channels,int selected,boolean startSearch,Host host){
         super(context);
-        this.unit=Math.min(w,Math.round(h*1.78f));
+        boolean portrait=PhoneLayout.portrait(context);
+        this.unit=portrait?Math.round(Math.min(900*getResources().getDisplayMetrics().density,h*1.6f))
+                :Math.min(w,Math.round(h*1.78f));
         this.host=host;
         this.channels=new ArrayList<>(channels);
         this.selected=Math.max(0,Math.min(this.channels.size()-1,selected));
@@ -106,7 +108,11 @@ final class IptvGrid extends FrameLayout {
         bg.setColor(0xf9102033);
         bg.setCornerRadius(px(19));
         panel.setBackground(bg);
-        addView(panel,new LayoutParams(px(904),px(500),Gravity.CENTER));
+        if(portrait) {
+            android.widget.HorizontalScrollView viewport=new android.widget.HorizontalScrollView(context);
+            viewport.addView(panel,new LayoutParams(px(904),px(500)));
+            addView(viewport,new LayoutParams(-1,px(500),Gravity.CENTER));
+        } else addView(panel,new LayoutParams(px(904),px(500),Gravity.CENTER));
         schedule=new FrameLayout(context);
         panel.addView(schedule,-1,-1);
         TextView title=label(schedule,s(R.string.iptv_grid),21,18,8,219,52);

@@ -27,6 +27,11 @@ final class HomeTile extends FrameLayout {
     static final class Geometry {
         final int width, height, inset, verticalInset;
 
+        Geometry(int square,int inset) {
+            width=height=square;
+            this.inset=verticalInset=inset;
+        }
+
         Geometry(int slot, int gap, int inset) {
             this.inset=inset;
             verticalInset=Math.round(inset * 9f / 16f);
@@ -42,12 +47,18 @@ final class HomeTile extends FrameLayout {
         tileWidth = geometry.width;
         setContentDescription(name);
         surface = addSurface(this, geometry, dp(2));
-        loader.loadBanner(this, pkg);
+        if (geometry.width==geometry.height) {
+            ImageView image=new ImageView(getContext());
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            surface.addView(image,new LayoutParams(-1,-1));
+            loader.load(image,pkg);
+        } else loader.loadBanner(this, pkg);
     }
 
     private static TileSurface addSurface(FrameLayout tile, Geometry geometry, int ringWidth) {
         int inset=geometry.inset, verticalInset=geometry.verticalInset;
         int radius = Math.max(0, Math.round(geometry.width * 0.095f) - inset);
+        if(geometry.width==geometry.height) radius=Math.round((geometry.width-2*inset)*.27f);
         // The banner margins preserve 16:9. Grow the focus shape from the artwork
         // equally on every side, independent of the surrounding slot.
         int stroke = Math.min(ringWidth, verticalInset);

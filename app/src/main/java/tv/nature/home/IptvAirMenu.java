@@ -27,7 +27,9 @@ final class IptvAirMenu {
     IptvAirMenu(FrameLayout owner,int w,int h,String title,boolean wide,Runnable back){
         this.owner=owner;
         this.back=back;
-        unit=Math.min(w,Math.round(h*1.78f));
+        boolean portrait=PhoneLayout.portrait(owner.getContext());
+        unit=portrait?Math.round(Math.min(w*2.35f,920*owner.getResources().getDisplayMetrics().density))
+                :Math.min(w,Math.round(h*1.78f));
         shade=new FrameLayout(owner.getContext());
         shade.setTag("iptvAirMenu");
         shade.setBackgroundColor(0x63030a13);
@@ -41,8 +43,9 @@ final class IptvAirMenu {
         bg.setCornerRadius(px(19));
         box.setBackground(bg);
         int width=wide?w-px(96):Math.min(w-px(38),Math.max(px(440),Math.round(w*.46f)));
+        if(portrait) width=w-px(28);
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(width,-2,Gravity.CENTER_VERTICAL|Gravity.START);
-        lp.setMarginStart(wide?px(48):px(32));
+        lp.setMarginStart(portrait?px(14):wide?px(48):px(32));
         lp.topMargin=lp.bottomMargin=px(28);
         shade.addView(box,lp);
         heading=label(title,22);
