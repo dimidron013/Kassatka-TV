@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Spazio occupato</string>
+    <string name="storage_app">App</string>
+    <string name="storage_data">Dati senza cache</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_loading">Calcolo…</string>
+    <string name="storage_access">Accesso ai dati di utilizzo</string>
+    <string name="storage_explain">Per vedere le dimensioni, consenti a Kassatka di accedere ai dati di utilizzo in Android.</string>
+    <string name="storage_unavailable">Dimensioni non disponibili. Verifica l’accesso ai dati di utilizzo in Android.</string>
+    <string name="storage_clear">Svuota cache</string>
+    <string name="storage_clear_size">Svuota cache · %1$s</string>
+    <string name="storage_confirm">Svuotare solo la cache di questa app tramite root? Impostazioni e accesso verranno conservati. Android potrebbe richiedere i permessi di root.</string>
+    <string name="storage_clearing">Pulizia cache…</string>
+    <string name="storage_freed">Liberati %1$s</string>
+    <string name="storage_failed">Impossibile confermare la pulizia. Controlla la cache in Android.</string>
+    <string name="storage_uninstall">Disinstalla app</string>
+</resources>

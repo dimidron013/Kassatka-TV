@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">已用空间</string>
+    <string name="storage_app">应用</string>
+    <string name="storage_data">数据（不含缓存）</string>
+    <string name="storage_cache">缓存</string>
+    <string name="storage_loading">正在计算…</string>
+    <string name="storage_access">使用情况访问权限</string>
+    <string name="storage_explain">请在 Android 设置中允许 Kassatka 访问使用情况，以查看存储空间。</string>
+    <string name="storage_unavailable">无法获取大小。请检查 Android 的使用情况访问权限。</string>
+    <string name="storage_clear">清除缓存</string>
+    <string name="storage_clear_size">清除缓存 · %1$s</string>
+    <string name="storage_confirm">使用 root 权限仅清除此应用的缓存？设置和登录状态将保留。Android 可能会请求超级用户权限。</string>
+    <string name="storage_clearing">正在清除缓存…</string>
+    <string name="storage_freed">已释放 %1$s</string>
+    <string name="storage_failed">无法确认清理结果。请在 Android 设置中检查缓存。</string>
+    <string name="storage_uninstall">卸载应用</string>
+</resources>

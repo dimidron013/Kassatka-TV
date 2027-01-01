@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Занято места</string>
+    <string name="storage_app">Приложение</string>
+    <string name="storage_data">Данные без кэша</string>
+    <string name="storage_cache">Кэш</string>
+    <string name="storage_loading">Считаем объём…</string>
+    <string name="storage_access">Доступ к статистике</string>
+    <string name="storage_explain">Чтобы увидеть размеры, разрешите Кассатке доступ к статистике использования в Android.</string>
+    <string name="storage_unavailable">Размеры недоступны. Проверьте доступ к статистике использования в Android.</string>
+    <string name="storage_clear">Очистить кэш</string>
+    <string name="storage_clear_size">Очистить кэш · %1$s</string>
+    <string name="storage_confirm">Очистить только кэш этого приложения через root? Настройки и учётная запись сохранятся. Android может запросить права суперпользователя.</string>
+    <string name="storage_clearing">Очищаем кэш…</string>
+    <string name="storage_freed">Освобождено %1$s</string>
+    <string name="storage_failed">Очистку подтвердить не удалось. Проверьте кэш в настройках Android.</string>
+    <string name="storage_uninstall">Удалить приложение</string>
+</resources>

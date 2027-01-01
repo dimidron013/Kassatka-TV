@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Kullanılan alan</string>
+    <string name="storage_app">Uygulama</string>
+    <string name="storage_data">Önbellek hariç veriler</string>
+    <string name="storage_cache">Önbellek</string>
+    <string name="storage_loading">Hesaplanıyor…</string>
+    <string name="storage_access">Kullanım erişimi</string>
+    <string name="storage_explain">Boyutları görmek için Android ayarlarında Kassatka’ya kullanım erişimi verin.</string>
+    <string name="storage_unavailable">Boyutlar alınamadı. Android’de kullanım erişimini kontrol edin.</string>
+    <string name="storage_clear">Önbelleği temizle</string>
+    <string name="storage_clear_size">Önbelleği temizle · %1$s</string>
+    <string name="storage_confirm">Root ile sadece bu uygulamanın önbelleği temizlensin mi? Ayarlar ve oturum korunur. Android root izni isteyebilir.</string>
+    <string name="storage_clearing">Önbellek temizleniyor…</string>
+    <string name="storage_freed">%1$s yer açıldı</string>
+    <string name="storage_failed">İşlem doğrulanamadı. Android’de önbelleği kontrol edin.</string>
+    <string name="storage_uninstall">Uygulamayı kaldır</string>
+</resources>

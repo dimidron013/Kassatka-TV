@@ -481,6 +481,7 @@ public class MainActivity extends LocalizedActivity {
         }
         long now = System.currentTimeMillis();
         foreground = true;
+        if (tileMenu!=null) tileMenu.resumeStorage();
         liveReminders.resume();
         if (launchedTile) {
             launchedTile=false;
@@ -600,7 +601,7 @@ public class MainActivity extends LocalizedActivity {
         sceneNotice.setVisibility(View.GONE);
         cancelHold();
         clearUndo();
-        dismissTileMenu();
+        if (tileMenu!=null && !tileMenu.waitingForStorage()) dismissTileMenu();
         longOkHandled = false;
         handler.removeCallbacks(hideIdleDock);
         handler.removeCallbacks(startIdleScreensaver);

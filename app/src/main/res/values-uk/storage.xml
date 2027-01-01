@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Зайнято місця</string>
+    <string name="storage_app">Застосунок</string>
+    <string name="storage_data">Дані без кешу</string>
+    <string name="storage_cache">Кеш</string>
+    <string name="storage_loading">Обчислюємо обсяг…</string>
+    <string name="storage_access">Доступ до статистики</string>
+    <string name="storage_explain">Щоб побачити розміри, дозвольте Кассатці доступ до статистики використання в Android.</string>
+    <string name="storage_unavailable">Розміри недоступні. Перевірте доступ до статистики використання в Android.</string>
+    <string name="storage_clear">Очистити кеш</string>
+    <string name="storage_clear_size">Очистити кеш · %1$s</string>
+    <string name="storage_confirm">Очистити лише кеш цього застосунку через root? Налаштування й обліковий запис збережуться. Android може запитати права суперкористувача.</string>
+    <string name="storage_clearing">Очищаємо кеш…</string>
+    <string name="storage_freed">Звільнено %1$s</string>
+    <string name="storage_failed">Не вдалося підтвердити очищення. Перевірте кеш у налаштуваннях Android.</string>
+    <string name="storage_uninstall">Видалити застосунок</string>
+</resources>

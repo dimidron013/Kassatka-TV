@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Belegter Speicher</string>
+    <string name="storage_app">App</string>
+    <string name="storage_data">Daten ohne Cache</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_loading">Wird berechnet…</string>
+    <string name="storage_access">Nutzungszugriff</string>
+    <string name="storage_explain">Erlauben Sie Kassatka den Zugriff auf Nutzungsdaten in Android, um die Größen zu sehen.</string>
+    <string name="storage_unavailable">Größen nicht verfügbar. Prüfen Sie den Nutzungszugriff in Android.</string>
+    <string name="storage_clear">Cache leeren</string>
+    <string name="storage_clear_size">Cache leeren · %1$s</string>
+    <string name="storage_confirm">Nur den Cache dieser App mit Root leeren? Einstellungen und Anmeldung bleiben erhalten. Android fragt eventuell nach Root-Rechten.</string>
+    <string name="storage_clearing">Cache wird geleert…</string>
+    <string name="storage_freed">%1$s freigegeben</string>
+    <string name="storage_failed">Löschen nicht bestätigt. Prüfen Sie den Cache in Android.</string>
+    <string name="storage_uninstall">App deinstallieren</string>
+</resources>

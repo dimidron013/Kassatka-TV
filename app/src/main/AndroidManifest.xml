@@ -1,10 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <permission android:name="tv.nature.home.permission.WAKE_VIDEO"
         android:protectionLevel="signature" />
     <uses-permission android:name="tv.nature.home.permission.WAKE_VIDEO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Special access granted separately by the user. Only used for per-package disk sizes. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
@@ -16,6 +20,8 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <queries>
         <intent><action android:name="android.settings.APP_NOTIFICATION_SETTINGS"/></intent>
+        <intent><action android:name="android.settings.USAGE_ACCESS_SETTINGS"/></intent>
+        <intent><action android:name="android.intent.action.DELETE"/><data android:scheme="package"/></intent>
         <intent><action android:name="android.intent.action.CREATE_DOCUMENT"/><data android:mimeType="application/json"/></intent>
         <intent><action android:name="android.intent.action.OPEN_DOCUMENT"/><data android:mimeType="*/*"/></intent>
         <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="*/*"/></intent>

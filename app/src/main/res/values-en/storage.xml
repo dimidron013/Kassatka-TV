@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Storage used</string>
+    <string name="storage_app">App</string>
+    <string name="storage_data">Data excluding cache</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_loading">Calculating…</string>
+    <string name="storage_access">Usage access</string>
+    <string name="storage_explain">To see sizes, allow Kassatka usage access in Android settings.</string>
+    <string name="storage_unavailable">Sizes unavailable. Check usage access in Android settings.</string>
+    <string name="storage_clear">Clear cache</string>
+    <string name="storage_clear_size">Clear cache · %1$s</string>
+    <string name="storage_confirm">Clear only this app’s cache using root? Settings and sign-in will be kept. Android may request superuser access.</string>
+    <string name="storage_clearing">Clearing cache…</string>
+    <string name="storage_freed">Freed %1$s</string>
+    <string name="storage_failed">Could not verify the result. Check the cache in Android settings.</string>
+    <string name="storage_uninstall">Uninstall app</string>
+</resources>

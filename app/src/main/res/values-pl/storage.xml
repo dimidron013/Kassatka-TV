@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">Zajęte miejsce</string>
+    <string name="storage_app">Aplikacja</string>
+    <string name="storage_data">Dane bez pamięci podręcznej</string>
+    <string name="storage_cache">Pamięć podręczna</string>
+    <string name="storage_loading">Obliczanie…</string>
+    <string name="storage_access">Dostęp do statystyk</string>
+    <string name="storage_explain">Aby zobaczyć rozmiary, zezwól aplikacji Kassatka na dostęp do statystyk użytkowania w Androidzie.</string>
+    <string name="storage_unavailable">Rozmiary niedostępne. Sprawdź dostęp do statystyk użytkowania w Androidzie.</string>
+    <string name="storage_clear">Wyczyść pamięć podręczną</string>
+    <string name="storage_clear_size">Wyczyść pamięć podręczną · %1$s</string>
+    <string name="storage_confirm">Wyczyścić tylko pamięć podręczną tej aplikacji przez root? Ustawienia i logowanie zostaną zachowane. Android może poprosić o dostęp root.</string>
+    <string name="storage_clearing">Czyszczenie pamięci…</string>
+    <string name="storage_freed">Zwolniono %1$s</string>
+    <string name="storage_failed">Nie udało się potwierdzić wyniku. Sprawdź pamięć podręczną w Androidzie.</string>
+    <string name="storage_uninstall">Odinstaluj aplikację</string>
+</resources>

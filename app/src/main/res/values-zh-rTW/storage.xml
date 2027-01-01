@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_total">已用空間</string>
+    <string name="storage_app">應用程式</string>
+    <string name="storage_data">資料（不含快取）</string>
+    <string name="storage_cache">快取</string>
+    <string name="storage_loading">正在計算…</string>
+    <string name="storage_access">使用情況存取權</string>
+    <string name="storage_explain">請在 Android 設定中允許 Kassatka 存取使用情況，以查看儲存空間。</string>
+    <string name="storage_unavailable">無法取得大小。請檢查 Android 的使用情況存取權。</string>
+    <string name="storage_clear">清除快取</string>
+    <string name="storage_clear_size">清除快取 · %1$s</string>
+    <string name="storage_confirm">使用 root 權限僅清除此應用程式的快取？設定和登入狀態將保留。Android 可能會要求超級使用者權限。</string>
+    <string name="storage_clearing">正在清除快取…</string>
+    <string name="storage_freed">已釋放 %1$s</string>
+    <string name="storage_failed">無法確認清理結果。請在 Android 設定中檢查快取。</string>
+    <string name="storage_uninstall">解除安裝應用程式</string>
+</resources>
