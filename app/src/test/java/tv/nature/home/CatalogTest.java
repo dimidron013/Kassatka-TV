@@ -70,6 +70,7 @@ public class CatalogTest {
         for(int i=0;i<names.length;i++){
             PackageInfo info=new PackageInfo();
             info.packageName=pkg(i);
+            if (i==2) info.versionName="5.10.2";
             ApplicationInfo ai=new ApplicationInfo();
             ai.nonLocalizedLabel=names[i];
             ai.packageName=info.packageName;
@@ -2331,6 +2332,117 @@ public class CatalogTest {
         TvMotion motion=org.robolectric.util.ReflectionHelpers.getField(home,"panels");
         assertNull(org.robolectric.util.ReflectionHelpers.getField(motion,"leaving"));
         assertNull(shadowOf(home).getNextStartedActivity());
+    }
+
+    @Test public void tilePropertiesFromCatalogKeepFocusAndOpenOnlyTheSelectedPackage() throws Exception {
+        press(22);press(22);press(22);at(3);
+        assertEquals(pkg(2),root.findFocus().getTag());
+        hold();press(20);press(20);press(20);frames(18);
+        View property=root.findFocus();
+        assertEquals("Свойства",((TextView)property).getText());
+        screenshot("properties-actions");
+        press(23);frames(18);
+        assertEquals("Память и кэш",((TextView)root.findFocus()).getText());
+        assertNull(shadowOf(home).getNextStartedActivity());
+        screenshot("properties-storage");
+        press(20);
+        assertEquals("Открыть приложение",((TextView)root.findFocus()).getText());
+        press(20);press(23);
+        assertSame(property,root.findFocus());
+        press(23);press(4);
+        assertSame(property,root.findFocus());
+        press(4);frames(18);at(3);
+        hold();press(20);press(20);press(20);press(23);press(23);
+        Intent settings=shadowOf(home).getNextStartedActivity();
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,settings.getAction());
+        assertEquals("package:"+pkg(2),settings.getDataString());
+        assertNull(shadowOf(home).getNextStartedActivity());
+        controller.pause().resume();tick();at(3);
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test public void tilePropertiesNotificationsRequireAHandlerAndCarryThePackage() {
+        Intent target=new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        ResolveInfo result=new ResolveInfo();
+        result.activityInfo=new ActivityInfo();
+        result.activityInfo.name="Settings";
+        result.activityInfo.packageName="local.settings";
+        result.activityInfo.exported=true;
+        result.activityInfo.applicationInfo=new ApplicationInfo();
+        result.activityInfo.applicationInfo.packageName="local.settings";
+        result.isDefault=true;
+        shadowOf(home.getPackageManager()).addResolveInfoForIntent(target,result);
+        press(22);hold();press(20);press(20);press(23);
+        press(20);
+        assertEquals("Уведомления",((TextView)root.findFocus()).getText());
+        press(23);
+        Intent sent=shadowOf(home).getNextStartedActivity();
+        assertEquals(target.getAction(),sent.getAction());
+        assertEquals(pkg(0),sent.getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE));
+    }
+
+    @Test public void tilePropertiesCanLaunchAnUnpinnedAppWithoutChangingFavorites() {
+        press(22);hold();press(20);press(20);press(23);press(20);press(23);
+        frames(60);
+        assertEquals(pkg(0),shadowOf(home).getNextStartedActivity().getComponent().getPackageName());
+        assertEquals(favorites,prefs.getString("favorite_packages",""));
+    }
+
+    @Test @Config(qualifiers="pl-w720dp-h405dp-land-xhdpi")
+    public void tilePropertiesAtLargeScaleScrollAndRestoreFocus() throws Exception {
+        close();
+        controller=null;
+        RuntimeEnvironment.setFontScale(1.3f);
+        open();
+        press(22);press(22);hold();press(20);press(20);press(23);
+        frames(24);
+        assertEquals(home.getString(R.string.tile_storage),((TextView)root.findFocus()).getText());
+        press(20);press(20);frames(24);
+        View back=root.findFocus();
+        assertEquals(home.getString(R.string.ui_back),((TextView)back).getText());
+        Rect bounds=new Rect();
+        assertTrue(back.getGlobalVisibleRect(bounds));
+        assertEquals(back.getHeight(),bounds.height());
+        screenshot("properties-compact");
+        press(4);frames(24);
+        assertEquals(home.getString(R.string.tile_properties),((TextView)root.findFocus()).getText());
+        press(4);at(2);
+    }
+
+    @Test public void tilePropertiesHandleMissingPackageAndUnavailableFirmwareScreens() {
+        java.util.ArrayList<String> calls=new java.util.ArrayList<>();
+        Context limited=new ContextWrapper(home) {
+            @Override public void startActivity(Intent intent) {
+                calls.add(intent.getAction());
+                if (intent.getData()!=null) throw new ActivityNotFoundException();
+                throw new SecurityException();
+            }
+        };
+        TileMenu.Actions actions=new TileMenu.Actions() {
+            public void pin() { fail(); }
+            public void visibility() { fail(); }
+            public void move() { fail(); }
+            public void launch() { fail(); }
+            public void close() { fail(); }
+        };
+        for (String id:new String[]{"invalid.missing",pkg(0)}) {
+            TileMenu menu=new TileMenu(limited,"App",-1,0,false,id,actions);
+            TextView properties=org.robolectric.util.ReflectionHelpers.getField(menu,"properties");
+            properties.performClick();
+            LinearLayout details=org.robolectric.util.ReflectionHelpers.getField(menu,"details");
+            if (id.equals(pkg(0))) {
+                assertNotNull(details);
+                for(int i=0;i<details.getChildCount();i++){
+                    TextView child=(TextView)details.getChildAt(i);
+                    if(home.getString(R.string.tile_storage).equals(child.getText())) child.performClick();
+                }
+                assertEquals(java.util.Arrays.asList(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),calls);
+            } else {
+                assertNull(details);
+                assertTrue(calls.isEmpty());
+            }
+        }
     }
 
     @Test public void tileHideUndo() throws Exception {

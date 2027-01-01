@@ -159,6 +159,11 @@ final class ExitClassifier {
         b.append("ExitMem sid=").append(sid).append(" sample=last pssKb=").append(sample(e.pssKb))
                 .append(" rssKb=").append(sample(e.rssKb)).append(" importance=").append(e.importance)
                 .append(" lmkSupported=").append(e.lmkSupported==null?"unknown":e.lmkSupported?"yes":"no").append('\n');
+        if (e.reason==REASON_ANR) {
+            b.append("ExitAnr sid=").append(sid).append(" mainFrames=").append(e.trace.size()).append('\n');
+            for (String frame:e.trace)
+                b.append("ExitAnrMain sid=").append(sid).append(' ').append(frame).append('\n');
+        }
     }
 
     static String discrepancy(String sid) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Właściwości</string>
+    <string name="tile_system">Aplikacja systemowa</string>
+    <string name="tile_storage">Pamięć i pamięć podręczna</string>
+    <string name="tile_storage_hint">W informacjach o aplikacji w Androidzie wybierz „Wyczyść pamięć podręczną”. „Wyczyść dane” zresetuje ustawienia aplikacji.</string>
+    <string name="tile_notifications">Powiadomienia</string>
+    <string name="tile_open">Otwórz aplikację</string>
+    <string name="tile_pick_app">Wybierz aplikację z listy w Androidzie.</string>
+</resources>

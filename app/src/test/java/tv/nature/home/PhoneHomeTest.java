@@ -69,6 +69,18 @@ public class PhoneHomeTest {
             field.setText("киноп");
             assertEquals(1,scroll.grid.getChildCount());
             assertEquals(f.pkg(3),scroll.grid.getChildAt(0).getTag());
+            assertTrue(scroll.grid.getChildAt(0).performLongClick());
+            TileMenu menu=getField(f.home,"tileMenu");
+            TextView properties=getField(menu,"properties");
+            assertTrue(properties.performClick());
+            ViewGroup details=getField(menu,"details");
+            assertTrue(details.isShown());
+            f.home.onBackPressed();
+            assertSame(menu,getField(f.home,"tileMenu"));
+            f.home.onBackPressed();
+            assertNull(getField(f.home,"tileMenu"));
+            assertEquals("киноп",field.getText().toString());
+            assertEquals(f.pkg(3),scroll.grid.getChildAt(0).getTag());
             field.setText("");
             assertEquals(count,scroll.grid.getChildCount());
             field.setText("play");

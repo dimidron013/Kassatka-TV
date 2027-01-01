@@ -76,10 +76,18 @@ final class ProcessExitReader {
                 }
             }
             int reason=info.getReason();
+            List<String> trace=Collections.emptyList();
+            if (reason==ApplicationExitInfo.REASON_ANR) {
+                try {
+                    trace=AnrTrace.read(info.getTraceInputStream(),name,info.getPid());
+                } catch (java.io.IOException | RuntimeException | LinkageError unavailable) {
+                    // The system can evict a trace independently of the exit record.
+                }
+            }
             int status=reason==ApplicationExitInfo.REASON_EXIT_SELF || reason==ApplicationExitInfo.REASON_SIGNALED
                     ? info.getStatus() : 0;
             return new ExitHistory.Event(sid,code,info.getPid(),info.getTimestamp(),reason,status,
-                    info.getImportance(),info.getPss(),info.getRss(),lmk);
+                    info.getImportance(),info.getPss(),info.getRss(),lmk,trace);
         }
     }
 }

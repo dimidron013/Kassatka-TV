@@ -15,6 +15,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <queries>
+        <intent><action android:name="android.settings.APP_NOTIFICATION_SETTINGS"/></intent>
         <intent><action android:name="android.intent.action.CREATE_DOCUMENT"/><data android:mimeType="application/json"/></intent>
         <intent><action android:name="android.intent.action.OPEN_DOCUMENT"/><data android:mimeType="*/*"/></intent>
         <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="*/*"/></intent>

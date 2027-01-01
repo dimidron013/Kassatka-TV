@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Properties</string>
+    <string name="tile_system">System app</string>
+    <string name="tile_storage">Storage and cache</string>
+    <string name="tile_storage_hint">Choose Clear cache in Android app info. Clear data resets the app’s settings.</string>
+    <string name="tile_notifications">Notifications</string>
+    <string name="tile_open">Open app</string>
+    <string name="tile_pick_app">Select the app in the Android list.</string>
+</resources>

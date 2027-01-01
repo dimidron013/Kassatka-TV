@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Eigenschaften</string>
+    <string name="tile_system">System-App</string>
+    <string name="tile_storage">Speicher und Cache</string>
+    <string name="tile_storage_hint">In den Android-App-Infos „Cache leeren“ wählen. „Daten löschen“ setzt die App-Einstellungen zurück.</string>
+    <string name="tile_notifications">Benachrichtigungen</string>
+    <string name="tile_open">App öffnen</string>
+    <string name="tile_pick_app">Wählen Sie die App in der Android-Liste aus.</string>
+</resources>

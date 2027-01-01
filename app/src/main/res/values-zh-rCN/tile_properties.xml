@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">属性</string>
+    <string name="tile_system">系统应用</string>
+    <string name="tile_storage">存储和缓存</string>
+    <string name="tile_storage_hint">请在 Android 应用信息中选择“清除缓存”。“清除数据”会重置应用设置。</string>
+    <string name="tile_notifications">通知</string>
+    <string name="tile_open">打开应用</string>
+    <string name="tile_pick_app">请在 Android 列表中选择该应用。</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Proprietà</string>
+    <string name="tile_system">App di sistema</string>
+    <string name="tile_storage">Spazio di archiviazione e cache</string>
+    <string name="tile_storage_hint">Nella scheda Android seleziona «Svuota cache». «Cancella dati» ripristina le impostazioni dell’app.</string>
+    <string name="tile_notifications">Notifiche</string>
+    <string name="tile_open">Apri app</string>
+    <string name="tile_pick_app">Scegli l’app nell’elenco di Android.</string>
+</resources>

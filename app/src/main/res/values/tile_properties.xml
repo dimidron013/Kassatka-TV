@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Свойства</string>
+    <string name="tile_system">Системное приложение</string>
+    <string name="tile_storage">Память и кэш</string>
+    <string name="tile_storage_hint">В Android выберите «Очистить кэш». «Очистить данные» сбросит настройки приложения.</string>
+    <string name="tile_notifications">Уведомления</string>
+    <string name="tile_open">Открыть приложение</string>
+    <string name="tile_pick_app">Выберите приложение в списке Android.</string>
+</resources>

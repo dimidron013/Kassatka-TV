@@ -38,10 +38,13 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
     private final ScheduledThreadPoolExecutor timer=IdleWorkers.timer();
     private final ExitWatch watch=new ExitWatch(this::delay);
     private ScheduledFuture<?> pulse;
+    private ScheduledFuture<?> background;
+    private volatile BackgroundSamples interval;
+    private final RemoteSamples keys=new RemoteSamples();
     private Runnable pending;
     private volatile long lastSample=-1;
     private WeakReference<Activity> current=new WeakReference<>(null);
-    private boolean awake=true,focused;
+    private boolean awake=true,focused,serviceConnected;
     private String screen="other",state="unknown",action;
     private volatile String lastAction=" action=unknown phase=unknown";
     private String stalledAction=lastAction;
@@ -90,7 +93,46 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
     static void home(String role,String resolved,String service) {
         record(Key.home,"role="+role+" resolved="+resolved+" buttons="+service);
     }
-    static void service(boolean connected) {record(Key.service,connected?"service=connected":"service=disconnected");}
+    static void service(boolean connected) {
+        ExitContext context=active;
+        if (context==null) return;
+        context.update(Key.service,connected?"service=connected":"service=disconnected");
+        context.serviceConnected=connected;
+        context.scheduleBackground();
+    }
+
+    // Measure delivery and execution separately. Do not retain key codes, targets or input.
+    static void remote(long event,long received,long finished) {
+        ExitContext context=active;
+        if (context==null || event<=0 || received<event || finished<received) return;
+        long queue=received-event, duration=finished-received;
+        boolean slow=queue+duration>=250;
+        if (context.keys.add(queue,duration,slow)) {
+            context.timer.schedule(()->context.update(Key.remote,context.keys.summary()),2,TimeUnit.SECONDS);
+        }
+        if (slow) context.update(Key.slowKey,"remoteDelay queueMs="+queue+" handleMs="+duration);
+    }
+
+    private static final class RemoteSamples {
+        private int count,slow;
+        private long queue,handle;
+        private boolean scheduled;
+
+        synchronized boolean add(long wait,long duration,boolean late) {
+            count++;
+            if (late) slow++;
+            queue=Math.max(queue,wait);
+            handle=Math.max(handle,duration);
+            if (scheduled) return false;
+            scheduled=true;
+            return true;
+        }
+
+        synchronized String summary() {
+            scheduled=false;
+            return "remoteSamples="+count+" maxQueueMs="+queue+" maxHandleMs="+handle+" slow="+slow;
+        }
+    }
     static void stock() {record(Key.stock,"stockHome=appeared");}
     static void late(long delay) {record(Key.late,"latePulseMs="+delay);}
     static void player(String phase,boolean surface,boolean frame,int http,int error) {
@@ -178,6 +220,7 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
     private void lifecycle(String next) {
         state=next;
         visibility();
+        scheduleBackground();
         synchronized (watch) {
             if (pulse!=null) pulse.cancel(false);
             pulse=null;
@@ -186,6 +229,32 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
             if (awake && "resumed".equals(next)) {
                 pulse=timer.scheduleWithFixedDelay(this::tick,0,1000,TimeUnit.MILLISECONDS);
             }
+        }
+    }
+
+    // No wake locks. A stop followed by destroy is one continuous background interval.
+    private void scheduleBackground() {
+        boolean hidden="stopped".equals(state) || "destroyed".equals(state) ||
+                ("unknown".equals(state) && serviceConnected);
+        if (!awake || !hidden) {
+            interval=null;
+            if (background!=null) background.cancel(false);
+            background=null;
+        } else if (background==null) {
+            BackgroundSamples current=new BackgroundSamples();
+            interval=current;
+            background=timer.scheduleWithFixedDelay(()->sample(false,current),30,60,TimeUnit.SECONDS);
+        }
+    }
+
+    static final class BackgroundSamples {
+        private long minAvailable=Long.MAX_VALUE,peak;
+        private int count;
+
+        String add(long available,long pss) {
+            minAvailable=Math.min(minAvailable,Math.max(0,available)/1048576);
+            peak=Math.max(peak,pss);
+            return "bgSamples="+(++count)+" pssKb="+Math.max(0,pss)+" peakPssKb="+peak+" minAvailMb="+minAvailable;
         }
     }
 
@@ -247,12 +316,19 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
         });
     }
 
-    private void sample(boolean urgent) {
+    private void sample(boolean urgent) {sample(urgent,urgent?interval:null);}
+
+    private void sample(boolean urgent,BackgroundSamples current) {
+        if (current!=null && current!=interval) return;
         long now=SystemClock.elapsedRealtime();
         if (lastSample>=0 && now-lastSample<(urgent?1000:5000)) return;
         if (!sampling.compareAndSet(false,true)) return;
         memory.execute(()->{
             try {
+                if (current!=null) {
+                    PowerManager power=app.getSystemService(PowerManager.class);
+                    if (current!=interval || power==null || !power.isInteractive()) return;
+                }
                 lastSample=SystemClock.elapsedRealtime();
                 Runtime vm=Runtime.getRuntime();
                 update(Key.heap,"heapBytes="+(vm.totalMemory()-vm.freeMemory())+" maxBytes="+vm.maxMemory());
@@ -260,6 +336,11 @@ final class ExitContext implements Application.ActivityLifecycleCallbacks, Compo
                 if (manager==null) return;
                 ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
                 manager.getMemoryInfo(info);
+                if (current!=null) {
+                    long pss=Debug.getPss();
+                    if (current!=interval) return;
+                    update(Key.background,current.add(info.availMem,pss));
+                }
                 update(Key.ram,"availBytes="+info.availMem+" thresholdBytes="+info.threshold+" lowMemory="+info.lowMemory);
             } catch (RuntimeException unavailable) { }
             finally {sampling.set(false);}

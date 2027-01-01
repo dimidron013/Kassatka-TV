@@ -60,8 +60,14 @@ final class ExitHistory {
         final int code,pid,reason,status,importance;
         final long ended,pssKb,rssKb;
         final Boolean lmkSupported;
+        final List<String> trace;
 
         Event(String sid,int code,int pid,long ended,int reason,int status,int importance,long pssKb,long rssKb,Boolean lmkSupported) {
+            this(sid,code,pid,ended,reason,status,importance,pssKb,rssKb,lmkSupported,Collections.emptyList());
+        }
+
+        Event(String sid,int code,int pid,long ended,int reason,int status,int importance,long pssKb,long rssKb,
+              Boolean lmkSupported,List<String> trace) {
             this.sid=sid;
             this.code=code;
             this.pid=pid;
@@ -72,6 +78,7 @@ final class ExitHistory {
             this.pssKb=pssKb;
             this.rssKb=rssKb;
             this.lmkSupported=lmkSupported;
+            this.trace=reason==android.app.ApplicationExitInfo.REASON_ANR ? AnrTrace.safe(trace) : Collections.emptyList();
         }
 
         // -1 marks a present but unreadable process summary. It cannot authorize a PID match.
@@ -104,9 +111,10 @@ final class ExitHistory {
                 if (old.pid!=next.pid || old.ended!=next.ended) continue;
                 if (old.sid!=null && next.sid!=null && !old.sid.equals(next.sid)) continue;
                 // A later poll can refine the reason even if its summary is no longer present.
-                if (next.sid==null && (old.sid!=null || old.code==-1)) {
-                    next=new Event(old.sid,old.code,next.pid,next.ended,next.reason,next.status,
-                            next.importance,next.pssKb,next.rssKb,next.lmkSupported);
+                boolean keepId=next.sid==null && (old.sid!=null || old.code==-1);
+                if (keepId || (next.trace.isEmpty() && !old.trace.isEmpty())) {
+                    next=new Event(keepId?old.sid:next.sid,keepId?old.code:next.code,next.pid,next.ended,next.reason,next.status,
+                            next.importance,next.pssKb,next.rssKb,next.lmkSupported,next.trace.isEmpty()?old.trace:next.trace);
                 }
                 exits.set(i,next);
                 found=true;
@@ -196,10 +204,13 @@ final class ExitHistory {
         for (Start s:starts)
             runs.put(new JSONArray().put(s.sid).put(s.wall).put(s.elapsed).put(s.offsetMinutes)
                     .put(s.pid).put(s.version).put(s.code).put(s.api));
-        for (Event e:exits)
-            events.put(new JSONArray().put(e.sid==null?"":e.sid).put(e.code).put(e.pid).put(e.ended)
+        for (Event e:exits) {
+            JSONArray row=new JSONArray().put(e.sid==null?"":e.sid).put(e.code).put(e.pid).put(e.ended)
                     .put(e.reason).put(e.status).put(e.importance).put(e.pssKb).put(e.rssKb)
-                    .put(e.lmkSupported==null?-1:e.lmkSupported?1:0));
+                    .put(e.lmkSupported==null?-1:e.lmkSupported?1:0);
+            if (!e.trace.isEmpty()) row.put(new JSONArray(e.trace));
+            events.put(row);
+        }
         return new JSONObject().put("v",1).put("proc",Role.MAIN.label).put("starts",runs).put("events",events);
     }
 
@@ -226,12 +237,16 @@ final class ExitHistory {
         }
         if (events!=null) for (int i=0;i<Math.min(16,events.length());i++) {
             JSONArray a=events.optJSONArray(i);
-            if (a==null || a.length()!=10 || !(a.opt(0) instanceof String sid)) continue;
+            if (a==null || (a.length()!=10 && a.length()!=11) || !(a.opt(0) instanceof String sid)) continue;
             try {
                 int lmk=integer(a,9);
                 if (lmk < -1 || lmk>1) continue;
+                JSONArray frames=a.optJSONArray(10);
+                List<String> trace=new ArrayList<>();
+                if (frames!=null) for (int j=0;j<Math.min(AnrTrace.FRAMES,frames.length());j++)
+                    if (frames.opt(j) instanceof String line) trace.add(line);
                 history.events(Collections.singletonList(new Event(sid.isEmpty()?null:sid,integer(a,1),integer(a,2),
-                        number(a,3),integer(a,4),integer(a,5),integer(a,6),number(a,7),number(a,8),lmk<0?null:lmk==1)));
+                        number(a,3),integer(a,4),integer(a,5),integer(a,6),number(a,7),number(a,8),lmk<0?null:lmk==1,trace)));
             } catch (IllegalArgumentException | ArithmeticException ignored) { }
         }
         return history;

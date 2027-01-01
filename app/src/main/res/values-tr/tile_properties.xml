@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Özellikler</string>
+    <string name="tile_system">Sistem uygulaması</string>
+    <string name="tile_storage">Depolama ve önbellek</string>
+    <string name="tile_storage_hint">Android uygulama bilgilerinde “Önbelleği temizle” seçeneğini seçin. “Verileri temizle” uygulama ayarlarını sıfırlar.</string>
+    <string name="tile_notifications">Bildirimler</string>
+    <string name="tile_open">Uygulamayı aç</string>
+    <string name="tile_pick_app">Android listesinden uygulamayı seçin.</string>
+</resources>

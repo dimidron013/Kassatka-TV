@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Propriétés</string>
+    <string name="tile_system">Application système</string>
+    <string name="tile_storage">Stockage et cache</string>
+    <string name="tile_storage_hint">Dans la fiche Android, choisissez « Vider le cache ». « Effacer les données » réinitialise les réglages de l’application.</string>
+    <string name="tile_notifications">Notifications</string>
+    <string name="tile_open">Ouvrir l’application</string>
+    <string name="tile_pick_app">Sélectionnez l’application dans la liste Android.</string>
+</resources>

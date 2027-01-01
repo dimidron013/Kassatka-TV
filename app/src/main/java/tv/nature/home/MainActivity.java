@@ -424,8 +424,12 @@ public class MainActivity extends LocalizedActivity {
         return returnFrame==null ? 0 : returnFrame.remainingMs();
     }
 
+    // Keep the poster on short round trips, but not for the duration of a movie.
+    private final Runnable releaseHiddenHome=this::dropHiddenResources;
+
     @Override protected void onStart() {
         super.onStart();
+        handler.removeCallbacks(releaseHiddenHome);
         homeVisible = true;
         checkVideoOutput = WallpaperCadence.applies(Build.MODEL, Build.VERSION.SDK_INT);
         checkAfterLaunch = launchedTile && canShowHomeChrome();
@@ -618,23 +622,43 @@ public class MainActivity extends LocalizedActivity {
         if (campfireMotion != null) campfireMotion.setActive(false);
         if (oceanMotion != null) oceanMotion.setActive(false);
         if (weatherParticles != null) weatherParticles.setActive(false);
+        handler.removeCallbacks(releaseHiddenHome);
+        handler.postDelayed(releaseHiddenHome,20000L);
         super.onStop();
     }
 
     @Override public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        if (!homeVisible && (level>=TRIM_MEMORY_BACKGROUND ||
+                (level>=TRIM_MEMORY_RUNNING_LOW && level<TRIM_MEMORY_UI_HIDDEN))) {
+            dropHiddenResources();
+            return;
+        }
+        trimCaches(level);
+    }
+
+    @Override public void onLowMemory() {
+        super.onLowMemory();
+        if (homeVisible) trimCaches(TRIM_MEMORY_RUNNING_CRITICAL);
+        else dropHiddenResources();
+    }
+
+    private void trimCaches(int level) {
         discardPreparedMenus();
         if (catalogVisibility!=null) catalogVisibility.scroll.dropPage();
         if (iconLoader!=null) iconLoader.trimMemory(level);
         if (resumeShelf!=null) resumeShelf.trimMemory(level);
-        // Keep the first return frame during a normal handoff to another app.
-        // Once Android considers the process disposable, onResume can restore the scene.
-        if (!homeVisible && wallpaper!=null && (level>=TRIM_MEMORY_BACKGROUND
-                || level==TRIM_MEMORY_RUNNING_CRITICAL)) {
-            photos.cancel();
-            wallpaperGeneration++;
-            wallpaper.setImageDrawable(null);
-        }
+    }
+
+    private void dropHiddenResources() {
+        if (homeVisible || isDestroyed()) return;
+        handler.removeCallbacks(releaseHiddenHome);
+        trimCaches(TRIM_MEMORY_BACKGROUND);
+        photos.cancel();
+        wallpaperGeneration++;
+        if (photoSurface!=null) photoSurface.hide();
+        // A null drawable lets applyWallpaperPreferences restore the selected scene on resume.
+        if (wallpaper!=null) wallpaper.setImageDrawable(null);
     }
 
     @Override protected void onDestroy() {
@@ -1356,8 +1380,14 @@ public class MainActivity extends LocalizedActivity {
         boolean hidden=visibility.hidden(pkg,source.getContentDescription());
         List<String> visible=availableFavorites();
         tileMenu=new TileMenu(this,source.getContentDescription().toString(),
-                visible.indexOf(pkg),visible.size(),hidden,new TileMenu.Actions() {
+                visible.indexOf(pkg),visible.size(),hidden,source instanceof CatalogTile ? pkg : null,
+                new TileMenu.Actions() {
             @Override public void close() { dismissTileMenu(); }
+            @Override public void launch() {
+                if (tileSource!=source || !foreground || !source.isShown()) return;
+                close();
+                launchTile(source,pkg);
+            }
             @Override public void pin() {
                 close();
                 if (favorites.contains(pkg)) favorites.remove(pkg);

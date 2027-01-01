@@ -29,6 +29,9 @@ final class ExitTrail {
         trim("trim=[0-9]{1,3}"), low("lowMemoryCallback=true"),
         heap("heapBytes=[0-9]{1,18} maxBytes=[0-9]{1,18}"),
         ram("availBytes=[0-9]{1,18} thresholdBytes=[0-9]{1,18} lowMemory=(?:true|false)"),
+        background("bgSamples=[0-9]{1,10} pssKb=[0-9]{1,10} peakPssKb=[0-9]{1,10} minAvailMb=[0-9]{1,10}"),
+        remote("remoteSamples=[0-9]{1,10} maxQueueMs="+MS+" maxHandleMs="+MS+" slow=[0-9]{1,10}"),
+        slowKey("remoteDelay queueMs="+MS+" handleMs="+MS),
         stall("ui=(?:warning|extended|recovered) delayMs="+MS+" action=(?:"+ACTION+"|unknown) phase=(?:begin|end|error|cancel|unknown)"),
         late("latePulseMs="+MS);
         final String pattern;
@@ -58,7 +61,7 @@ final class ExitTrail {
         if (old!=null && old.value.equals(value) && (time==old.time || key==Key.ui || key==Key.player)) return false;
         Entry entry=new Entry(key,time,value);
         latest.put(key,entry);
-        if (key==Key.heap || key==Key.ram) return true;
+        if (key==Key.heap || key==Key.ram || key==Key.background || key==Key.remote) return true;
         if (!events.isEmpty() && events.getLast().value.equals(value)) events.removeLast();
         if (events.size()>=12) events.removeFirst();
         events.addLast(entry);
@@ -79,8 +82,14 @@ final class ExitTrail {
         for (Entry entry:state) if (entry.key.valid(entry.value)) values.put(entry.row());
         for (Entry entry:tail) if (entry.key.valid(entry.value)) history.put(entry.row());
         JSONObject snapshot=new JSONObject().put("state",values).put("tail",history).put("main",main);
+        // Under pressure prefer the latest measurements and stack to older transitions.
+        int budget=4400-snapshot.toString().getBytes(StandardCharsets.UTF_8).length;
+        int reserve=Math.min(8,stack.length)*170;
+        while (budget<reserve && history.length()>0) {
+            Object removed=history.remove(0);
+            budget+=removed.toString().getBytes(StandardCharsets.UTF_8).length;
+        }
         if (stack.length>0) {
-            int budget=4400-snapshot.toString().getBytes(StandardCharsets.UTF_8).length;
             for (String line:stack) {
                 if (main.length()==8) break;
                 if (line.length()>165 || !ExitCrash.safeFrame(line)) continue;

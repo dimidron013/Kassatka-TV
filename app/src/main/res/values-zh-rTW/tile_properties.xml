@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">內容</string>
+    <string name="tile_system">系統應用程式</string>
+    <string name="tile_storage">儲存空間與快取</string>
+    <string name="tile_storage_hint">請在 Android 應用程式資訊中選擇「清除快取」。「清除資料」會重設應用程式設定。</string>
+    <string name="tile_notifications">通知</string>
+    <string name="tile_open">開啟應用程式</string>
+    <string name="tile_pick_app">請在 Android 清單中選擇應用程式。</string>
+</resources>

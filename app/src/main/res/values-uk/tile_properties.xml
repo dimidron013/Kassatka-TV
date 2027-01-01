@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Властивості</string>
+    <string name="tile_system">Системний застосунок</string>
+    <string name="tile_storage">Пам’ять і кеш</string>
+    <string name="tile_storage_hint">У картці Android виберіть «Очистити кеш». Кнопка «Очистити дані» скине налаштування застосунку.</string>
+    <string name="tile_notifications">Сповіщення</string>
+    <string name="tile_open">Відкрити застосунок</string>
+    <string name="tile_pick_app">Виберіть застосунок зі списку Android.</string>
+</resources>

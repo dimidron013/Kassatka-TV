@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.30
+# IPTV in Kassatka TV 4.32
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 

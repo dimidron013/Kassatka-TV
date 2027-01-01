@@ -257,6 +257,17 @@ public class RemoteKeyService extends AccessibilityService {
     }
 
     @Override protected boolean onKeyEvent(KeyEvent event) {
+        if (event.getAction()!=KeyEvent.ACTION_DOWN || event.getRepeatCount()!=0)
+            return dispatchRemoteKey(event);
+        long received=SystemClock.uptimeMillis();
+        try {
+            return dispatchRemoteKey(event);
+        } finally {
+            ExitContext.remote(event.getEventTime(),received,SystemClock.uptimeMillis());
+        }
+    }
+
+    private boolean dispatchRemoteKey(KeyEvent event) {
         VolumeProbe.observe(event,true);
         String key = event.getDeviceId() + ":" + event.getKeyCode() + ":" + event.getScanCode();
         if (event.getAction() == KeyEvent.ACTION_UP) {

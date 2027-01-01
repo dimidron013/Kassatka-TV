@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_properties">Propiedades</string>
+    <string name="tile_system">Aplicación del sistema</string>
+    <string name="tile_storage">Almacenamiento y caché</string>
+    <string name="tile_storage_hint">En la ficha de Android, selecciona «Borrar caché». «Borrar datos» restablece los ajustes de la aplicación.</string>
+    <string name="tile_notifications">Notificaciones</string>
+    <string name="tile_open">Abrir aplicación</string>
+    <string name="tile_pick_app">Elige la aplicación en la lista de Android.</string>
+</resources>
