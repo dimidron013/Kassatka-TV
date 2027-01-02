@@ -201,6 +201,50 @@ public class IptvParserTest {
         assertEquals("Матч",parsed.second.get(0).title);
     }
 
+    @Test public void acceptsOnlySimpleXmltvPrologsInBothPasses() throws Exception {
+        String header="\ufeff<?xml version='1.0'?>\n<!-- metadata > -->\n<?generator data?>\n";
+        String guide=GUIDE.substring(GUIDE.indexOf("<tv>"));
+        for(String declaration:new String[]{"<!DOCTYPE tv SYSTEM \"https://epgx.net/xmltv.dtd\">",
+                "<!DOCTYPE tv\n SYSTEM 'xmltv.dtd'>","<!DOCTYPE tv>",
+                "<!DOCTYPE tv PUBLIC '-//XMLTV//DTD XMLTV//EN' 'https://example.invalid/dtd/xmltv.dtd'>"}) {
+            String xml=header+" ".repeat(8188-header.length())+declaration+"\n"+guide;
+            IptvParser.guideHeader(text(xml));
+            Listings parsed=new Listings();
+            IptvParser.guide(text(xml),parsed);
+            assertEquals(2,parsed.first.size());
+            assertEquals("Новости & мир",parsed.first.get(1).title);
+        }
+    }
+
+    @Test public void refusesAmbiguousOrUnsafeDeclarationsInBothPasses() {
+        String good=GUIDE.substring(GUIDE.indexOf("<tv>"));
+        String simple="<!DOCTYPE tv SYSTEM 'xmltv.dtd'>";
+        for(String prefix:new String[]{simple+simple,"<!DOCTYPE tv SYSTEM 'file:///xmltv.dtd'>",
+                "<!DOCTYPE other SYSTEM 'xmltv.dtd'>","<!DOCTYPE tv SYSTEM 'other.dtd'>",
+                " ".repeat(16384)+simple,"<!DOCTYPE tv SYSTEM 'xmltv.dtd' [<!ENTITY x 'unsafe'>]>",
+                "<!DOCTYPE tv [<!ENTITY x SYSTEM 'file:///private'>]>","<!DOCTYPE tv SYSTEM 'xmltv.dtd\">"}) {
+            assertThrows(IOException.class,()->IptvParser.guideHeader(text(prefix+good)));
+            assertThrows(IOException.class,()->IptvParser.guide(text(prefix+good),new Listings()));
+        }
+        assertThrows(IOException.class,()->IptvParser.guide(text(good.replace("<tv>","<tv>"+simple)),new Listings()));
+        assertThrows(IOException.class,()->IptvParser.guide(text(simple+good.replace("Погода","&unknown;")),new Listings()));
+    }
+
+    @Test public void fullGuideCanStreamBeyondTheOldExpandedLimit() throws Exception {
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        try(GZIPOutputStream gzip=new GZIPOutputStream(data)) {
+            gzip.write("<!DOCTYPE tv SYSTEM 'xmltv.dtd'><tv>".getBytes(StandardCharsets.UTF_8));
+            byte[] spaces=" ".repeat(8192).getBytes(StandardCharsets.UTF_8);
+            for(int i=0;i<8193;i++)gzip.write(spaces);
+            gzip.write(GUIDE.substring(GUIDE.indexOf("<channel")).getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] bytes=data.toByteArray();
+        assertThrows(IOException.class,()->IptvParser.guideHeader(new ByteArrayInputStream(bytes)));
+        Listings parsed=new Listings();
+        IptvParser.guide(new ByteArrayInputStream(bytes),parsed);
+        assertEquals(2,parsed.first.size());
+    }
+
     @Test public void rejectsDoctypeAcrossInputBoundariesAndMalformedSchedule() {
         String good=GUIDE.substring(GUIDE.indexOf("<tv>"));
         for(String bad:new String[]{"<tv/>","<html/>",good+"<tv>",good.replace("programme","unknown"),

@@ -90,6 +90,37 @@ public class IptvGuideTest {
         IptvStore.importFile(app,true,text("<tv>"+content+"</tv>"));
     }
 
+    @Test @Config(sdk={26,34}) public void doctypeGzipProbeAndAtomicImport() throws Exception {
+        playlist(1);
+        String xml="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                +"<!DOCTYPE tv SYSTEM \"https://epgx.net/xmltv.dtd\">\n<tv>"+item(0)+"</tv>";
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        try(GZIPOutputStream gz=new GZIPOutputStream(data)){gz.write(xml.getBytes(StandardCharsets.UTF_8));}
+        IptvParser.guideHeader(new ByteArrayInputStream(data.toByteArray()));
+        IptvStore.importFile(app,true,new ByteArrayInputStream(data.toByteArray()));
+        assertEquals(1,IptvGuide.info(app).matched);
+        String invalid=xml.replace("xmltv.dtd\">","xmltv.dtd\" [<!ENTITY x 'bad'>]>");
+        assertEquals(Code.INVALID,assertThrows(Problem.class,
+                ()->IptvStore.importFile(app,true,text(invalid))).code);
+        assertEquals(1,IptvGuide.info(app).matched);
+    }
+
+    @Test public void cancelledLargeImportDiscardsCommittedStageAndKeepsCurrentGuide() throws Exception {
+        playlist(1);
+        install(item(0));
+        StringBuilder xml=new StringBuilder("<tv>");
+        for(int i=1;i<=6000;i++) {
+            long start=now+i*1000L;
+            xml.append(show("0",start,start+1000,"Next "+i));
+        }
+        xml.append("</tv>");
+        AtomicInteger polls=new AtomicInteger();
+        assertEquals(Code.CANCELLED,assertThrows(Problem.class,
+                ()->IptvXmlStage.prepare(app,text(xml.toString()),()->polls.incrementAndGet()==10,0)).code);
+        assertEquals("News 0",IptvGuide.programs(app,"id:0",now,now+1,0,1).get(0).title);
+        assertEquals(0,staging.list().length);
+    }
+
     private static final class Peak extends Thread {
         final File dir;
         final Runtime runtime=Runtime.getRuntime();

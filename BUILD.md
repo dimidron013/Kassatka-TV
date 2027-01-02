@@ -1,6 +1,6 @@
 # Building Kassatka TV
 
-This tree contains the Android launcher, version 4.34 (versionCode 215). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
+This tree contains the Android launcher, version 4.35 (versionCode 216). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
 
 ## Prerequisites
 
@@ -39,13 +39,17 @@ Gradle manages the build dependencies. Robolectric uses a separate directory for
 
 The workflow sets `ORG_GRADLE_PROJECT_robolectricDir` for the build so Robolectric can run offline while Gradle can still fetch missing dependencies. When a test needs another SDK or Robolectric changes, update the runtime versions and verify their checksums. Editing the preparation script automatically changes the cache key.
 
-To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.34`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
+To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.35`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
 
 ## Test installation
 
 Build a debug APK with `gradle :app:assembleDebug` and use a spare device or emulator without an existing copy of the official app. The debug build uses the same application ID, `tv.nature.home`, with a different signature. Keep your existing installation and its data on your main TV.
 
 Self-signed builds cannot use the official signing identity. Automatic updates and technical reporting point to the official endpoints in this tree. For experiments, disable both in Settings → System. An online Home screen can also download the default IPTV playlist for a new empty catalog. If you distribute a fork, configure your own service endpoints, update identity and data disclosures. Keep signing keys outside the repository.
+
+## Release metadata
+
+Keep `release.notes` in the stable `latest.json` within 300 UTF-16 code units on a single line, without control or formatting characters. Put longer explanations in the GitHub release description. Check the final JSON with the previous launcher’s `UpdateFeed.parse` before publishing. Both channels must describe the same APK, size and SHA-256. A malformed primary response blocks updates even if the mirror is valid.
 
 ## Сборка
 

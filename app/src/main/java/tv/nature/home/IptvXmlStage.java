@@ -152,11 +152,10 @@ final class IptvXmlStage implements AutoCloseable {
             program=db.compileStatement("INSERT OR IGNORE INTO entries VALUES(?,?,?,?,?)");
         }
         private void next() throws Problem {
-            if(pending==500) commit();
-            if(pending++==0) {
-                check(0);
-                db.beginTransaction();
-            }
+            // Amortize flash syncs in the temporary DB without delaying cancellation.
+            if(pending==4000)commit();
+            if(pending%500==0)check(0);
+            if(pending++==0)db.beginTransaction();
         }
         void commit() {
             if(db.inTransaction()) {

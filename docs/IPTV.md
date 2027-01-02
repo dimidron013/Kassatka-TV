@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.34
+# IPTV in Kassatka TV 4.35
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
@@ -97,7 +97,11 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 
 If the request times out, try again later or choose another source. The launcher can also identify DNS, HTTP and file format errors. Some channels may have no matching listings even after a successful download. Check the counts at the top and the **Last update** row.
 
-**Unsupported files.** Kassatka TV rejects XMLTV with a `DOCTYPE` declaration even if the server responds successfully. If you see “Invalid XMLTV file”, try another source or ask the provider for a guide without `DOCTYPE`. For HTTP 404, check that the URL is current. You can keep using the previously loaded guide.
+**Large XMLTV files.** Starting with 4.35, you can select iptvx.one if your playlist includes it. Kassatka TV skips a simple `DOCTYPE tv` declaration, including a reference to `xmltv.dtd`. It never fetches the external DTD and rejects internal entity declarations. The import limits are 32 MiB for gzip, 192 MiB for uncompressed XML and 400,000 programmes.
+
+**Why does the launcher warn about fewer listings?** It compares listings for channels the previous guide covered. Another source may cover more channels overall and fewer of your favorites. **Cancel** keeps your existing guide. **Replace** downloads the guide again. This can take several minutes on older TVs. Check both counters at the top after import. Your stars stay in place.
+
+**If the guide fails to load.** For a format error, check that the link points to XMLTV or a gzip archive of it. For HTTP 404, ask the provider for the current address. A channel can have listings even when its video stream is unavailable.
 
 **Your own guide.** Under **XMLTV guide**, choose **Add from URL** or **Choose file · USB**. Import the schedule separately from the playlist. A successful import replaces the current schedule. Updating the app leaves your own URLs and files unchanged.
 

@@ -39,8 +39,9 @@ import tv.nature.home.IptvStore.Channel;
 
 /** UTF-8 playlists and XMLTV. Reading metadata never opens a URL supplied inside a feed. */
 final class IptvParser {
-    static final int MAX_CHANNELS=30000, MAX_PROGRAMS=300000, MAX_NAMES=60000;
+    static final int MAX_CHANNELS=30000, MAX_PROGRAMS=400000, MAX_NAMES=60000;
     private static final int MAX_URL=4096, MB=1024*1024;
+    private static final int GUIDE_BYTES=192*MB, GUIDE_GZIP_BYTES=32*MB;
     private static final Pattern ATTRIBUTE=Pattern.compile(
             "(?:^|\\s)(tvg-id|tvg-name|tvg-logo|group-title|tvg-country|country)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s,]+))",
             Pattern.CASE_INSENSITIVE);
@@ -101,12 +102,16 @@ final class IptvParser {
 
     static final class Limited extends FilterInputStream {
         private int remaining;
+        private final long timeout;
         private final long start=System.nanoTime();
-        Limited(InputStream stream,int limit){super(stream);remaining=limit;}
+        Limited(InputStream stream,int limit){this(stream,limit,45);}
+        Limited(InputStream stream,int limit,int seconds){
+            super(stream);remaining=limit;timeout=TimeUnit.SECONDS.toNanos(seconds);
+        }
         private int count(int n) throws IOException {
             if(n>0 && (remaining-=n)<0) throw new IptvGuide.Problem(IptvGuide.Code.SIZE);
-            if(System.nanoTime()-start>TimeUnit.SECONDS.toNanos(45)
-                    || Thread.currentThread().isInterrupted()) throw new IOException();
+            if(Thread.currentThread().isInterrupted()) throw new IOException();
+            if(System.nanoTime()-start>timeout) throw new java.net.SocketTimeoutException();
             return n;
         }
         @Override public int read() throws IOException {
@@ -134,7 +139,7 @@ final class IptvParser {
     }
 
     private static BufferedReader reader(InputStream stream,boolean playlist) throws IOException {
-        return reader(stream,playlist,(playlist?24:64)*MB);
+        return reader(stream,playlist,playlist?24*MB:GUIDE_BYTES);
     }
 
     private static BufferedReader reader(InputStream stream,boolean playlist,int limit) throws IOException {
@@ -142,8 +147,11 @@ final class IptvParser {
         data.mark(2);
         boolean gzip=data.read()==0x1f && data.read()==0x8b;
         data.reset();
-        InputStream input=gzip?new GZIPInputStream(new Limited(data,12*MB)):data;
-        Reader decoded=new InputStreamReader(new Limited(input,limit),
+        boolean fullGuide=!playlist && limit==GUIDE_BYTES;
+        // The streaming deadline includes parsing and SQLite writes on older TVs.
+        int seconds=fullGuide?420:45;
+        InputStream input=gzip?new GZIPInputStream(new Limited(data,fullGuide?GUIDE_GZIP_BYTES:12*MB,seconds),8192):data;
+        Reader decoded=new InputStreamReader(new Limited(input,limit,seconds),
                 StandardCharsets.UTF_8.newDecoder());
         BufferedReader r=new BufferedReader(playlist?new PlaylistReader(decoded):decoded);
         r.mark(1);
@@ -342,12 +350,49 @@ final class IptvParser {
         void show(String id,String title,long start,long end) throws IptvGuide.Problem;
     }
 
-    // Android's SAX implementation does not consistently support disallow-doctype-decl.
-    // Reject declarations before they reach SAX, including across reader boundaries.
+    // XMLTV publishers often refer to xmltv.dtd. Only a simple prolog declaration
+    // is blanked before SAX. No system identifier is ever opened or resolved.
     private static final class SafeXml extends FilterReader {
         private static final String DECLARATION="<!DOCTYPE";
+        private static final int PROLOG_LIMIT=16384;
+        private static final Pattern TYPE=Pattern.compile(
+                "<!DOCTYPE\\s+tv(?:\\s+(?:SYSTEM|PUBLIC\\s+([\"'])[a-zA-Z0-9 .:/+_,-]{1,256}\\1)"+
+                "\\s+([\"'])(?:https?://[a-zA-Z0-9.-]+/)?(?:[a-zA-Z0-9_-]+/)*+xmltv\\.dtd\\2)?\\s*>");
+        private int at,begin,end;
         private int prefix;
-        SafeXml(Reader in){super(in);}
+        SafeXml(BufferedReader in) throws IOException {
+            super(in);
+            in.mark(PROLOG_LIMIT+1);
+            try {scan(in);} finally {in.reset();}
+        }
+        private void scan(BufferedReader input) throws IOException {
+            StringBuilder prolog=new StringBuilder();
+            int first=0;
+            while(prolog.length()<PROLOG_LIMIT) {
+                int c=input.read();
+                if(c<0)return;
+                prolog.append((char)c);
+                int n=prolog.length();
+                if(first==n-1 && (c==' ' || c=='\n' || c=='\r' || c=='\t')) {
+                    first=n;
+                    continue;
+                }
+                if(c!='>')continue;
+                if(n-first>=2 && prolog.substring(first,first+2).equals("<?")) {
+                    if(prolog.charAt(n-2)=='?')first=n;
+                    continue;
+                }
+                if(n-first>=4 && prolog.substring(first,first+4).equals("<!--")) {
+                    if(prolog.charAt(n-2)=='-' && prolog.charAt(n-3)=='-')first=n;
+                    continue;
+                }
+                if(TYPE.matcher(prolog).region(first,n).matches()) {
+                    begin=first;
+                    end=n;
+                }
+                return;
+            }
+        }
         private void check(int c) throws IOException {
             if(c==DECLARATION.charAt(prefix)) {
                 if(++prefix==DECLARATION.length()) throw new IOException();
@@ -355,11 +400,17 @@ final class IptvParser {
         }
         @Override public int read() throws IOException {
             int c=in.read();
+            if(c>=0 && at<end && at++>=begin)c=' ';
             check(c);
             return c;
         }
         @Override public int read(char[] chars,int off,int len) throws IOException {
             int n=in.read(chars,off,len);
+            if(n>0 && at<end) {
+                int first=Math.max(0,begin-at),last=Math.min(n,end-at);
+                if(first<last)java.util.Arrays.fill(chars,off+first,off+last,' ');
+                at+=n;
+            }
             for(int i=0;i<n;i++) check(chars[off+i]);
             return n;
         }
@@ -383,14 +434,15 @@ final class IptvParser {
         boolean root,record;
         @Override public void startElement(String uri,String local,String tag,Attributes attributes) throws SAXException {
             if(!root && "tv".equals(tag)){root=true;return;}
-            record=root && ("channel".equals(tag) || "programme".equals(tag));
+            record=root && ("channel".equals(tag) && attributes.getValue("id")!=null ||
+                    "programme".equals(tag) && attributes.getValue("channel")!=null);
             throw new SAXException();
         }
     }
 
     static void guideHeader(InputStream input) throws IOException {
         Header handler=new Header();
-        try(Reader source=new SafeXml(reader(new Limited(input,65536),false,65536))) {
+        try(BufferedReader raw=reader(new Limited(input,65536),false,65536);Reader source=new SafeXml(raw)) {
             parseXml(source,handler);
             throw new IptvGuide.Problem(IptvGuide.Code.EMPTY);
         } catch(SAXException | ParserConfigurationException | IOException error) {
@@ -408,7 +460,7 @@ final class IptvParser {
 
     static void guide(InputStream input,GuideSink sink) throws IOException {
         Listings handler=new Listings(sink);
-        try(Reader source=new SafeXml(reader(input,false))) {
+        try(BufferedReader raw=reader(input,false);Reader source=new SafeXml(raw)) {
             parseXml(source,handler);
             if(handler.count==0) throw new IptvGuide.Problem(IptvGuide.Code.EMPTY);
         } catch(SAXException | ParserConfigurationException | IOException invalid) {
@@ -434,6 +486,8 @@ final class IptvParser {
 
     private static final class Listings extends DefaultHandler {
         final GuideSink sink;
+        // Many channels share the same slots. Keep this cache local to one import.
+        private final Map<String,Long> times=new HashMap<>();
         IptvGuide.Problem problem;
         int depth,count,names;
         String id="",title="";
@@ -441,6 +495,16 @@ final class IptvParser {
         StringBuilder text;
 
         Listings(GuideSink sink) {this.sink=sink;}
+
+        private long timestamp(String raw) {
+            if(raw==null || raw.length()>32)return -1;
+            Long cached=times.get(raw);
+            if(cached!=null)return cached;
+            long value=time(raw);
+            if(times.size()>=4096)times.clear();
+            times.put(raw,value);
+            return value;
+        }
 
         private SAXException limit() {
             problem=new IptvGuide.Problem(IptvGuide.Code.LIMIT);
@@ -457,8 +521,8 @@ final class IptvParser {
                 if("channel".equals(tag)) id=label(key);
                 if("programme".equals(tag)) {
                     id=label(key);
-                    start=time(attrs.getValue("start"));
-                    end=time(attrs.getValue("stop"));
+                    start=timestamp(attrs.getValue("start"));
+                    end=timestamp(attrs.getValue("stop"));
                     title="";
                 }
             }
