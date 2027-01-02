@@ -30,6 +30,12 @@ final class IptvGuide {
 
     static final class Problem extends IOException {
         final Code code;
+        Coverage before,after;
+        Problem comparison(Coverage oldValue,Coverage newValue){
+            before=oldValue;
+            after=newValue;
+            return this;
+        }
         final boolean playlistUpdated;
         final IptvHealth.Result detail;
         Problem(Code code) {this(code,false,null);}
@@ -38,7 +44,7 @@ final class IptvGuide {
         private Problem(Code code,boolean updated,IptvHealth.Result detail) {
             super(code.name());this.code=code;playlistUpdated=updated;this.detail=detail;
         }
-        Problem afterPlaylist(){return new Problem(code,true,detail);}
+        Problem afterPlaylist(){return new Problem(code,true,detail).comparison(before,after);}
 
         // Keep only numeric diagnostics. Provider exceptions can contain signed URLs.
         static Problem transport(Throwable error){
@@ -60,11 +66,23 @@ final class IptvGuide {
         Hit(Channel channel,Program program){this.channel=channel;this.program=program;}
     }
 
-    static final class Info {
+    static class Coverage {
+        final int matched,total,matchedStars,stars;
+        Coverage(SQLiteDatabase db){
+            total=(int)DatabaseUtils.queryNumEntries(db,"channels","enabled=1 AND owner NOT GLOB 'p:*'",null);
+            matched=(int)DatabaseUtils.queryNumEntries(db,"guide_map","id NOT GLOB 'p:*'",null);
+            stars=(int)DatabaseUtils.longForQuery(db,"SELECT count(*) FROM stars JOIN channels USING(id) "+
+                    "WHERE enabled=1 AND owner NOT GLOB 'p:*'",null);
+            matchedStars=(int)DatabaseUtils.longForQuery(db,"SELECT count(*) FROM stars JOIN guide_map USING(id) "+
+                    "WHERE id NOT GLOB 'p:*'",null);
+        }
+    }
+    static final class Info extends Coverage {
         final String source;
         final long checked,success,start,end,playlistChecked,playlistSuccess;
-        final int matched,total,matchedStars,stars,shiftMinutes;
+        final int shiftMinutes;
         Info(SQLiteDatabase db) {
+            super(db);
             String address=get(db,"guide");
             source=address.isEmpty()?(IptvCatalog.protectedGuide(db)?"XMLTV":exists(db)?"USB":""):
                     URI.create(address).getHost();
@@ -78,12 +96,7 @@ final class IptvGuide {
                 start=c.isNull(0)?0:c.getLong(0)+shiftMinutes*60000L;
                 end=c.isNull(1)?0:c.getLong(1)+shiftMinutes*60000L;
             }
-            total=(int)DatabaseUtils.queryNumEntries(db,"channels","enabled=1 AND owner NOT GLOB 'p:*'",null);
-            matched=(int)DatabaseUtils.queryNumEntries(db,"guide_map","id NOT GLOB 'p:*'",null);
-            stars=(int)DatabaseUtils.longForQuery(db,"SELECT count(*) FROM stars JOIN channels USING(id) "+
-                    "WHERE enabled=1 AND owner NOT GLOB 'p:*'",null);
-            matchedStars=(int)DatabaseUtils.longForQuery(db,"SELECT count(*) FROM stars JOIN guide_map USING(id) "+
-                    "WHERE id NOT GLOB 'p:*'",null);
+
         }
     }
 

@@ -54,10 +54,30 @@ final class WallpaperPhotos {
 
     // CENTER_CROP leaves every row intact when the decoded photo already fills the
     // display at native height. Reuse its pixels before upload, never the disk file.
+    // Sample the status corner once on the decoder thread. Never read a frame
+    // back from a playing surface or add another full-screen layer to the dock.
+    static void contrast(Bitmap image){
+        if(!image.isMutable() || image.getWidth()<16 || image.getHeight()<16)return;
+        int w=image.getWidth(),h=image.getHeight(),light=0;
+        for(int y=1;y<=3;y++)for(int x=1;x<=6;x++){
+            int color=image.getPixel(w-x*w/14,y*h/20);
+            light+=(54*android.graphics.Color.red(color)+183*android.graphics.Color.green(color)
+                    +19*android.graphics.Color.blue(color))>>8;
+        }
+        int alpha=Math.min(105,light/18-112);
+        if(alpha<=0)return;
+        android.graphics.Paint ink=new android.graphics.Paint();
+        float radius=Math.min(w*.48f,h*.41f);
+        ink.setShader(new android.graphics.RadialGradient(w*.84f,h*.04f,radius,
+                (alpha<<24)|0x061120,0x00061120,android.graphics.Shader.TileMode.CLAMP));
+        new Canvas(image).drawRect(0,0,w,h,ink);
+    }
+
     static boolean shadePhoto(Bitmap image,Bitmap strip,int width) {
         if (strip==null || image==null || !image.isMutable() || image.hasAlpha()
                 || image.getConfig()!=Bitmap.Config.ARGB_8888 || image.getHeight()!=strip.getHeight()
                 || image.getWidth()<width) return false;
+        contrast(image);
         new Canvas(image).drawBitmap(strip,null,new Rect(0,0,image.getWidth(),image.getHeight()),null);
         return true;
     }

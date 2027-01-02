@@ -151,7 +151,7 @@ final class HomeControls extends FrameLayout {
                 "Android TV",UiLanguage.text(R.string.ui_settings,"Настройки"),R.drawable.quick_device);
         divider();
         LinearLayout tv=line(false);
-        tv.addView(shortcutCell(IPTV,"IPTV",R.drawable.iptv_shortcut),columnParams(false));
+        tv.addView(shortcutCell(IPTV,host.getString(R.string.ui_settings)+" IPTV",R.drawable.iptv_shortcut),columnParams(false));
         tv.addView(shortcutCell(AIR,host.getString(R.string.iptv_air_menu),R.drawable.iptv_air_menu),columnParams(true));
         card.addView(tv,-1,px(84));
         liveAvailable(false);
@@ -375,7 +375,7 @@ final class HomeControls extends FrameLayout {
     private TextView label(String name,int size,int color,boolean bold) {
         TextView text=new TextView(host);
         text.setText(name);
-        text.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));
+        text.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size)*TvReadability.scale(host));
         text.setTextColor(color);
         SoftLight.type(text,bold?650:500);
         text.setSingleLine();

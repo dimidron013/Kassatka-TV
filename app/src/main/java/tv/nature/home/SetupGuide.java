@@ -135,6 +135,7 @@ final class SetupGuide {
                 +(UiLanguage.text(R.string.ui_2_open_system_or_device,"2. На ТВ откройте «Система» или «Настройки устройства» → «Специальные возможности».") + "\n")
                 +UiLanguage.text(R.string.ui_3_enable_kassatka_tv_remote,"3. Включите «Кассатка-ТВ: кнопки пульта» и вернитесь сюда."));
         SetupStyle.instructions(instructions);
+        instructions.setVisibility(View.GONE);
         remoteButton=ui.setupButton(R.drawable.quick_remote,"",()->ui.nested(new Intent(ui,RemoteButtonsActivity.class)));
         refresh();
         remoteButton.requestFocusFromTouch();
@@ -144,6 +145,12 @@ final class SetupGuide {
                 DiagnosticLog.add(ui,"Home action changed: Kassatka");
                 remote(unconfirmed);
             });
+        ui.setupButton(R.drawable.quick_device,ui.getString(R.string.read_why),()->{
+            boolean expand=instructions.getVisibility()!=View.VISIBLE;
+            instructions.setVisibility(expand?View.VISIBLE:View.GONE);
+            if(expand)instructions.post(()->instructions.requestRectangleOnScreen(
+                    new android.graphics.Rect(0,0,instructions.getWidth(),instructions.getHeight())));
+        });
         if (fromSystem) ui.backButton(this::back);
         else ui.setupButton(0,ui.getString(R.string.ui_return_to_setup),this::home);
     }

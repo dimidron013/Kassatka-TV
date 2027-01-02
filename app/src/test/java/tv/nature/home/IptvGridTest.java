@@ -300,11 +300,14 @@ public class IptvGridTest implements IptvGrid.Host {
         open(false);
         IptvTimeline timeline=getField(grid,"timeline");
         long selected=timeline.cursor;
-        for(int i=0;i<100;i++)key(KEYCODE_DPAD_DOWN);
+        for(int i=0;i<104;i++)key(KEYCODE_DPAD_DOWN);
         key(KEYCODE_CHANNEL_UP);
         key(KEYCODE_CHANNEL_DOWN);
         idle();
-        assertEquals(100,(int)getField(grid,"selected"));
+        assertEquals(104,(int)getField(grid,"selected"));
+        TextView hint=getField(grid,"hint");
+        assertTrue(hint.getText().toString().contains("CH±"));
+        assertFalse(hint.getText().toString().contains(grid.getContext().getString(R.string.iptv_add_guide)));
         assertTrue(view("gridRows4").hasFocus());
         assertEquals(selected,timeline.cursor);
         assertNull(watched);
@@ -312,7 +315,7 @@ public class IptvGridTest implements IptvGrid.Host {
         for(int i=0;i<5;i++)key(KEYCODE_DPAD_UP);
         assertTrue(view("gridNow").hasFocus());
         key(KEYCODE_DPAD_UP);
-        assertEquals(95,(int)getField(grid,"selected"));
+        assertEquals(99,(int)getField(grid,"selected"));
         key(KEYCODE_DPAD_DOWN);
         key(KEYCODE_DPAD_UP);
         key(KEYCODE_DPAD_RIGHT);
@@ -325,18 +328,18 @@ public class IptvGridTest implements IptvGrid.Host {
         key(KEYCODE_DPAD_DOWN);
         for(int i=0;i<4;i++)key(KEYCODE_DPAD_DOWN);
         assertTrue(view("gridRows4").hasFocus());
-        assertEquals(100,(int)getField(grid,"selected"));
+        assertEquals(104,(int)getField(grid,"selected"));
         assertNull(watched);
         key(KEYCODE_ENTER);
-        assertSame(channels.get(100),watched);
+        assertSame(channels.get(104),watched);
         View row=view("gridRows2");
         touch(row,MotionEvent.ACTION_DOWN,30);
         touch(row,MotionEvent.ACTION_MOVE,300);
         touch(row,MotionEvent.ACTION_UP,300);
-        assertSame(channels.get(100),watched);
+        assertSame(channels.get(104),watched);
         touch(row,MotionEvent.ACTION_DOWN,50);
         touch(row,MotionEvent.ACTION_UP,50);
-        assertSame(channels.get(98),watched);
+        assertSame(channels.get(102),watched);
     }
 
     @Test public void searchOrderFiltersPagingDetailsAndBackPreserveQueryAndFocus() throws Exception {

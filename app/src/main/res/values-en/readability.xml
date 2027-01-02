@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Text size</string>
+    <string name="read_normal">Normal</string>
+    <string name="read_large">Large</string>
+    <string name="read_extra">Extra large</string>
+    <string name="read_scope">Menus, tips and TV guide. Tiles keep their size.</string>
+    <string name="read_hold">Hold OK for menu</string>
+    <string name="read_tile">OK to open. Hold OK for menu</string>
+    <string name="read_last">Last channel</string>
+    <string name="read_why">Why did this happen?</string>
+    <string name="read_grant">Open permission settings</string>
+    <string name="read_unknown">Size unknown</string>
+    <string name="read_availability">Availability</string>
+    <string name="read_except">Exclude unavailable</string>
+    <string name="read_denied">Stream access denied</string>
+    <string name="read_provider">The source rejected the request. Check access with your provider.</string>
+    <string name="read_retry">Retry</string>
+    <string name="read_other">Another source</string>
+    <string name="read_hide">Hide until filters reset</string>
+    <string name="read_actions">Hold OK · Actions</string>
+    <string name="read_connect">Checking source</string>
+    <string name="read_download">Loading XMLTV</string>
+    <string name="read_parse">Reading programmes</string>
+    <string name="read_match">Matching channels</string>
+    <string name="read_save">Saving guide…</string>
+    <string name="read_keys">↑↓ Select · ←→ By 5 · Hold to speed up\nOK ★ · Hold OK for guide or actions</string>
+</resources>

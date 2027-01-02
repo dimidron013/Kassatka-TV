@@ -181,6 +181,18 @@ final class IptvHistory {
         access(context,true,db->{remove(db,id);return null;});
     }
 
+    static Channel last(Context context) throws IOException {
+        return access(context,false,db->{
+            if("0".equals(IptvCatalog.get(db,ENABLED)))return null;
+            try(Cursor c=db.rawQuery("SELECT h.digest,c.id FROM watch_history h JOIN channels c "+
+                    "ON c.rowid=h.hint WHERE c.enabled=1 ORDER BY h.rowid DESC LIMIT 1",null)){
+                if(c.moveToFirst() && digest(c.getString(1)).equals(c.getString(0)))
+                    return IptvCatalog.preview(db,c.getString(1));
+            }
+            return null;
+        });
+    }
+
     static List<Channel> recent(Context context) throws IOException {
         return access(context,false,db->{
             List<Channel> result=new ArrayList<>(LIMIT);

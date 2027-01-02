@@ -115,6 +115,8 @@ final class IptvUpdates {
     }
 
     private Snapshot schedule(InputStream file) throws IOException {
+        check();
+        GuideProgress.report(cancelled,GuideProgress.DOWNLOAD,0);
         try(Reply input=file==null?guide.request(source):new Reply(file,"","");
             IptvXmlStage stage=input.unchanged?null:IptvXmlStage.prepare(app,input,cancelled,guide.shift)) {
             check();

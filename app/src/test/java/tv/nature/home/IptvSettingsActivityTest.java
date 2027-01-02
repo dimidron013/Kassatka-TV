@@ -185,7 +185,7 @@ public class IptvSettingsActivityTest {
         choose(0); settle();
         IptvAvailability.observe(page.items.get(0).id,false,IptvStore.revision());
         click("filterButton");
-        assertToggle(2,true);
+        assertEquals(activity.getString(R.string.read_except),rowValue(0));
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(31,(int)getField(activity,"total"));
         assertEquals("TV 1",rowName(0));
@@ -194,8 +194,9 @@ public class IptvSettingsActivityTest {
         assertEquals("TV 0",rowName(0));
         click("starButton");settle();
         click("filterButton");
-        chooseRow(activity.getString(R.string.iptv_hide_failed));
-        assertToggle(2,false);
+        chooseRow(activity.getString(R.string.read_availability));
+        chooseRow(activity.getString(R.string.iptv_all));
+        assertEquals(activity.getString(R.string.iptv_all),rowValue(0));
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(32,(int)getField(activity,"total"));
         assertFalse(activity.getSharedPreferences("iptv",0).getBoolean("hide_failed",true));
@@ -528,6 +529,46 @@ public class IptvSettingsActivityTest {
         assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
     }
 
+    @Test public void failedPreviewHasActionsAndBackKeepsSelectionAndStars() throws Exception {
+        document(1,playlist());
+        list.requestFocusFromTouch();
+        list.setSelection(1);
+        waitForPreviewRead();
+        IptvPanel preview=getField(activity,"preview");
+        assertNotNull(preview);
+        org.robolectric.util.ReflectionHelpers.setField(preview,"accessDenied",true);
+        holdOk();
+        assertNotNull(getField(activity,"failureActions"));
+        assertTrue(list.getRootView().findViewWithTag("iptvAirMenu").isShown());
+        activity.onBackPressed();
+        assertNull(getField(activity,"failureActions"));
+        assertTrue(list.hasFocus());
+        assertEquals(1,list.getSelectedItemPosition());
+        assertTrue(IptvStore.readChecked(activity).favorites.isEmpty());
+    }
+
+    @Test public void acceleratedTurnRespectsPageBoundariesAndNormalKeyStillMovesFive() throws Exception {
+        document(1,playlist());
+        int right=KeyEvent.KEYCODE_DPAD_RIGHT;
+        list.dispatchKeyEvent(new KeyEvent(1,800,KeyEvent.ACTION_DOWN,right,6));
+        assertEquals(10,(int)getField(activity,"offset"));
+        list.dispatchKeyEvent(new KeyEvent(1,1600,KeyEvent.ACTION_DOWN,right,15));
+        assertEquals(30,(int)getField(activity,"offset"));
+        dpad(KeyEvent.KEYCODE_DPAD_LEFT);
+        assertEquals(25,(int)getField(activity,"offset"));
+    }
+
+    @Test public void hiddenChannelIsExcludedBeforePagingWithoutDeletingIt() throws Exception {
+        document(1,playlist());
+        IptvStore.Page all=IptvStore.page(activity,"","","",false,false,0,5);
+        IptvStore.Page subset=IptvStore.page(activity,"","","",false,false,false,0,5,"",false,false,
+                java.util.Collections.singletonList(all.items.get(0).id));
+        assertEquals(all.total-1,subset.total);
+        assertEquals(5,subset.items.size());
+        assertEquals(all.items.get(1).id,subset.items.get(0).id);
+        assertEquals(all.total,IptvStore.page(activity,"","","",false,false,0,5).total);
+    }
+
     private void waitForPreviewRead() throws Exception {
         shadowOf(Looper.getMainLooper()).idleFor(310,TimeUnit.MILLISECONDS);
         settle();
@@ -791,7 +832,7 @@ public class IptvSettingsActivityTest {
         choose(0);
         settle();
         assertEquals("TV 30",IptvStore.read(activity).favorites.get(0).name);
-        assertEquals(activity.getString(R.string.iptv_favorites),
+        assertEquals(activity.getString(R.string.soft_channels),
                 ((TextView)getField(activity,"heading")).getText().toString());
         assertEquals("1 из 32",((TextView)getField(activity,"countLabel")).getText().toString());
         assertThrows(IOException.class,()->IptvStore.importDemo(activity));
@@ -1339,7 +1380,7 @@ public class IptvSettingsActivityTest {
                 .append(i).append("\",Demo ").append(i).append("\nhttps://example.test/").append(i).append(".m3u8\n");
         document(1,input.toString());
         click("filterButton");
-        choose(0);
+        chooseRow(activity.getString(R.string.iptv_country));
         settle();
         assertEquals(activity.getString(R.string.iptv_all),rowName(0));
         assertEquals("Россия",rowName(1));
@@ -1369,7 +1410,7 @@ public class IptvSettingsActivityTest {
         settle();
         assertEquals(2,list.getCount());
         click("filterButton");
-        choose(0);
+        chooseRow(activity.getString(R.string.iptv_country));
         settle();
         EditText countries=getField(activity,"field");
         assertEquals("",countries.getText().toString());
@@ -1395,7 +1436,7 @@ public class IptvSettingsActivityTest {
         assertEquals("Эфир 2",rowName(0));
 
         click("filterButton");
-        choose(0);
+        chooseRow(activity.getString(R.string.iptv_country));
         settle();
         countries=getField(activity,"field");
         assertEquals("",countries.getText().toString());
@@ -1417,7 +1458,7 @@ public class IptvSettingsActivityTest {
         countries.setText("RU");
         settle();
         activity.onBackPressed();
-        assertEquals(activity.getString(R.string.iptv_country),rowName(0));
+        assertEquals(activity.getString(R.string.iptv_country),rowName(1));
         activity.onBackPressed();
         settle();
         assertEquals("Эфир",((EditText)getField(activity,"field")).getText().toString());
@@ -1436,12 +1477,12 @@ public class IptvSettingsActivityTest {
         settle();
         assertEquals(3,list.getCount());
         click("filterButton");
-        choose(0);
+        chooseRow(activity.getString(R.string.iptv_country));
         settle();
         assertEquals("",((EditText)getField(activity,"field")).getText().toString());
         assertEquals("Россия",rowName(1));
         choose(1);
-        choose(1);
+        chooseRow(activity.getString(R.string.iptv_category));
         settle();
         EditText categories=getField(activity,"field");
         assertEquals("",categories.getText().toString());
@@ -1485,14 +1526,14 @@ public class IptvSettingsActivityTest {
         settle();
         assertEquals(3,list.getCount());
         click("filterButton");
-        choose(1);
+        chooseRow(activity.getString(R.string.iptv_category));
         settle();
         choose(2); // Sports
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(1,list.getCount());
         assertEquals("TV 30",rowName(0));
         click("filterButton");
-        choose(1);
+        chooseRow(activity.getString(R.string.iptv_category));
         settle();
         EditText categories=getField(activity,"field");
         categories.setText("oCa");
@@ -1500,8 +1541,8 @@ public class IptvSettingsActivityTest {
         assertEquals(1,list.getCount());
         assertEquals("Local",rowName(0));
         activity.onBackPressed();
-        assertEquals(activity.getString(R.string.iptv_category),rowName(1));
-        choose(1);
+        assertEquals(activity.getString(R.string.iptv_category),rowName(2));
+        chooseRow(activity.getString(R.string.iptv_category));
         settle();
         assertEquals("",((EditText)getField(activity,"field")).getText().toString());
         assertEquals("Sports",rowName(list.getSelectedItemPosition()));
@@ -1522,29 +1563,32 @@ public class IptvSettingsActivityTest {
         settle();
         IptvStore.playback(activity,IptvStore.read(activity).favorites.get(0),false,IptvStore.revision());
         click("filterButton");
-        choose(0);
+        chooseRow(activity.getString(R.string.iptv_country));
         settle();
         choose(1); // RU
-        choose(1);
+        chooseRow(activity.getString(R.string.iptv_category));
         settle();
         choose(2); // Sports
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(1,list.getCount());
         assertEquals("R2",rowName(0));
-        assertEquals(activity.getString(R.string.iptv_filters)+" · 2",
+        assertEquals(activity.getString(R.string.iptv_filters)+" · 3",
                 ((TextView)getField(activity,"filterButton")).getText().toString());
         click("filterButton");
-        assertToggle(2,true);
-        choose(2);
+        assertEquals(activity.getString(R.string.read_except),rowValue(0));
+        chooseRow(activity.getString(R.string.read_availability));
+        chooseRow(activity.getString(R.string.iptv_all));
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(2,list.getCount());
         click("filterButton");
-        choose(2);
+        chooseRow(activity.getString(R.string.read_availability));
+        chooseRow(activity.getString(R.string.read_except));
         choose(3);
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(0,list.getCount());
         click("filterButton");
-        choose(2);
+        chooseRow(activity.getString(R.string.read_availability));
+        chooseRow(activity.getString(R.string.iptv_all));
         chooseRow(activity.getString(R.string.ui_apply));
         assertEquals(1,list.getCount());
         choose(0);
@@ -1563,7 +1607,7 @@ public class IptvSettingsActivityTest {
         IptvAvailability.observe(all.items.get(0).id,false,IptvStore.revision());
         IptvAvailability.observe(all.items.get(2).id,true,IptvStore.revision());
         click("filterButton");
-        chooseRow(activity.getString(R.string.iptv_hide_failed));
+        chooseRow(activity.getString(R.string.read_availability));
         chooseRow(activity.getString(R.string.iptv_working_only));
         assertFalse((boolean)getField(activity,"availableOnly"));
         chooseRow(activity.getString(R.string.ui_apply));

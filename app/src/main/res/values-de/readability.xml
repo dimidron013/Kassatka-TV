@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Textgröße</string>
+    <string name="read_normal">Normal</string>
+    <string name="read_large">Groß</string>
+    <string name="read_extra">Sehr groß</string>
+    <string name="read_scope">Menüs, Hinweise und TV-Programm. Die Kachelgröße bleibt gleich.</string>
+    <string name="read_hold">OK für das Menü halten</string>
+    <string name="read_tile">OK zum Öffnen. Für das Menü gedrückt halten</string>
+    <string name="read_last">Letzter Sender</string>
+    <string name="read_why">Warum passiert das?</string>
+    <string name="read_grant">Berechtigung öffnen</string>
+    <string name="read_unknown">Größe unbekannt</string>
+    <string name="read_availability">Verfügbarkeit</string>
+    <string name="read_except">Ohne nicht verfügbare</string>
+    <string name="read_denied">Zugriff verweigert</string>
+    <string name="read_provider">Die Anfrage wurde abgelehnt. Bitte beim Anbieter nachfragen.</string>
+    <string name="read_retry">Erneut versuchen</string>
+    <string name="read_other">Andere Quelle</string>
+    <string name="read_hide">Bis zum Zurücksetzen der Filter ausblenden</string>
+    <string name="read_actions">OK halten · Aktionen</string>
+    <string name="read_connect">Quelle prüfen</string>
+    <string name="read_download">XMLTV laden</string>
+    <string name="read_parse">Sendungen lesen</string>
+    <string name="read_match">Sender zuordnen</string>
+    <string name="read_save">Programm speichern…</string>
+    <string name="read_keys">↑↓ Auswahl · ←→ Je 5 · Für Schnelllauf halten\nOK ★ · OK halten für Programm oder Aktionen</string>
+</resources>

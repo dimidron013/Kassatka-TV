@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Rozmiar tekstu</string>
+    <string name="read_normal">Normalny</string>
+    <string name="read_large">Duży</string>
+    <string name="read_extra">Bardzo duży</string>
+    <string name="read_scope">Menu, wskazówki i program TV. Rozmiar kafelków się nie zmieni.</string>
+    <string name="read_hold">Przytrzymaj OK, aby otworzyć menu</string>
+    <string name="read_tile">OK otwiera. Przytrzymaj OK, aby wyświetlić menu</string>
+    <string name="read_last">Ostatni kanał</string>
+    <string name="read_why">Dlaczego tak się stało?</string>
+    <string name="read_grant">Otwórz uprawnienia</string>
+    <string name="read_unknown">Nieznany rozmiar</string>
+    <string name="read_availability">Dostępność</string>
+    <string name="read_except">Pomiń niedostępne</string>
+    <string name="read_denied">Brak dostępu</string>
+    <string name="read_provider">Źródło odrzuciło żądanie. Skontaktuj się z dostawcą.</string>
+    <string name="read_retry">Spróbuj ponownie</string>
+    <string name="read_other">Inne źródło</string>
+    <string name="read_hide">Ukryj do zresetowania filtrów</string>
+    <string name="read_actions">Przytrzymaj OK · Działania</string>
+    <string name="read_connect">Sprawdzanie źródła</string>
+    <string name="read_download">Pobieranie XMLTV</string>
+    <string name="read_parse">Odczyt audycji</string>
+    <string name="read_match">Dopasowanie kanałów</string>
+    <string name="read_save">Zapisywanie programu…</string>
+    <string name="read_keys">↑↓ Wybór · ←→ Po 5 · Przytrzymaj, aby przyspieszyć\nOK ★ · Przytrzymaj OK dla programu lub działań</string>
+</resources>

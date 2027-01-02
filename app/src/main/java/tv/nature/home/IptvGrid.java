@@ -48,7 +48,8 @@ final class IptvGrid extends FrameLayout {
 
     interface Query {Runnable fetch(CancellationSignal signal) throws IOException;}
 
-    private static final int PAGE=6, X=225, TRACK=660;
+    private static final int X=225, TRACK=660;
+    private final int pageSize,step;
     private static final DateTimeFormatter CLOCK=DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("dd.MM");
     private final int unit;
@@ -58,9 +59,9 @@ final class IptvGrid extends FrameLayout {
     private final FrameLayout panel,schedule;
     private final TextView date,status,hint;
     private final TextView[] header=new TextView[4],hours=new TextView[4];
-    private final IptvGridRow[] rows=new IptvGridRow[PAGE];
-    private final TextView[] names=new TextView[PAGE];
-    private final ImageView[] logos=new ImageView[PAGE];
+    private final IptvGridRow[] rows;
+    private final TextView[] names;
+    private final ImageView[] logos;
     private final View marker;
     private final IptvTimeline timeline;
     private final ThreadPoolExecutor reader=IdleWorkers.pool(1);
@@ -88,17 +89,22 @@ final class IptvGrid extends FrameLayout {
     IptvGrid(Context context,int w,int h,List<Channel> channels,int selected,boolean startSearch,Host host){
         super(context);
         boolean portrait=PhoneLayout.portrait(context);
+        pageSize=portrait?6:TvReadability.index(context)==0?5:4;
+        step=310/pageSize;
+        rows=new IptvGridRow[pageSize];
+        names=new TextView[pageSize];
+        logos=new ImageView[pageSize];
         this.unit=portrait?Math.round(Math.min(900*getResources().getDisplayMetrics().density,h*1.6f))
                 :Math.min(w,Math.round(h*1.78f));
         this.host=host;
         this.channels=new ArrayList<>(channels);
         this.selected=Math.max(0,Math.min(this.channels.size()-1,selected));
-        this.first=this.selected/PAGE*PAGE;
+        this.first=this.selected/pageSize*pageSize;
         this.direct=startSearch;
         timeline=new IptvTimeline(System.currentTimeMillis(),zone);
         for(Channel c:channels)timeline.historyDays=Math.max(timeline.historyDays,IptvArchive.days(c));
         setTag("iptvGrid");
-        setBackgroundColor(0x63030a13);
+        setBackgroundColor(0x99030a13);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setOnClickListener(v->back());
         panel=new FrameLayout(context);
@@ -138,7 +144,7 @@ final class IptvGrid extends FrameLayout {
         marker=new View(context);
         marker.setBackgroundColor(0x9589e7da);
         put(schedule,marker,X,89,2,312);
-        for(int i=0;i<PAGE;i++)createRow(i);
+        for(int i=0;i<pageSize;i++)createRow(i);
         status=label(schedule,"",18,18,404,868,46);
         status.setTag("gridStatus");
         SoftLight.type(status,700);
@@ -163,7 +169,7 @@ final class IptvGrid extends FrameLayout {
     TextView label(FrameLayout parent,String text,int size,int x,int y,int w,int h){
         TextView view=new TextView(getContext());
         view.setText(text);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size)*TvReadability.scale(getContext()));
         view.setTextColor(SoftLight.TEXT);
         SoftLight.type(view,size>=20?700:500);
         view.setFontFeatureSettings("tnum");
@@ -203,8 +209,8 @@ final class IptvGrid extends FrameLayout {
     }
 
     private void createRow(int index){
-        int y=95+index*52;
-        TextView name=names[index]=label(schedule,"",15,18,y,201,47);
+        int y=95+index*step;
+        TextView name=names[index]=label(schedule,"",15,18,y,201,step-5);
         name.setMaxLines(2);
         SoftLight.type(name,600);
         GradientDrawable band=IptvAirStyle.plate(0,px(8));
@@ -214,7 +220,7 @@ final class IptvGrid extends FrameLayout {
         name.setOnClickListener(v->select(first+index));
         ImageView logo=logos[index]=new ImageView(getContext());
         logo.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        put(schedule,logo,20,y+7,39,33);
+        put(schedule,logo,20,y+(step-38)/2,39,33);
         IptvGridRow row=rows[index]=new IptvGridRow(getContext());
         row.setTag("gridRows"+index);
         row.setAccessibilityDelegate(new AccessibilityDelegate(){
@@ -240,7 +246,7 @@ final class IptvGrid extends FrameLayout {
             select(first+index);
             activate(channels.get(selected),row.slot(timeline.cursor).program);
         });
-        put(schedule,row,X,y,TRACK,47);
+        put(schedule,row,X,y,TRACK,step-5);
     }
 
     @Override protected void onAttachedToWindow(){
@@ -306,9 +312,9 @@ final class IptvGrid extends FrameLayout {
         loading=true;
         revision=IptvStore.revision();
         long from=timeline.start;
-        int end=Math.min(channels.size(),first+PAGE);
+        int end=Math.min(channels.size(),first+pageSize);
         List<Channel> slice=channels.subList(Math.max(0,first-1),Math.min(channels.size(),end+1));
-        for(int i=0;i<PAGE;i++){
+        for(int i=0;i<pageSize;i++){
             boolean visible=first+i<end;
             names[i].setVisibility(visible?VISIBLE:GONE);
             rows[i].setVisibility(visible?VISIBLE:GONE);
@@ -334,7 +340,7 @@ final class IptvGrid extends FrameLayout {
 
     private void bind(Map<String,List<Program>> programs,boolean failed){
         loading=false;
-        for(int i=0;i<PAGE&&first+i<channels.size();i++){
+        for(int i=0;i<pageSize&&first+i<channels.size();i++){
             Channel c=channels.get(first+i);
             List<Slot> slots=timeline.slots(programs.getOrDefault(c.id,Collections.emptyList()));
             if(IptvArchive.days(c)>0){
@@ -353,7 +359,7 @@ final class IptvGrid extends FrameLayout {
         for(int i=0;i<4;i++)hours[i].setText(clock(timeline.start+i*HALF,zone));
         marker.setVisibility(now>=timeline.start&&now<timeline.start+WINDOW?VISIBLE:GONE);
         marker.setTranslationX((float)(now-timeline.start)/WINDOW*px(TRACK));
-        for(int i=0;i<PAGE&&first+i<channels.size();i++){
+        for(int i=0;i<pageSize&&first+i<channels.size();i++){
             boolean highlight=first+i==selected;
             names[i].setSelected(highlight);
             names[i].setTextColor(highlight?SoftLight.MINT:SoftLight.TEXT);
@@ -390,7 +396,8 @@ final class IptvGrid extends FrameLayout {
         int action=p==null||p.start<=now&&p.end>now?R.string.iptv_grid_watch
                 :p.start>now?R.string.iptv_grid_remind:R.string.iptv_grid_details;
         if(slot.replay&&p.end<=now)action=R.string.iptv_grid_from_start;
-        String help="OK · "+s(action)+"     "+(p==null?s(R.string.iptv_add_guide):"CH± · "+s(R.string.iptv_grid_pages))
+        // An empty slot alone does not tell us whether XMLTV is configured.
+        String help="OK · "+s(action)+"     CH± · "+s(R.string.iptv_grid_pages)
                 +"     ↩ · "+s(R.string.ui_back);
         hint.setText(help);
     }
@@ -399,8 +406,8 @@ final class IptvGrid extends FrameLayout {
         if(channels.isEmpty())return;
         selected=Math.max(0,Math.min(position,channels.size()-1));
         toolbar=-1;
-        if(selected<first||selected>=first+PAGE){
-            first=selected/PAGE*PAGE;
+        if(selected<first||selected>=first+pageSize){
+            first=selected/pageSize*pageSize;
             showGrid();
         }else{
             rows[selected-first].requestFocusFromTouch();
@@ -507,7 +514,7 @@ final class IptvGrid extends FrameLayout {
         if(!down)return true;
         if(page){
             int direction=key==KEYCODE_CHANNEL_UP||key==KEYCODE_PAGE_UP?-1:1;
-            if(first+direction*PAGE>=0&&first+direction*PAGE<channels.size())select(selected+direction*PAGE);
+            if(first+direction*pageSize>=0&&first+direction*pageSize<channels.size())select(selected+direction*pageSize);
         }else if(ok){
             confirmHeld=true;
             if(press){

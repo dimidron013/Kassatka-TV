@@ -45,7 +45,7 @@ final class StorageMeter extends LinearLayout {
         TextView name=new TextView(getContext());
         TextView value=new TextView(getContext());
         for (TextView t : new TextView[]{name,value}) {
-            t.setTextSize(bold?16:13);
+            t.setTextSize((bold?16:14)*TvReadability.scale(getContext()));
             t.setTextColor(color);
             SoftLight.type(t,bold?700:550);
         }

@@ -411,12 +411,22 @@ final class IptvCatalog {
     static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner,
             boolean guideOnly,boolean workingOnly) {
+        return page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,locale,owner,guideOnly,workingOnly,java.util.Collections.emptyList());
+    }
+
+    static IptvStore.Page page(SQLiteDatabase db,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,Locale locale,String owner,
+            boolean guideOnly,boolean workingOnly,java.util.List<String> excluded) {
         long now=System.currentTimeMillis();
         int size=Math.min(100,Math.max(1,limit));
         StringBuilder sql=new StringBuilder(favoritesOnly?STARRED:" FROM channels c");
         List<String> args=new ArrayList<>();
         sql.append(" WHERE c.enabled=1");
         if(!owner.isEmpty()) {sql.append(" AND c.owner=?");args.add(owner);}
+        if(!excluded.isEmpty()){
+            sql.append(" AND c.id NOT IN (").append(String.join(",",java.util.Collections.nCopies(excluded.size(),"?"))).append(")");
+            args.addAll(excluded);
+        }
         if(orgOnly) sql.append(" AND c.id IN (SELECT target FROM org_channels)");
         if(!country.isEmpty()) {sql.append(" AND c.country=?");args.add(value(country));}
         if(!group.isEmpty()) {sql.append(" AND c.category=?");args.add(value(group));}

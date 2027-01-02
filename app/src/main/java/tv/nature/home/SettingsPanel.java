@@ -316,6 +316,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void display(int section, int focus) {
+        sizeOrigin=-1;
         if (setupProgress!=null) showSetupStep(0);
         options.removeCallbacks(prepareRows);
         options.removeCallbacks(prepareSystem);
@@ -365,7 +366,7 @@ final class SettingsPanel extends ContextWrapper {
                         options.removeCallbacks(prepareSystem);
                         if (focused) options.postOnAnimationDelayed(prepareSystem,200);
                     });
-                    ((TextView)category.getChildAt(0)).setTextSize(17);
+                    ((TextView)category.getChildAt(0)).setTextSize(17*TvReadability.scale(this));
                     if(i<icons.length) SoftLight.leading((TextView)category.getChildAt(0),icons[i]);
                     TextView value=(TextView)category.getChildAt(1);
                     value.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,R.drawable.soft_next,0);
@@ -451,7 +452,7 @@ final class SettingsPanel extends ContextWrapper {
         title.setCompoundDrawablesRelative(null,null,null,null);
         title.setCompoundDrawableTintList(null);
         title.setCompoundDrawablePadding(0);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.glass_menu_row_text));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, getResources().getDimension(R.dimen.glass_menu_row_text)*TvReadability.scale(this));
         row.setAccessibilityDelegate(null);
         state.setCompoundDrawablesRelative(null,null,null,null);
         state.setCompoundDrawableTintList(null);
@@ -1129,6 +1130,40 @@ final class SettingsPanel extends ContextWrapper {
         }
     };
 
+    private int sizeOrigin=-1;
+    private void textOptions(int origin) {
+        sizeOrigin=origin;
+        options.removeAllViews();
+        scroll.scrollTo(0,0);
+        pageTitle(getString(R.string.read_size));
+        description.setText(R.string.read_scope);
+        int current=TvReadability.index(this);
+        TextView focus=null;
+        for(int i=0;i<TvReadability.LABELS.length;i++){
+            int index=i;
+            TextView choice=option(options,getString(TvReadability.LABELS[i]),()->{
+                TvReadability.select(this,index);
+                spareRows.clear();
+                spareCategories.clear();
+                display(4,origin);
+            });
+            choice.setTextSize(16*(1+index*.1f));
+            if(current==i)SoftLight.leading(choice,R.drawable.soft_check);
+            if(i==current)focus=choice;
+        }
+        TextView sample=label("20:10 – 21:00  ·  "+getString(R.string.iptv_grid),16,SoftLight.MINT);
+        for(int i=0;i<TvReadability.LABELS.length;i++) {
+            float preview=16*(1+i*.1f);
+            options.getChildAt(i).setOnFocusChangeListener((v,selected)->{
+                if(selected)sample.setTextSize(preview);
+            });
+        }
+        sample.setGravity(Gravity.CENTER);
+        sample.setPadding(0,dp(22),0,dp(8));
+        options.addView(sample);
+        if(focus!=null) focus.requestFocusFromTouch();
+    }
+
     private void systemOptions() {
         description.setText(getString(R.string.ui_kassatka_tv_350, BuildConfig.VERSION_NAME));
         homeStatus = label("", 13, 0xFFD4E3F3);
@@ -1146,6 +1181,11 @@ final class SettingsPanel extends ContextWrapper {
             option(options,UiLanguage.text(R.string.ui_restore_settings,"Загрузить копию настроек"), () -> document(IMPORT));
         }
         category(getString(R.string.ui_language),UiLanguage.label(),this::chooseLanguage).setTag("language");
+        if(!PhoneLayout.active(this)){
+            int index=options.getChildCount();
+            category(getString(R.string.read_size),getString(TvReadability.LABELS[TvReadability.index(this)]),
+                    ()->textOptions(index)).setTag("textSize");
+        }
         usbRow=options.getChildCount();
         option(options,UiLanguage.text(R.string.ui_usb_backups,"Копии на USB"), () -> scanUsb(null,null));
         updatesRow=options.getChildCount();
@@ -1591,6 +1631,7 @@ final class SettingsPanel extends ContextWrapper {
     }
 
     private void back() {
+        if(sizeOrigin>=0){display(4,sizeOrigin);return;}
         if (languages!=null) { closeLanguages(); return; }
         if (setup!=null) { setup.back(); return; }
         if (diagnosticsPage) {
@@ -1990,7 +2031,7 @@ final class SettingsPanel extends ContextWrapper {
         SoftLight.type(row,550);
         row.setTextColor(SoftLight.colors(SoftLight.TEXT,SoftLight.INK,SoftLight.FOCUS));
         row.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                getResources().getDimension(R.dimen.glass_menu_row_text));
+                getResources().getDimension(R.dimen.glass_menu_row_text)*TvReadability.scale(this));
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), 0, dp(16), 0);
         row.setMinimumHeight(getResources().getDimensionPixelSize(R.dimen.glass_menu_row_height));
@@ -2016,7 +2057,7 @@ final class SettingsPanel extends ContextWrapper {
         TextView text = new TextView(this);
         text.setText(value);
         SoftLight.type(text,500);
-        text.setTextSize(size);
+        text.setTextSize(size*TvReadability.scale(this));
         text.setTextColor(color);
         return text;
     }

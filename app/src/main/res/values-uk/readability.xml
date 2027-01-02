@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Розмір тексту</string>
+    <string name="read_normal">Звичайний</string>
+    <string name="read_large">Великий</string>
+    <string name="read_extra">Збільшений</string>
+    <string name="read_scope">Меню, підказки й телепрограма. Розмір плиток збережеться.</string>
+    <string name="read_hold">Утримуйте ОК для меню</string>
+    <string name="read_tile">ОК — відкрити. Утримуйте ОК для меню</string>
+    <string name="read_last">Останній канал</string>
+    <string name="read_why">Чому так сталося?</string>
+    <string name="read_grant">Перейти до дозволу</string>
+    <string name="read_unknown">Розмір поки невідомий</string>
+    <string name="read_availability">Доступність</string>
+    <string name="read_except">Крім недоступних</string>
+    <string name="read_denied">Доступ до ефіру закрито</string>
+    <string name="read_provider">Джерело відхилило запит. Уточніть доступ у провайдера.</string>
+    <string name="read_retry">Повторити</string>
+    <string name="read_other">Інше джерело</string>
+    <string name="read_hide">Приховати до скидання фільтрів</string>
+    <string name="read_actions">Утримуйте ОК · Дії</string>
+    <string name="read_connect">Перевіряємо джерело</string>
+    <string name="read_download">Завантажуємо XMLTV</string>
+    <string name="read_parse">Читаємо передачі</string>
+    <string name="read_match">Зіставляємо канали</string>
+    <string name="read_save">Зберігаємо програму…</string>
+    <string name="read_keys">↑↓ Вибір · ←→ По 5 · Утримуйте для прискорення\nОК ★ · Довге ОК — програма та дії</string>
+</resources>

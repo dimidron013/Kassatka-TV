@@ -190,6 +190,7 @@ public class MainActivity extends LocalizedActivity {
     private IptvPanel iptv;
     private IptvReminderHost liveReminders;
     private TextView liveShortcut;
+    private final HomeCallouts callouts=new HomeCallouts();
     private long liveRevision=-1;
     private long folderRevision=-1;
     private IptvFolders.Selection liveFolder;
@@ -568,6 +569,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     @Override protected void onPause() {
+        callouts.clear();
         if (photoSurface!=null) photoSurface.cancelCheck();
         liveReminders.pause();
         handler.removeCallbacks(checkLiveRefresh);
@@ -1010,7 +1012,10 @@ public class MainActivity extends LocalizedActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         lastMenuInput=SystemClock.uptimeMillis();
-        if (event.getAction()==KeyEvent.ACTION_DOWN) cancelReturnFrame();
+        if (event.getAction()==KeyEvent.ACTION_DOWN) {
+            cancelReturnFrame();
+            if(callouts.card!=null && callouts.last==null)callouts.clear();
+        }
         if(liveReminders.key(event))return true;
         if(iptv!=null) {
             if(event.getKeyCode()==KeyEvent.KEYCODE_MENU){
@@ -1118,7 +1123,10 @@ public class MainActivity extends LocalizedActivity {
             if((focused==centerButton || focused==liveShortcut)
                     && code>=KeyEvent.KEYCODE_DPAD_UP && code<=KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if(event.getAction()==KeyEvent.ACTION_DOWN) {
-                    if(code==KeyEvent.KEYCODE_DPAD_DOWN) returnToShelf();
+                    if(code==KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if(focused==liveShortcut && callouts.last!=null) openLiveShortcut();
+                        else returnToShelf();
+                    }
                     else if(code==KeyEvent.KEYCODE_DPAD_LEFT && liveShortcut.isShown()) liveShortcut.requestFocusFromTouch();
                     else if(code==KeyEvent.KEYCODE_DPAD_RIGHT) centerButton.requestFocusFromTouch();
                 }
@@ -1381,7 +1389,7 @@ public class MainActivity extends LocalizedActivity {
         boolean hidden=visibility.hidden(pkg,source.getContentDescription());
         List<String> visible=availableFavorites();
         tileMenu=new TileMenu(this,source.getContentDescription().toString(),
-                visible.indexOf(pkg),visible.size(),hidden,source instanceof CatalogTile ? pkg : null,
+                visible.indexOf(pkg),visible.size(),hidden,pkg,
                 new TileMenu.Actions() {
             @Override public void close() { dismissTileMenu(); }
             @Override public void launch() {
@@ -1426,6 +1434,7 @@ public class MainActivity extends LocalizedActivity {
         });
         ViewGroup base=appsPanel==null ? homeContent : (ViewGroup)appsPanel;
         base.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        tileMenu.artwork(source);
         root.addView(tileMenu,new FrameLayout.LayoutParams(-1,-1));
         tileMenu.requestFocus();
         TvMotion.pop(tileMenu);
@@ -1815,6 +1824,111 @@ public class MainActivity extends LocalizedActivity {
             aboveShelf(initial,channel.id,false);
         }
         if(iptv!=null)iptv.watchReminder(channel);
+    }
+
+    private final class HomeCallouts {
+        View card;
+        ImageView logo;
+        IptvStore.Channel last;
+        int generation;
+        private final Runnable expire=this::clear;
+        void clear() {
+            generation++;
+            handler.removeCallbacks(expire);
+            if(logo!=null) IptvLogos.unbind(logo);
+            if(card!=null) root.removeView(card);
+            card=null;
+            logo=null;
+            last=null;
+        }
+        TextView text(String value,int size,int color){
+            TextView t=new TextView(MainActivity.this);
+            t.setText(value);
+            t.setTextColor(color);
+            t.setTextSize(size*TvReadability.scale(MainActivity.this));
+            t.setMaxLines(1);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            SoftLight.type(t,600);
+            return t;
+        }
+        void show(View panel,int x,int y,int width){
+            panel.setBackground(SoftLight.plate(MainActivity.this,0xf3132539,14));
+            panel.setPadding(dp(16),dp(10),dp(16),dp(10));
+            FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(width,-2);
+            lp.leftMargin=x;lp.topMargin=y;
+            root.addView(panel,lp);
+            card=panel;
+            panel.setAlpha(0f);
+            panel.animate().alpha(1).setDuration(150).start();
+        }
+        void tile(View origin,boolean focused) {
+            clear();
+            if(!focused || movingTile!=null || getPreferences(MODE_PRIVATE).getBoolean("tile_hint_seen",false)) return;
+            int request=generation;
+            handler.postDelayed(()->{
+                if(request!=generation || !foreground || !origin.hasFocus() || !canShowHomeChrome()
+                        || !origin.isShown() || tileMenu!=null || movingTile!=null || pendingLaunch!=null
+                        || !origin.isLaidOut() || heldTile!=null || settingsHint!=null || dockAutoHidden) return;
+                int[] xy=new int[2];
+                origin.getLocationInWindow(xy);
+                TextView hint=text(origin.getContentDescription()+"   ·   "+getString(R.string.read_hold),14,SoftLight.TEXT);
+                hint.measure(View.MeasureSpec.UNSPECIFIED,View.MeasureSpec.UNSPECIFIED);
+                int width=Math.min(root.getWidth()-dp(48),hint.getMeasuredWidth()+dp(36));
+                int x=Math.max(dp(24),Math.min(xy[0]+(origin.getWidth()-width)/2,root.getWidth()-width-dp(24)));
+                show(hint,x,Math.max(0,xy[1]-dp(64)),width);
+                handler.postDelayed(expire,3800);
+                getPreferences(MODE_PRIVATE).edit().putBoolean("tile_hint_seen",true).apply();
+            },1150);
+        }
+        void live(boolean focused) {
+            clear();
+            if(!focused || liveChannels.isEmpty())return;
+            int request=generation;
+            Context app=getApplicationContext();
+            handler.postDelayed(()->{
+                if(request!=generation || !liveShortcut.isFocused())return;
+                java.util.concurrent.ForkJoinPool.commonPool().execute(()->{
+                    try {
+                        IptvStore.Channel c=IptvHistory.last(app);
+                        if(c!=null) handler.post(()->render(request,c));
+                    }catch(java.io.IOException | RuntimeException ignored) {
+                        // A missing history must never prevent access to the channel list.
+                    }
+                });
+            },250);
+        }
+        void render(int request,IptvStore.Channel channel) {
+            if(request!=generation || !foreground || !liveShortcut.isFocused() || !canShowHomeChrome()
+                    || liveRevision!=IptvStore.revision() || !liveShortcut.isShown()) return;
+            last=channel;
+            LinearLayout body=new LinearLayout(MainActivity.this);
+            body.setOrientation(LinearLayout.VERTICAL);
+            body.addView(text(getString(R.string.read_last),14,SoftLight.MINT));
+            LinearLayout row=new LinearLayout(MainActivity.this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            logo=new ImageView(MainActivity.this);
+            logo.setImageResource(R.drawable.iptv_shortcut);
+            row.addView(logo,dp(72),dp(54));
+            if(!android.text.TextUtils.isEmpty(channel.logo)) IptvLogos.bind(logo,channel.logo);
+            LinearLayout info=new LinearLayout(MainActivity.this);
+            info.setOrientation(LinearLayout.VERTICAL);
+            info.setPadding(dp(10),0,0,0);
+            info.addView(text(channel.displayName(),18,Color.WHITE));
+            long now=System.currentTimeMillis();
+            IptvStore.Program p=channel.current(now);
+            if(p!=null && p.end>p.start) {
+                info.addView(text(p.title,14,SoftLight.SOFT));
+                android.widget.ProgressBar bar=new android.widget.ProgressBar(MainActivity.this,null,android.R.attr.progressBarStyleHorizontal);
+                bar.setProgressTintList(android.content.res.ColorStateList.valueOf(SoftLight.MINT));
+                bar.setProgress((int)(100L*(now-p.start)/(p.end-p.start)));
+                info.addView(bar,-1,dp(8));
+            }
+            row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+            body.addView(row,-1,dp(76));
+            body.addView(text("OK · "+getString(R.string.iptv_grid_watch)+"    ↓ "+getString(R.string.iptv_favorites),13,SoftLight.TEXT));
+            int[] xy=new int[2];liveShortcut.getLocationInWindow(xy);
+            show(body,xy[0],xy[1]+liveShortcut.getHeight()+dp(8),Math.min(dp(380),root.getWidth()-xy[0]-dp(16)));
+        }
     }
 
     private void aboveShelf(){
@@ -2260,9 +2374,13 @@ public class MainActivity extends LocalizedActivity {
         liveShortcut.setDefaultFocusHighlightEnabled(false);
         liveShortcut.setOnClickListener(v->{
             if(phone && liveChannels.isEmpty()) startActivity(new Intent(this,IptvSettingsActivity.class));
-            else openLiveShortcut();
+            else {
+                IptvStore.Channel recent=callouts.last;
+                if(openLiveShortcut() && recent!=null) iptv.watchReminder(recent);
+            }
         });
         liveShortcut.setOnFocusChangeListener((v,focused)->{
+            if(!phone) callouts.live(focused);
             int color=focused?SoftLight.INK:SoftLight.TEXT;
             liveShortcut.setTextColor(color);
             liveShortcut.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(color));
@@ -2596,6 +2714,13 @@ public class MainActivity extends LocalizedActivity {
     private FrameLayout dockCard(String pkg, String name, HomeTile.Geometry geometry) {
         HomeTile card = new HomeTile(this);
         card.bind(pkg, name, geometry, iconLoader);
+        if(!phone) {
+            TvReadability.describe(card,true);
+            if(android.os.Build.VERSION.SDK_INT>=28){
+                card.setOutlineAmbientShadowColor(0xff70ecdf);
+                card.setOutlineSpotShadowColor(0xff61d5cc);
+            }
+        }
         card.setId(View.generateViewId());
         card.setFocusable(true);
         card.setClickable(true);
@@ -2605,7 +2730,7 @@ public class MainActivity extends LocalizedActivity {
             if (movingTile!=null) { if(v==movingTile) finishMove(true);return; }
             launchTile(v,pkg);
         });
-        if(phone) card.setOnLongClickListener(v->{
+        card.setOnLongClickListener(v->{
             if (movingTile==null) openTileMenu(v);
             return true;
         });
@@ -2619,6 +2744,7 @@ public class MainActivity extends LocalizedActivity {
                 photoSurface.checkMove();
             if (focused && foreground && dockClock!=null && videoFrameReady && !pausedForMenu
                     && ValueAnimator.areAnimatorsEnabled()) dockClock.moving();
+            if(!phone) callouts.tile(card,focused);
             animateDockFocus(v, focused);
             v.setElevation(focused ? dp(10) : dp(2));
             if (focused) card.refreshReflection();
@@ -2837,9 +2963,10 @@ public class MainActivity extends LocalizedActivity {
                 String pkg = item.pkg;
                 CatalogTile card = new CatalogTile(this, item);
                 card.setTag(pkg);
-                if(phone) card.setOnLongClickListener(v->{
+                if(!phone) TvReadability.describe(card,favorites.contains(pkg));
+                card.setOnLongClickListener(v->{
                     if(visibility.managing || editMode[0]) return false;
-                    visibility.search.dismissKeyboard();
+                    if(phone) visibility.search.dismissKeyboard();
                     openTileMenu(v);
                     return true;
                 });
@@ -3344,7 +3471,7 @@ public class MainActivity extends LocalizedActivity {
     }
 
     static Drawable homeShade() {
-        return SoftLight.gradient(true,new int[]{0xb0061120,0x00061120,0x0003111b,0xc2030f1b,0xe8040c18},
+        return SoftLight.gradient(true,new int[]{0xc4061120,0x00061120,0x0003111b,0xc9030f1b,0xef040c18},
                 new float[]{0,.29f,.52f,.85f,1});
     }
 
@@ -3376,6 +3503,7 @@ public class MainActivity extends LocalizedActivity {
                 Bitmap ready=shade ? poster.copy(Bitmap.Config.ARGB_8888,true) : poster;
                 if (ready==null) return;
                 if (shade) {
+                    WallpaperPhotos.contrast(ready);
                     Drawable fade=homeShade();
                     fade.setBounds(0,0,ready.getWidth(),ready.getHeight());
                     fade.draw(new Canvas(ready));

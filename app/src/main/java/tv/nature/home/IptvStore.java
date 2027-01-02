@@ -54,6 +54,11 @@ final class IptvStore {
 
     static final class Channel {
         final String id,name,url,group,tvgId,alias,country,logo;
+        Channel mirror(String alternate) {
+            if(!alternatives.contains(alternate))throw new IllegalArgumentException();
+            return new Channel(id,name,alternate,group,tvgId,alias,country,unavailable,
+                    schedule,Collections.emptyList(),logo).withSourceLabel(sourceLabel);
+        }
         private String sourceLabel="";
         Channel withSourceLabel(String label) {
             sourceLabel=label==null?"":label;
@@ -260,9 +265,15 @@ final class IptvStore {
     static synchronized Page page(Context context,String query,String country,String group,
             boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner,
             boolean guideOnly,boolean workingOnly) throws IOException {
+        return page(context,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,owner,guideOnly,workingOnly,java.util.Collections.emptyList());
+    }
+
+    static synchronized Page page(Context context,String query,String country,String group,
+            boolean availableOnly,boolean favoritesOnly,boolean orgOnly,int offset,int limit,String owner,
+            boolean guideOnly,boolean workingOnly,java.util.List<String> excluded) throws IOException {
         try(SQLiteDatabase db=open(context)) {
             return IptvCatalog.page(db,query,country,group,availableOnly,favoritesOnly,orgOnly,offset,limit,
-                    context.getResources().getConfiguration().getLocales().get(0),owner,guideOnly,workingOnly);
+                    context.getResources().getConfiguration().getLocales().get(0),owner,guideOnly,workingOnly,excluded);
         } catch(SQLiteException failed) {throw new IOException();}
     }
 

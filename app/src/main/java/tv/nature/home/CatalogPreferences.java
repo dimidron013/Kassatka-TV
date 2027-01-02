@@ -23,6 +23,9 @@ final class CatalogPreferences {
             case "com.android.webview":
             case "com.google.android.webview":
             case "org.chromium.webview_shell":
+            case "com.mediatek.engineermode":
+            case "com.mediatek.factorymode":
+            case "com.android.cts.verifier":
                 return true;
             case "com.android.settings":
             case "com.android.tv.settings":
@@ -38,6 +41,10 @@ final class CatalogPreferences {
             case "disclaimercustomization":
             case "tvservice":
             case "factorymenu":
+            case "factorytest":
+            case "factorymode":
+            case "engineeringmode":
+            case "engineermode":
             case "hmagicboard":
             case "hkcfactoryat":
                 return true;

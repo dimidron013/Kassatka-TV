@@ -67,7 +67,7 @@ final class HomeTile extends FrameLayout {
         int outset = stroke + gap;
         GradientDrawable ring = new GradientDrawable();
         ring.setColor(SoftLight.INK);
-        ring.setStroke(stroke, Color.WHITE);
+        ring.setStroke(stroke, geometry.width==geometry.height ? Color.WHITE : 0xff92f8e9);
         ring.setCornerRadius(radius + gap + stroke / 2f);
         StateListDrawable focus = new StateListDrawable();
         focus.addState(new int[]{android.R.attr.state_focused}, new InsetDrawable(ring,

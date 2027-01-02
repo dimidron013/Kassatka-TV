@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.35
+# IPTV in Kassatka TV 4.36
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
@@ -6,17 +6,19 @@
 
 0:03 IPTV settings · 0:23 Star a channel · 0:28 Check favorites · 0:41 Live TV menu · 0:56 Working channels only
 
+*The video shows 4.28. In 4.36, select Settings IPTV in the control center. In the catalog, look for Filters → Availability.*
+
 ## Two ways to open IPTV
 
 **On a phone**, swipe down on the wallpaper and tap **IPTV** below **All apps** to open settings. To watch, tap **IPTV** at the top left of Home. If your favorites are empty, this shortcut opens settings. The instructions below cover the TV remote.
 
-**To watch**, select **IPTV** at the top left of Home. Your favorites appear on the left with a muted preview on the right. The shortcut appears when the list includes at least one starred channel.
+**To watch**, highlight **IPTV** at the top left of Home. The shortcut appears when you have favorites. If you see the last channel card, press <kbd>OK</kbd> to watch with sound or <kbd>↓</kbd> to open favorites. Highlighting the shortcut alone does not start playback. Without a card, <kbd>OK</kbd> opens the list with muted previews.
 
-**To set up IPTV**, select the switches by the clock, then **IPTV** below **Remote**. You can also use **Settings → Home screen → IPTV**. If the shortcut is missing from Home, open **Favorite channels** here, highlight a channel and press <kbd>OK</kbd> to give it a star. If the catalog is empty, [load a playlist first](#first-launch).
+**To set up IPTV**, select the switches by the clock, then **Settings IPTV**. You can also use **Settings → Home screen → IPTV**. If the shortcut is missing from Home, open **Favorite channels** here, highlight a channel and press <kbd>OK</kbd> to give it a star. If the catalog is empty, [load a playlist first](#first-launch).
 
 ## Live TV menu
 
-Open **IPTV** on Home. Move to the **first channel in the list**, then press <kbd>↑</kbd> once more to highlight **⋯ Menu** beside the heading. Press <kbd>OK</kbd> or <kbd>→</kbd>. Further down the list, hold <kbd>OK</kbd> on any channel to skip the trip to the top.
+Open the favorites side panel. Move to the **first channel in the list**, then press <kbd>↑</kbd> once more to highlight **⋯ Menu** beside the heading. Press <kbd>OK</kbd> or <kbd>→</kbd>. Further down the list, hold <kbd>OK</kbd> on any channel to skip the trip to the top.
 
 | Where you are | Remote | Result |
 | --- | --- | --- |
@@ -34,9 +36,9 @@ If you have favorite channels, you can also open **Control center → Live TV me
 
 ## Find working channels
 
-1. Open **Control center → IPTV → Check favorite channels**. This option appears once you have at least one favorite. Wait for the summary. The TV checks only the sources of your starred channels.
-2. Go back to Home and choose **IPTV → ⋯ Menu → Working channels only**. The current list will show channels with a recent successful result. Turn off the filter to restore the full list. Your stars stay in place.
-3. To filter the catalog, open **Control center → IPTV → Favorite channels → Filters → Working channels only → Apply**. You can combine this with country, category and other filters.
+1. Open **Control center → Settings IPTV → Check favorite channels**. This option appears once you have at least one favorite. Wait for the summary. The TV checks only the sources of your starred channels.
+2. Go back to Home and choose **IPTV side panel → ⋯ Menu → Working channels only**. The current list will show channels with a recent successful result. Turn off the filter to restore the full list. Your stars stay in place.
+3. To filter the catalog, open **Control center → Settings IPTV → Favorite channels → Filters → Availability → Working channels only → Apply**. You can combine this with country, category and other filters.
 
 | Status dot | Meaning |
 | --- | --- |
@@ -46,9 +48,9 @@ If you have favorite channels, you can also open **Control center → Live TV me
 
 **Why is the list empty?** Results last up to 15 minutes. If all checks failed or the results expired, preview a channel or check your favorites again. To refresh the filtered list in the side panel, turn the filter off and on again. The list stays fixed while you browse so the selection never jumps to another channel on its own.
 
-**How does Hide unavailable channels work?** This filter is on by default. After a preview fails, the channel disappears the next time you open or refresh the list. Preview results last up to 15 minutes. Regular playback failures count separately for up to 24 hours. Unchecked channels stay visible. **Working channels only** requires recent confirmation. You can use one of these two filters at a time.
+**What does Availability mean?** The default, **Exclude unavailable**, can hide a channel for up to 15 minutes after its preview fails and the list refreshes. **Working channels only** shows recent successes. Other channels may simply be untested.
 
-To retry sooner, turn off **Hide unavailable channels** and return to the list. The launcher remembers this setting. Hiding a channel keeps its star. Select **★ Favorites** next to search to see all starred channels, including those with errors.
+To retry sooner, select **Filters → Availability → All → Apply**. The launcher remembers your choice. Filtering keeps your stars. The side panel has a separate filter in the live TV menu.
 
 A source check does not decode video. Even with a green dot, use the preview to verify playback on your TV. If three or more channels on one server fail, Kassatka TV may show the number of affected channels and the server name.
 
@@ -71,8 +73,8 @@ If the playlist does not load, select **DropTV · IPTVMIR** in IPTV settings. Af
 
 ## Manage favorites
 
-1. Open **Control center → IPTV → Favorite channels**. Each page shows up to five channels. Press <kbd>↑</kbd> or <kbd>↓</kbd> to select a row. A muted preview appears on the right when the stream is available.
-2. Press <kbd>←</kbd> or <kbd>→</kbd> to turn a page. The selection stays on the same row. If the last page is shorter, it moves to the closest available channel. Shorter screens fit two or four rows per page.
+1. Open **Control center → Settings IPTV → Favorite channels**. Each page shows up to five channels. Press <kbd>↑</kbd> or <kbd>↓</kbd> to select a row. A muted preview appears on the right when the stream is available.
+2. Press <kbd>←</kbd> or <kbd>→</kbd> to turn a page. The selection stays on the same row. If the last page is shorter, it moves to the closest available channel. Shorter screens fit two or four rows per page. Hold either horizontal arrow to move through pages faster.
 3. Press <kbd>OK</kbd> briefly to add or remove a star. To review all your stars, select **★ Favorites** by the search field. Narrow screens show only ★. This clears your search and filters. Press <kbd>OK</kbd> on any channel you want to unstar. Choose **All** to return to the full list.
 4. To narrow favorites by country or category, combine **Filters → Favorites only** with other filters. If a channel is missing, clear the search field and choose **Reset filters**. [Compare the two availability filters](#find-working-channels).
 
@@ -97,9 +99,11 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 
 If the request times out, try again later or choose another source. The launcher can also identify DNS, HTTP and file format errors. Some channels may have no matching listings even after a successful download. Check the counts at the top and the **Last update** row.
 
-**Large XMLTV files.** Starting with 4.35, you can select iptvx.one if your playlist includes it. Kassatka TV skips a simple `DOCTYPE tv` declaration, including a reference to `xmltv.dtd`. It never fetches the external DTD and rejects internal entity declarations. The import limits are 32 MiB for gzip, 192 MiB for uncompressed XML and 400,000 programmes.
+**Large XMLTV files.** You can select iptvx.one if your playlist includes it. Kassatka TV skips a simple `DOCTYPE tv` declaration, including a reference to `xmltv.dtd`. It never fetches the external DTD and rejects internal entity declarations. The import limits are 32 MiB for gzip, 192 MiB for uncompressed XML and 400,000 programmes.
 
-**Why does the launcher warn about fewer listings?** It compares listings for channels the previous guide covered. Another source may cover more channels overall and fewer of your favorites. **Cancel** keeps your existing guide. **Replace** downloads the guide again. This can take several minutes on older TVs. Check both counters at the top after import. Your stars stay in place.
+**Is the import still running?** Watch for five steps. The launcher checks the source, downloads XMLTV, reads programs, matches channels and saves the guide. You can cancel before saving starts. A large file may take several minutes on older TVs.
+
+**If the guide has substantially fewer listings**, compare coverage, including favorites. **Keep** is selected by default. **Replace** downloads the file again and applies the new guide. Your stars stay in place.
 
 **If the guide fails to load.** For a format error, check that the link points to XMLTV or a gzip archive of it. For HTTP 404, ask the provider for the current address. A channel can have listings even when its video stream is unavailable.
 
@@ -159,6 +163,8 @@ DropTV refreshes daily by default. Turn off **Refresh daily** to update manually
 ## Troubleshooting playback
 
 A ring in the preview means the player is loading the channel. If no video data arrives for eight seconds during HLS startup, the player tries an available backup when switching is enabled. If no backup remains, Kassatka TV retries once. While **Reconnecting…** is on screen, you can wait without pressing OK.
+
+**HTTP 403 in a catalog preview.** The source denied access. Hold <kbd>OK</kbd> on the channel to retry, choose another source if available or hide the channel until you reset filters. Hiding keeps its star. Check access with your provider if the error persists.
 
 **Check favorite channels** checks the HLS playlist and reads up to 64 KiB of a video segment. A stream that stops partway through may be marked **Source is unstable**. The check does not decode video. Open the preview to verify playback on your TV.
 

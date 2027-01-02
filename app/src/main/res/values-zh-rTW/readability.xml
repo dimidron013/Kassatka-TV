@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">文字大小</string>
+    <string name="read_normal">標準</string>
+    <string name="read_large">大</string>
+    <string name="read_extra">特大</string>
+    <string name="read_scope">適用於選單、提示和節目表。圖塊大小不變。</string>
+    <string name="read_hold">長按確定鍵開啟選單</string>
+    <string name="read_tile">按確定鍵開啟，長按查看選單</string>
+    <string name="read_last">上次觀看的頻道</string>
+    <string name="read_why">為何會這樣？</string>
+    <string name="read_grant">開啟權限設定</string>
+    <string name="read_unknown">大小未知</string>
+    <string name="read_availability">可用性</string>
+    <string name="read_except">排除無法使用的頻道</string>
+    <string name="read_denied">無法存取直播</string>
+    <string name="read_provider">來源拒絕了請求。請聯絡服務商。</string>
+    <string name="read_retry">重試</string>
+    <string name="read_other">其他來源</string>
+    <string name="read_hide">隱藏至重設篩選條件</string>
+    <string name="read_actions">長按確定鍵 · 操作</string>
+    <string name="read_connect">正在檢查來源</string>
+    <string name="read_download">正在載入 XMLTV</string>
+    <string name="read_parse">正在讀取節目</string>
+    <string name="read_match">正在配對頻道</string>
+    <string name="read_save">正在儲存節目表…</string>
+    <string name="read_keys">↑↓ 選擇 · ←→ 每次5個 · 長按加速\n確定 ★ · 長按確定查看節目表或操作</string>
+</resources>

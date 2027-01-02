@@ -1,0 +1,31 @@
+<resources>
+    <string name="read_step" translatable="false">%1$s\u2002%2$s</string>
+    <string name="read_progress" translatable="false">%1$d / %2$d</string>
+    <string name="read_summary" translatable="false">%1$s · %2$s</string>
+    <string name="read_total" translatable="false">%1$s · %2$d</string>
+    <string name="read_size">Размер текста</string>
+    <string name="read_normal">Обычный</string>
+    <string name="read_large">Крупный</string>
+    <string name="read_extra">Увеличенный</string>
+    <string name="read_scope">Меню, подсказки и телепрограмма. Размер плиток сохранится.</string>
+    <string name="read_hold">Удерживайте ОК для меню</string>
+    <string name="read_tile">ОК — открыть. Удерживайте ОК для меню</string>
+    <string name="read_last">Последний канал</string>
+    <string name="read_why">Почему так произошло?</string>
+    <string name="read_grant">Перейти к разрешению</string>
+    <string name="read_unknown">Размер пока неизвестен</string>
+    <string name="read_availability">Доступность</string>
+    <string name="read_except">Кроме недоступных</string>
+    <string name="read_denied">Доступ к эфиру закрыт</string>
+    <string name="read_provider">Источник отклонил запрос. Уточните доступ у провайдера.</string>
+    <string name="read_retry">Повторить</string>
+    <string name="read_other">Другой источник</string>
+    <string name="read_hide">Скрыть до сброса фильтров</string>
+    <string name="read_actions">Удерживайте ОК · Действия</string>
+    <string name="read_connect">Проверяем источник</string>
+    <string name="read_download">Загружаем XMLTV</string>
+    <string name="read_parse">Читаем передачи</string>
+    <string name="read_match">Сопоставляем каналы</string>
+    <string name="read_save">Сохраняем программу…</string>
+    <string name="read_keys">↑↓ Выбор · ←→ По 5 · Удерживайте для ускорения\nОК ★ · Долгое ОК — программа и действия</string>
+</resources>

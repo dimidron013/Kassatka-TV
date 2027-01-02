@@ -97,6 +97,7 @@ final class IptvXmlStage implements AutoCloseable {
         finally {if(!complete) stage.close();}
     }
 
+    private int programmes;
     private void write(InputStream input,long budget) throws IOException {
         check(0);
         try(SQLiteDatabase db=SQLiteDatabase.openDatabase(path.getPath(),null,
@@ -109,6 +110,7 @@ final class IptvXmlStage implements AutoCloseable {
                 IptvParser.guide(input,batch);
                 batch.commit();
             }
+            GuideProgress.report(cancelled,GuideProgress.MATCH,programmes);
             if(DatabaseUtils.queryNumEntries(db,"entries")==0) throw new Problem(Code.EMPTY);
             db.execSQL("CREATE INDEX names_by_id ON names(tvg)");
             db.execSQL("CREATE TABLE options(tvg TEXT PRIMARY KEY,name TEXT,norm TEXT)");
@@ -172,6 +174,8 @@ final class IptvXmlStage implements AutoCloseable {
             alias.executeInsert();
         }
         @Override public void show(String id,String title,long start,long stop) throws Problem {
+            if(++programmes==1 || programmes%5000==0)
+                GuideProgress.report(cancelled,GuideProgress.READ,programmes);
             if(stop<=from || start>=to) return;
             next();
             program.bindString(1,id);
@@ -207,6 +211,7 @@ final class IptvXmlStage implements AutoCloseable {
         String prefix=IptvGuide.prefix(owner);
         boolean same=!prefix.isEmpty() || address.equals(get(db,"guide"));
         boolean compare=IptvGuide.exists(db,owner) && inUse;
+        IptvGuide.Coverage before=compare && owner.isEmpty() && !acceptPartial?new IptvGuide.Coverage(db):null;
         long lo=0,hi=0;
         if(compare) {
             try(Cursor c=db.rawQuery("SELECT MAX((SELECT MIN(start) FROM shows WHERE "+scope+"),MIN(start)),"+
@@ -244,10 +249,12 @@ final class IptvXmlStage implements AutoCloseable {
                     c.moveToFirst();
                     if(c.getLong(0)==0) throw new Problem(Code.UNMATCHED);
                     if(!acceptPartial && (c.getLong(0)*2<=previous || c.getLong(1)*2<=c.getLong(2)))
-                        throw new Problem(Code.PARTIAL);
+                        throw new Problem(Code.PARTIAL).comparison(before,before==null?null:new IptvGuide.Coverage(db));
                 }
             }
         }
+        GuideProgress.report(cancelled,GuideProgress.SAVE,programmes);
+        check(0);
         if(compare) db.execSQL("DROP TABLE previous_coverage");
         if(owner.isEmpty()) {
             IptvCatalog.saveGuide(db,address);

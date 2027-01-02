@@ -109,12 +109,15 @@ public class IptvHistoryTest {
         session=new IptvHistory(Runnable::run);
         List<Channel> items=IptvHistory.recent(app);
         assertEquals(12,items.size());
+        assertEquals(items.get(0).id,IptvHistory.last(app).id);
         for(int i=0;i<12;i++) assertEquals(channels.get(12-i).id,items.get(i).id);
         watch(channels.get(1));
         assertEquals(channels.get(1).id,IptvHistory.recent(app).get(0).id);
         assertEquals(12,IptvHistory.recent(app).size());
         assertTrue(IptvHistory.enabled(app));
+        assertEquals(channels.get(1).id,IptvHistory.last(app).id);
         IptvHistory.setEnabled(app,false);
+        assertNull(IptvHistory.last(app));
         IptvHistory.clear(app);
         assertFalse(IptvHistory.enabled(app));
         watch(channels.get(3));

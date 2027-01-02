@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Metin boyutu</string>
+    <string name="read_normal">Normal</string>
+    <string name="read_large">Büyük</string>
+    <string name="read_extra">Çok büyük</string>
+    <string name="read_scope">Menüler, ipuçları ve TV rehberi. Kutucuk boyutu değişmez.</string>
+    <string name="read_hold">Menü için OK tuşunu basılı tutun</string>
+    <string name="read_tile">Açmak için OK. Menü için basılı tutun</string>
+    <string name="read_last">Son kanal</string>
+    <string name="read_why">Bu neden oldu?</string>
+    <string name="read_grant">İzin ayarlarını aç</string>
+    <string name="read_unknown">Boyut bilinmiyor</string>
+    <string name="read_availability">Erişim</string>
+    <string name="read_except">Erişilemeyenler hariç</string>
+    <string name="read_denied">Yayına erişim reddedildi</string>
+    <string name="read_provider">Kaynak isteği reddetti. Sağlayıcınıza danışın.</string>
+    <string name="read_retry">Tekrar dene</string>
+    <string name="read_other">Başka kaynak</string>
+    <string name="read_hide">Filtreler sıfırlanana kadar gizle</string>
+    <string name="read_actions">OK basılı · İşlemler</string>
+    <string name="read_connect">Kaynak kontrol ediliyor</string>
+    <string name="read_download">XMLTV yükleniyor</string>
+    <string name="read_parse">Programlar okunuyor</string>
+    <string name="read_match">Kanallar eşleştiriliyor</string>
+    <string name="read_save">Rehber kaydediliyor…</string>
+    <string name="read_keys">↑↓ Seç · ←→ Beşer · Hız için basılı tut\nOK ★ · Rehber veya işlemler için OK basılı</string>
+</resources>

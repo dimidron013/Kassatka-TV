@@ -65,20 +65,49 @@ final class TileMenu extends FrameLayout {
         viewport.setFocusable(false);
         viewport.setVerticalScrollBarEnabled(false);
         viewport.addView(card,new LayoutParams(-1,-2));
-        int width=Math.min(dp(378),getResources().getDisplayMetrics().widthPixels-(catalogPkg==null?0:dp(24)));
+        int width=Math.min(dp(400),getResources().getDisplayMetrics().widthPixels-(catalogPkg==null?0:dp(24)));
         addView(viewport,new LayoutParams(width,-2,Gravity.CENTER));
-        item(index < 0 ? UiLanguage.text(R.string.ui_pin_to_home,"На главную") : UiLanguage.text(R.string.ui_unpin_from_home,"Убрать с главной"), actions::pin);
+        if (!PhoneLayout.active(context)) action(context.getString(R.string.tile_open),R.drawable.player_play,actions::launch);
+        TextView pin=item(index < 0 ? UiLanguage.text(R.string.ui_pin_to_home,"На главную") : UiLanguage.text(R.string.ui_unpin_from_home,"Убрать с главной"), actions::pin);
+        SoftLight.leading(pin,index<0?R.drawable.soft_add:R.drawable.soft_home);
         if (index >= 0 && count > 1) {
             TextView move=item(UiLanguage.text(R.string.ui_move,"Переместить"),actions::move);
-            move.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,R.drawable.soft_move,0);
+            move.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.soft_move,0,0,0);
+            move.setCompoundDrawablePadding(dp(10));
             move.setCompoundDrawableTintList(SoftLight.colors(SoftLight.MINT,SoftLight.INK,SoftLight.FOCUS));
         }
-        item(hidden ? UiLanguage.text(R.string.ui_show_in_catalog,"Показать в каталоге") : UiLanguage.text(R.string.ui_hide_from_catalog,"Скрыть из каталога"),actions::visibility);
+        action(hidden ? UiLanguage.text(R.string.ui_show_in_catalog,"Показать в каталоге") : UiLanguage.text(R.string.ui_hide_from_catalog,"Скрыть из каталога"),R.drawable.soft_playlist,actions::visibility);
         if (catalogPkg!=null) {
             properties=item(context.getString(R.string.tile_properties),()->showProperties(catalogPkg));
-            forward(properties,0);
+            forward(properties,R.drawable.quick_device);
         }
-        item(UiLanguage.text(R.string.ui_cancel,"Отмена"),actions::close);
+        action(context.getString(R.string.ui_back),R.drawable.air_back,actions::close);
+    }
+
+    private void action(String label,int icon,Runnable run) {
+        SoftLight.leading(item(label,run),icon);
+    }
+
+    void artwork(View tile) {
+        if(PhoneLayout.active(getContext()) || tile.getWidth()==0 || tile.getHeight()==0)return;
+        android.widget.ImageView image=art(tile);
+        if(image==null || image.getDrawable().getConstantState()==null)return;
+        android.graphics.drawable.Drawable badge=image.getDrawable().getConstantState().newDrawable(getResources()).mutate();
+        badge.setBounds(0,0,dp(56),dp(32));
+        TextView title=(TextView)card.getChildAt(0);
+        title.setCompoundDrawablesRelative(badge,null,null,null);
+        title.setCompoundDrawablePadding(dp(10));
+    }
+
+    private android.widget.ImageView art(View view){
+        if(view instanceof android.widget.ImageView image && image.getDrawable()!=null)return image;
+        if(view instanceof android.view.ViewGroup group){
+            for(int i=0;i<group.getChildCount();i++){
+                android.widget.ImageView candidate=art(group.getChildAt(i));
+                if(candidate!=null)return candidate;
+            }
+        }
+        return null;
     }
 
     private LinearLayout newCard() {
@@ -146,10 +175,11 @@ final class TileMenu extends FrameLayout {
             version+=(version.isEmpty()?"":"  ·  ")+context.getString(R.string.tile_system);
         }
         if (!version.isEmpty()) note(version,SoftLight.MINT,3,1);
-        note(pkg,SoftLight.SOFT,12,2);
+        if(PhoneLayout.active(context)) note(pkg,SoftLight.SOFT,12,2);
         disk=info.applicationInfo==null ? null : new AppStorage(context,info.applicationInfo);
         status=note(context.getString(R.string.storage_loading),SoftLight.SOFT,8,Integer.MAX_VALUE);
-        access=item(context.getString(R.string.storage_access),this::requestAccess);
+        access=item(context.getString(R.string.read_grant),this::requestAccess);
+        access.setContentDescription(context.getString(R.string.read_summary,access.getText(),context.getString(R.string.storage_access)));
         forward(access,0);
         access.setVisibility(GONE);
         clean=item(context.getString(R.string.storage_clear),this::confirmClear);
@@ -262,7 +292,9 @@ final class TileMenu extends FrameLayout {
             status.setText(result.freed>0 ? c.getString(R.string.storage_freed,
                     Formatter.formatFileSize(c,result.freed)) : c.getString(R.string.storage_failed));
         } else if (!available) {
-            status.setText(offerAccess ? R.string.storage_explain : R.string.storage_unavailable);
+            status.setText(offerAccess ? c.getString(R.string.read_unknown)+"\n"+c.getString(R.string.storage_explain)
+                    : c.getString(R.string.storage_unavailable));
+            if(offerAccess && storage.hasFocus())access.requestFocus();
         } else if (root) status.setVisibility(GONE);
         else status.setText(R.string.tile_storage_hint);
     }
@@ -288,7 +320,7 @@ final class TileMenu extends FrameLayout {
         TextView label=new TextView(getContext());
         SoftLight.type(label,500);
         label.setText(text);
-        label.setTextSize(13);
+        label.setTextSize(14*TvReadability.scale(getContext()));
         label.setTextColor(color);
         label.setMaxLines(lines);
         label.setEllipsize(TextUtils.TruncateAt.END);
@@ -318,7 +350,7 @@ final class TileMenu extends FrameLayout {
     private TextView item(String name, Runnable action) {
         TextView row=new TextView(getContext());
         row.setText(name);
-        row.setTextSize(15);
+        row.setTextSize(16*TvReadability.scale(getContext()));
         row.setTextColor(Color.WHITE);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16),0,dp(16),0);

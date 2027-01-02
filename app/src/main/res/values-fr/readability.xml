@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Taille du texte</string>
+    <string name="read_normal">Normale</string>
+    <string name="read_large">Grande</string>
+    <string name="read_extra">Très grande</string>
+    <string name="read_scope">Menus, conseils et guide TV. La taille des tuiles reste identique.</string>
+    <string name="read_hold">Maintenez OK pour le menu</string>
+    <string name="read_tile">OK pour ouvrir. Maintenez OK pour le menu</string>
+    <string name="read_last">Dernière chaîne</string>
+    <string name="read_why">Pourquoi ce message ?</string>
+    <string name="read_grant">Ouvrir les autorisations</string>
+    <string name="read_unknown">Taille inconnue</string>
+    <string name="read_availability">Disponibilité</string>
+    <string name="read_except">Exclure les indisponibles</string>
+    <string name="read_denied">Accès refusé</string>
+    <string name="read_provider">La source a refusé la demande. Contactez votre fournisseur.</string>
+    <string name="read_retry">Réessayer</string>
+    <string name="read_other">Autre source</string>
+    <string name="read_hide">Masquer jusqu’à réinitialisation des filtres</string>
+    <string name="read_actions">Maintenez OK · Actions</string>
+    <string name="read_connect">Vérification de la source</string>
+    <string name="read_download">Chargement XMLTV</string>
+    <string name="read_parse">Lecture des émissions</string>
+    <string name="read_match">Association des chaînes</string>
+    <string name="read_save">Enregistrement du guide…</string>
+    <string name="read_keys">↑↓ Choix · ←→ Par 5 · Maintenir pour accélérer\nOK ★ · Maintenir OK pour le guide ou les actions</string>
+</resources>

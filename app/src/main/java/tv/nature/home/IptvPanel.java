@@ -83,6 +83,10 @@ final class IptvPanel extends FrameLayout {
     private List<IptvStore.Channel> unfiltered;
     private Runnable availabilityChanged;
 
+    private Runnable deniedListener;
+    private boolean accessDenied;
+    void onDenied(Runnable listener){deniedListener=listener;}
+    boolean denied(){return accessDenied;}
     void onAvailabilityChanged(Runnable callback){availabilityChanged=callback;}
     private IptvWarmup warmup;
     private long selectedAt;
@@ -1025,6 +1029,8 @@ final class IptvPanel extends FrameLayout {
         showStatus(0);
         Context context=getContext();
         IptvHealth.Result cause=primaryFailure!=null?primaryFailure:result;
+        accessDenied=cause.http==403 || result.http==403;
+        if(accessDenied && deniedListener!=null)deniedListener.run();
         String message=cause.text(context);
         if(sources.isBackup()){
             String backup=context.getString(R.string.iptv_backup_badge,
@@ -1767,6 +1773,7 @@ final class IptvPanel extends FrameLayout {
     }
     void dispose(){
         if(disposed)return;
+        deniedListener=null;
         diagnostic("stop",0);
         ExitContext.finish("player","cancel");
         if(!previewOnly)rememberFolder();

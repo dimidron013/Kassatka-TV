@@ -363,7 +363,11 @@ public class IptvGuideTest {
         playlist(3);
         install(item(0)+item(1)+item(2));
         String partial="<tv>"+item(0)+"</tv>";
-        assertEquals(Code.PARTIAL,assertThrows(Problem.class,()->IptvStore.importFile(app,true,text(partial))).code);
+        Problem reduction=assertThrows(Problem.class,()->IptvStore.importFile(app,true,text(partial)));
+        assertEquals(Code.PARTIAL,reduction.code);
+        assertEquals(3,reduction.before.matched);
+        assertEquals(1,reduction.after.matched);
+        assertEquals(reduction.before.stars,reduction.after.stars);
         assertEquals(3,IptvGuide.info(app).matched);
         IptvStore.importFile(app,true,text(partial),()->false,true);
         assertEquals(1,IptvGuide.info(app).matched);

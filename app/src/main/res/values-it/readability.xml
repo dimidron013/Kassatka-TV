@@ -1,0 +1,27 @@
+<resources>
+    <string name="read_size">Dimensione testo</string>
+    <string name="read_normal">Normale</string>
+    <string name="read_large">Grande</string>
+    <string name="read_extra">Molto grande</string>
+    <string name="read_scope">Menu, suggerimenti e guida TV. Le tessere mantengono le dimensioni.</string>
+    <string name="read_hold">Tieni premuto OK per il menu</string>
+    <string name="read_tile">OK per aprire. Tieni premuto OK per il menu</string>
+    <string name="read_last">Ultimo canale</string>
+    <string name="read_why">Perché succede?</string>
+    <string name="read_grant">Apri autorizzazioni</string>
+    <string name="read_unknown">Dimensione sconosciuta</string>
+    <string name="read_availability">Disponibilità</string>
+    <string name="read_except">Escludi non disponibili</string>
+    <string name="read_denied">Accesso negato</string>
+    <string name="read_provider">La sorgente ha rifiutato la richiesta. Contatta il fornitore.</string>
+    <string name="read_retry">Riprova</string>
+    <string name="read_other">Altra sorgente</string>
+    <string name="read_hide">Nascondi fino al ripristino dei filtri</string>
+    <string name="read_actions">Tieni premuto OK · Azioni</string>
+    <string name="read_connect">Verifica sorgente</string>
+    <string name="read_download">Caricamento XMLTV</string>
+    <string name="read_parse">Lettura programmi</string>
+    <string name="read_match">Abbinamento canali</string>
+    <string name="read_save">Salvataggio guida…</string>
+    <string name="read_keys">↑↓ Seleziona · ←→ 5 alla volta · Tieni per accelerare\nOK ★ · Tieni OK per guida o azioni</string>
+</resources>

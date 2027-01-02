@@ -123,6 +123,6 @@ final class IptvGuideLinks {
         if(!discovered.equals(read(context).discovered))
             throw new IOException();
         return IptvStore.importUrl(context,true,addresses.get(index),source,
-                ()->cancelled.getAsBoolean() || rev!=IptvStore.revision(),allowPartial);
+                GuideProgress.guard(cancelled,()->rev!=IptvStore.revision()),allowPartial);
     }
 }

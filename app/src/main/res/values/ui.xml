@@ -409,7 +409,7 @@
     <string name="ui_next_detect_city_by_ip">Далее  ·  Определить город по IP</string>
     <string name="ui_enter_city_manually">Ввести город вручную</string>
     <string name="ui_skip_setup">Пропустить настройку</string>
-    <string name="ui_home_button">Кнопка Home</string>
+    <string name="ui_home_button">Кнопка «Домой»</string>
     <string name="ui_1_open_remote_buttons_and">1. Откройте «Настройки пульта ТВ» и выберите «Настроить службу кнопок».</string>
     <string name="ui_2_open_system_or_device">2. На ТВ откройте «Система» или «Настройки устройства» → «Специальные возможности».</string>
     <string name="ui_3_enable_kassatka_tv_remote">3. Включите «Кассатка-ТВ: кнопки пульта» и вернитесь сюда.</string>
@@ -627,6 +627,6 @@
     <string name="watch_enable">Включить</string>
     <string name="watch_disable">Выключить</string>
     <string name="home_opening">Открываем выбор главного экрана…</string>
-    <string name="home_not_confirmed">Android не подтвердил выбор Кассатки. Можно настроить кнопку Home.</string>
-    <string name="home_button_scope">Назначение кнопки Home не меняет главный экран Android.</string>
+    <string name="home_not_confirmed">Android не подтвердил выбор. Некоторые ТВ сохраняют штатный главный экран. Можно настроить кнопку «Домой», чтобы открывать Кассатку.</string>
+    <string name="home_button_scope">Системный главный экран Android сохранится.</string>
 </resources>

@@ -298,7 +298,7 @@ public class CatalogTest {
         int stroke = Math.round(context.getResources().getDisplayMetrics().density * strokeDp);
         int gap=Math.round(context.getResources().getDisplayMetrics().density);
         for (int i=1; i<=gap+stroke; i++) {
-            int color=i<=gap?SoftLight.INK:Color.WHITE;
+            int color=i<=gap?SoftLight.INK:tile instanceof HomeTile?0xff92f8e9:Color.WHITE;
             assertEquals(color, frame.getPixel(art.getLeft()-i, y));
             assertEquals(color, frame.getPixel(art.getRight()+i-1, y));
             assertEquals(color, frame.getPixel(x, art.getTop()-i));
@@ -563,10 +563,10 @@ public class CatalogTest {
         Bitmap strip=Bitmap.createBitmap(1,1000,Bitmap.Config.ARGB_8888);
         shade.setBounds(0,0,1,1000);
         shade.draw(new Canvas(strip));
-        assertEquals(176,Color.alpha(strip.getPixel(0,0)),2);
+        assertEquals(196,Color.alpha(strip.getPixel(0,0)),2);
         assertEquals(0,Color.alpha(strip.getPixel(0,400)));
-        assertEquals(194,Color.alpha(strip.getPixel(0,850)),2);
-        assertEquals(232,Color.alpha(strip.getPixel(0,999)),2);
+        assertEquals(201,Color.alpha(strip.getPixel(0,850)),2);
+        assertEquals(239,Color.alpha(strip.getPixel(0,999)),2);
     }
 
     @Test public void homeStatusAndBannerPreview() throws Exception {
@@ -853,7 +853,7 @@ public class CatalogTest {
         press(KEYCODE_MENU);
         for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
         View settings=root.findFocus();
-        assertEquals("IPTV",settings.getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",settings.getContentDescription());
         press(KEYCODE_DPAD_RIGHT);
         assertSame(settings,root.findFocus());
         var channels=java.util.Arrays.asList(
@@ -922,7 +922,7 @@ public class CatalogTest {
         press(KEYCODE_DPAD_RIGHT);
         org.robolectric.util.ReflectionHelpers.callInstanceMethod(home,"bindLiveChannels",
                 org.robolectric.util.ReflectionHelpers.ClassParameter.from(java.util.List.class,java.util.Collections.emptyList()));
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         home.onNewIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
         assertNull(root.findViewWithTag("iptvAirMenu"));
         assertNull(org.robolectric.util.ReflectionHelpers.getField(home,"controls"));
@@ -1146,7 +1146,7 @@ public class CatalogTest {
         View gear=root.findFocus();
         for(int i=0;i<7;i++) {
             ViewGroup row=(ViewGroup)root.findFocus();
-            if (i==5) assertEquals("IPTV",row.getContentDescription().toString());
+            if (i==5) assertEquals(home.getString(R.string.ui_settings)+" IPTV",row.getContentDescription().toString());
             ViewGroup holder=row.getChildAt(0) instanceof ViewGroup?(ViewGroup)row.getChildAt(0):row;
             View icon=holder.getChildAt(0);
             assertEquals(1.055f,icon.getScaleX(),.01f);
@@ -1468,7 +1468,7 @@ public class CatalogTest {
         press(KEYCODE_DPAD_CENTER);
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
         for(int i=0;i<5;i++) press(KEYCODE_DPAD_DOWN);
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         press(KEYCODE_DPAD_CENTER);
         assertEquals(IptvSettingsActivity.class.getName(),
                 shadowOf(home).getNextStartedActivity().getComponent().getClassName());
@@ -1476,11 +1476,11 @@ public class CatalogTest {
         controller.pause().resume();
         tick();
         assertEquals(View.VISIBLE,chrome.getVisibility());
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         press(KEYCODE_DPAD_DOWN);
         assertTrue(root.findFocus().getContentDescription().toString().startsWith("Затемнение"));
         press(KEYCODE_DPAD_UP);
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         for(int i=0;i<5;i++) press(KEYCODE_DPAD_UP);
         assertEquals("Все настройки Кассатка-ТВ",root.findFocus().getContentDescription());
         press(KEYCODE_DPAD_DOWN);
@@ -1593,7 +1593,7 @@ public class CatalogTest {
         assertEquals("Меню эфира",root.findFocus().getContentDescription());
         screenshot("center-air");
         panel.liveAvailable(false);
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         press(KEYCODE_DPAD_DOWN);
         press(KEYCODE_DPAD_RIGHT);
         assertEquals(40,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
@@ -1694,7 +1694,7 @@ public class CatalogTest {
         press(20);assertEquals("Заставки",root.findFocus().getContentDescription());
         press(20);assertEquals("Android TV",root.findFocus().getContentDescription());
         press(20);
-        assertEquals("IPTV",root.findFocus().getContentDescription());
+        assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         android.media.AudioManager audio=home.getSystemService(android.media.AudioManager.class);
         int music=android.media.AudioManager.STREAM_MUSIC;
         audio.setStreamVolume(music,3,0);
@@ -1702,7 +1702,7 @@ public class CatalogTest {
         press(22);assertEquals(3,audio.getStreamVolume(music));
         press(21);assertEquals(3,audio.getStreamVolume(music));
         press(19);assertEquals("Android TV",root.findFocus().getContentDescription());
-        press(20);assertEquals("IPTV",root.findFocus().getContentDescription());
+        press(20);assertEquals(home.getString(R.string.ui_settings)+" IPTV",root.findFocus().getContentDescription());
         press(20);press(22);
         assertEquals(40,WallpaperOptions.read(prefs,WallpaperOptions.DIM));
         press(4);assertEquals("Центр управления",root.findFocus().getContentDescription());
@@ -2051,6 +2051,11 @@ public class CatalogTest {
         CatalogPreferences visibility=new CatalogPreferences(prefs);
         assertTrue(visibility.hidden("com.google.android.webview","Custom"));
         assertTrue(visibility.hidden("com.android.webview"));
+        assertTrue(visibility.hidden("com.mediatek.engineermode"));
+        assertTrue(visibility.hidden("device.debug","Factory Test"));
+        assertFalse(visibility.hidden("device.debug","Factory Test Player"));
+        visibility.setHidden("com.mediatek.engineermode",false);
+        assertFalse(visibility.hidden("com.mediatek.engineermode"));
         assertFalse(visibility.hidden("com.android.vending","TVService"));
         assertFalse(visibility.hidden("com.android.tv.settings","WebView"));
         assertFalse(visibility.hidden("local.webview","My WebView Browser"));
@@ -2161,7 +2166,27 @@ public class CatalogTest {
         assertEquals(favorites,prefs.getString("favorite_packages",""));
     }
 
+    @Test public void menuStartsWithOpenAndExposesPropertiesOnHomeToo(){
+        home.onBackPressed();tick();
+        View origin=shelf74().getChildAt(1);
+        assertTrue(origin.requestFocusFromTouch());
+        assertTrue(origin instanceof HomeTile);
+        assertTrue(origin.createAccessibilityNodeInfo().isLongClickable());
+        holdOpen();
+        assertEquals(home.getString(R.string.tile_open),((TextView)root.findFocus()).getText());
+        for(int i=0;i<4;i++)press(20);
+        assertEquals(home.getString(R.string.tile_properties),((TextView)root.findFocus()).getText());
+        press(4);tick();
+        assertSame(origin,root.findFocus());
+    }
+
     void hold(){
+        holdOpen();
+        assertEquals(home.getString(R.string.tile_open),((TextView)root.findFocus()).getText());
+        press(20); // Select Pin/Unpin, now below Open.
+    }
+
+    void holdOpen(){
         home.dispatchKeyEvent(new KeyEvent(ACTION_DOWN,KEYCODE_DPAD_CENTER));
         shadowOf(Looper.getMainLooper()).idleFor(ViewConfiguration.getLongPressTimeout()+200,TimeUnit.MILLISECONDS);
         home.dispatchKeyEvent(new KeyEvent(1,2,ACTION_DOWN,KEYCODE_DPAD_CENTER,4));

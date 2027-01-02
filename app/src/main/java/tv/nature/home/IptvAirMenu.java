@@ -32,7 +32,7 @@ final class IptvAirMenu {
                 :Math.min(w,Math.round(h*1.78f));
         shade=new FrameLayout(owner.getContext());
         shade.setTag("iptvAirMenu");
-        shade.setBackgroundColor(0x63030a13);
+        shade.setBackgroundColor(0x99030a13);
         shade.setOnClickListener(v->back.run());
         box=new LinearLayout(owner.getContext());
         box.setOrientation(LinearLayout.VERTICAL);
@@ -66,7 +66,7 @@ final class IptvAirMenu {
     private TextView label(String name,int size){
         TextView view=new TextView(owner.getContext());
         view.setText(name);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));
+        view.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size)*TvReadability.scale(owner.getContext()));
         view.setTextColor(SoftLight.TEXT);
         SoftLight.type(view,600);
         view.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
