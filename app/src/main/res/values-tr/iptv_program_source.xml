@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">Listede yayın akışı bulundu</string>
+    <string name="iptv_found">Listedeki XMLTV kaynakları</string>
+    <string name="iptv_probe_xml">Kaynağı denetle</string>
+    <string name="iptv_probe_hint">Kaynağı kontrol etmek için OK tuşuna basın. Rehber değişmez.</string>
+    <string name="iptv_probe_ok">XMLTV başlangıcı alındı. Bağlandığınızda rehber yalnızca içe aktarma başarılı olursa değiştirilir.</string>
+    <string name="iptv_xml_empty">XMLTV içinde yayın yok</string>
+    <string name="iptv_xml_invalid">Geçersiz XMLTV dosyası</string>
+    <string name="iptv_hidden_hint">Kanal yok. Kullanılamayan kanalları gizleme filtresine bakın.</string>
     <string name="iptv_connect">Bağla</string>
     <string name="iptv_later">Daha sonra</string>
     <string name="iptv_epg_clear">Akış bağlantısını kes</string>

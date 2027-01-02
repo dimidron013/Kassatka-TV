@@ -1,4 +1,4 @@
-# IPTV in Kassatka TV 4.33
+# IPTV in Kassatka TV 4.34
 
 [Русский](IPTV.ru.md) · [Project home](../README.md) · [Remote controls](#live-tv-menu) · [Manage favorites](#manage-favorites) · [Troubleshooting](#troubleshooting-playback)
 
@@ -46,7 +46,9 @@ If you have favorite channels, you can also open **Control center → Live TV me
 
 **Why is the list empty?** Results last up to 15 minutes. If all checks failed or the results expired, preview a channel or check your favorites again. To refresh the filtered list in the side panel, turn the filter off and on again. The list stays fixed while you browse so the selection never jumps to another channel on its own.
 
-**How does Hide unavailable channels differ?** It hides channels with a recorded playback failure in the past 24 hours and keeps unchecked channels visible. **Working channels only** requires recent confirmation. You can use one of these two filters at a time.
+**How does Hide unavailable channels work?** This filter is on by default. After a preview fails, the channel disappears the next time you open or refresh the list. Preview results last up to 15 minutes. Regular playback failures count separately for up to 24 hours. Unchecked channels stay visible. **Working channels only** requires recent confirmation. You can use one of these two filters at a time.
+
+To retry sooner, turn off **Hide unavailable channels** and return to the list. The launcher remembers this setting. Hiding a channel keeps its star. Select **★ Favorites** next to search to see all starred channels, including those with errors.
 
 A source check does not decode video. Even with a green dot, use the preview to verify playback on your TV. If three or more channels on one server fail, Kassatka TV may show the number of affected channels and the server name.
 
@@ -90,6 +92,12 @@ Press <kbd>↑</kbd> on the first row to reach search. Move right for **★ Favo
 [Share feedback about the guide](https://github.com/dimidron013/Kassatka-TV/issues/new?template=iptv-guide.md). Include your time zone, local time and channel. Keep personal details, logs and playlist URLs private.
 
 **Refresh the schedule.** Return to **XMLTV guide** to check **Last update**. For an online guide, choose **Update** to refresh it now. To update a USB guide, import the new file.
+
+**XMLTV sources in playlist.** A link in the list does not guarantee that the server is available. Under **XMLTV guide**, select a source and press <kbd>OK</kbd>. The launcher checks the beginning of the file. If the format looks valid, choose **Connect** to import it. Only a successful import can replace the existing guide.
+
+If the request times out, try again later or choose another source. The launcher can also identify DNS, HTTP and file format errors. Some channels may have no matching listings even after a successful download. Check the counts at the top and the **Last update** row.
+
+**Unsupported files.** Kassatka TV rejects XMLTV with a `DOCTYPE` declaration even if the server responds successfully. If you see “Invalid XMLTV file”, try another source or ask the provider for a guide without `DOCTYPE`. For HTTP 404, check that the URL is current. You can keep using the previously loaded guide.
 
 **Your own guide.** Under **XMLTV guide**, choose **Add from URL** or **Choose file · USB**. Import the schedule separately from the playlist. A successful import replaces the current schedule. Updating the app leaves your own URLs and files unchanged.
 

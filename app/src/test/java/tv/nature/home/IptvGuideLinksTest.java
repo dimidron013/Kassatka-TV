@@ -17,6 +17,31 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34,application=Application.class)
 public class IptvGuideLinksTest {
+    private static ByteArrayInputStream xml(String s){
+        return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test public void boundedXmlCheckRecognizesGzipAndRefusesNonGuides() throws Exception {
+        String guide="<?xml version='1.0'?><tv><programme channel='one'/></tv>";
+        IptvParser.guideHeader(xml(guide));
+        java.io.ByteArrayOutputStream data=new java.io.ByteArrayOutputStream();
+        try(java.util.zip.GZIPOutputStream gzip=new java.util.zip.GZIPOutputStream(data)){
+            gzip.write(guide.getBytes(StandardCharsets.UTF_8));
+        }
+        IptvParser.guideHeader(new ByteArrayInputStream(data.toByteArray()));
+        for(String bad:new String[]{"","<tv/>","<html><tv/></html>","<tv><garbage/></tv>",
+                "<!DOCTYPE tv><tv><channel/></tv>","<tv>"+" ".repeat(70000)+"<channel/></tv>"}){
+            assertThrows(IptvGuide.Problem.class,()->IptvParser.guideHeader(xml(bad)));
+        }
+    }
+    @Test public void transportErrorsRemainSpecificWithoutKeepingTokens(){
+        IptvGuide.Problem issue=IptvGuide.Problem.transport(new java.net.UnknownHostException("SECRET"));
+        assertEquals(R.string.iptv_dns,issue.detail.reason);
+        assertNull(issue.getCause());
+        assertFalse(issue.toString().contains("SECRET"));
+        assertEquals(R.string.iptv_tls,IptvGuide.Problem.transport(new javax.net.ssl.SSLHandshakeException("SECRET")).detail.reason);
+        assertEquals(403,new IptvGuide.Problem(IptvHealth.httpFailure(403)).afterPlaylist().detail.http);
+    }
     @org.junit.Rule public final IptvKeyRule subscriptionKeys=new IptvKeyRule();
 
     @Test public void headerConservesCommaInPathAndIgnoresUntrustedAddresses(){

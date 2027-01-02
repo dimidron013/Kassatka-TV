@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">Nie udało się wczytać iptv-org. Zachowano Twoje kanały.</string>
     <string name="iptv_guide_beta">Kassatka TV · Program TV (beta)</string>
     <string name="iptv_guide_confirm">Pobrać program TV z serwera Kassatka? Po udanym pobraniu zastąpi obecny program.</string>
-    <string name="iptv_guide_fail">Program TV jest teraz niedostępny. Zachowano ustawienia.</string>
+    <string name="iptv_guide_fail">Nie udało się pobrać XMLTV. Sprawdź połączenie.</string>
     <string name="iptv_org_paused">Gwiazdki kanałów dostępnych tylko w iptv-org będą ukryte do ponownego włączenia listy.</string>
 </resources>

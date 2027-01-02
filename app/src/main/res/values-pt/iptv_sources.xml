@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">Falha ao carregar o iptv-org. Seus canais foram mantidos.</string>
     <string name="iptv_guide_beta">Kassatka TV · Guia de TV (beta)</string>
     <string name="iptv_guide_confirm">Baixar o guia de TV do servidor da Kassatka? Se o download for concluído, ele substituirá o guia atual.</string>
-    <string name="iptv_guide_fail">Guia de TV indisponível no momento. Suas configurações foram mantidas.</string>
+    <string name="iptv_guide_fail">Não foi possível obter o XMLTV. Verifique a ligação.</string>
     <string name="iptv_org_paused">As estrelas dos canais disponíveis apenas no iptv-org ficarão ocultas até você reativar a lista.</string>
 </resources>

@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">Не удалось загрузить iptv-org. Ваши каналы сохранены.</string>
     <string name="iptv_guide_beta">Кассатка-ТВ · Программа (бета)</string>
     <string name="iptv_guide_confirm">Загрузить телепрограмму с сервера Кассатки? При успешной загрузке она заменит текущую.</string>
-    <string name="iptv_guide_fail">Телепрограмма пока недоступна. Настройки сохранены.</string>
+    <string name="iptv_guide_fail">Не удалось получить XMLTV. Проверьте соединение.</string>
     <string name="iptv_org_paused">При отключении звёзды каналов только из iptv-org скроются до повторного подключения.</string>
 </resources>

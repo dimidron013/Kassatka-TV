@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">播放列表中发现节目单</string>
+    <string name="iptv_found">播放列表中的 XMLTV 来源</string>
+    <string name="iptv_probe_xml">检查来源</string>
+    <string name="iptv_probe_hint">按 OK 检查来源。现有节目单不会改变。</string>
+    <string name="iptv_probe_ok">已收到 XMLTV 文件开头。连接后，只有导入成功才会替换现有节目单。</string>
+    <string name="iptv_xml_empty">XMLTV 中没有节目</string>
+    <string name="iptv_xml_invalid">XMLTV 文件无效</string>
+    <string name="iptv_hidden_hint">没有频道。请检查隐藏不可用频道的筛选设置。</string>
     <string name="iptv_connect">连接</string>
     <string name="iptv_later">稍后</string>
     <string name="iptv_epg_clear">断开节目单</string>

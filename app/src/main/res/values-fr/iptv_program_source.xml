@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">Guide trouvé dans la liste</string>
+    <string name="iptv_found">Sources XMLTV de la liste</string>
+    <string name="iptv_probe_xml">Vérifier la source</string>
+    <string name="iptv_probe_hint">OK pour tester la source sans modifier le guide.</string>
+    <string name="iptv_probe_ok">Début du fichier XMLTV reçu. La connexion remplacera le guide uniquement si l’importation réussit.</string>
+    <string name="iptv_xml_empty">Aucune émission dans XMLTV</string>
+    <string name="iptv_xml_invalid">Fichier XMLTV incorrect</string>
+    <string name="iptv_hidden_hint">Aucune chaîne. Vérifiez le filtre des chaînes indisponibles.</string>
     <string name="iptv_connect">Connecter</string>
     <string name="iptv_later">Plus tard</string>
     <string name="iptv_epg_clear">Déconnecter le guide</string>

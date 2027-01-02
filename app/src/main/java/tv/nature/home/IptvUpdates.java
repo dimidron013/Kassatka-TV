@@ -50,7 +50,7 @@ final class IptvUpdates {
     private Problem sanitize(Exception failure) {
         if(cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) return new Problem(Code.CANCELLED);
         if(failure instanceof Problem) return (Problem)failure;
-        return new Problem(failure instanceof SQLiteFullException?Code.SPACE:Code.TRANSPORT);
+        return failure instanceof SQLiteFullException?new Problem(Code.SPACE):Problem.transport(failure);
     }
 
     Snapshot start(String address,boolean xml,InputStream file,Boolean replacing) throws IOException {
@@ -110,7 +110,7 @@ final class IptvUpdates {
             Problem issue=sanitize(failure);
             if(!updated) throw issue;
             if(daily) return IptvStore.readChecked(app);
-            throw new Problem(issue.code,true);
+            throw issue.afterPlaylist();
         }
     }
 

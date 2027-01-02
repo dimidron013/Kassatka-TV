@@ -434,7 +434,7 @@ final class IptvProviders {
         } catch(Problem | IptvSecrets.Locked known) {throw known;}
         catch(IOException | RuntimeException unavailable) {
             check(cancelled);
-            throw new Problem(Code.TRANSPORT);
+            throw Problem.transport(unavailable);
         }
     }
 
@@ -533,7 +533,7 @@ final class IptvProviders {
                 try {
                     return setGuide(app,id,IptvSecrets.reveal(id,token.guide),source,cancelled,token.revision+1);
                 } catch(Problem failed) {
-                    throw new Problem(failed.code,true);
+                    throw failed.afterPlaylist();
                 }
             }
             return result;

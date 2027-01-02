@@ -81,6 +81,43 @@ public class IptvAvailabilityTest {
         ShadowSystemClock.advanceBy(Duration.ofMinutes(16));
         assertEquals(0,IptvAvailability.state(a.id));
     }
+    @Test public void largeEvidenceSetsKeepUnknownChannelsAndPageCounts()throws Exception{
+        List<IptvStore.Channel> items=catalog(IptvRatings.DROP_TV);
+        for(int i=0;i<405;i++)IptvAvailability.observe("irrelevant-"+i,false,IptvStore.revision());
+        IptvAvailability.observe(items.get(1).id,false,IptvStore.revision());
+        IptvStore.Page page=IptvStore.page(app,"","","",true,false,10,5);
+        assertEquals(11,page.total);
+        assertEquals(1,page.items.size());
+        assertEquals(items.get(11).id,page.items.get(0).id);
+    }
+
+    @Test public void primaryOutageDoesNotHideAnUntestedBackup()throws Exception{
+        String text="#EXTM3U\n#EXTINF:-1 tvg-country=RU,Test 1\nhttps://first.example/live.m3u8\n"+
+                "#EXTINF:-1 tvg-country=RU,Test 1\nhttps://other.example/live.m3u8\n";
+        IptvStore.importUrl(app,false,IptvRatings.DROP_TV,
+                url->new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+        IptvStore.Page all=IptvStore.page(app,"","","",false,false,0,5);
+        long now=System.currentTimeMillis()/1000;
+        IptvAvailability.refresh(app,IptvStore.readChecked(app),f->write(f,feed(now,row(all.items.get(0).url,"down",now))));
+        assertEquals(all.total,IptvStore.page(app,"","","",true,false,0,5).total);
+    }
+
+    @Test public void optionalNegativeFeedFiltersBeforePaginationAndExpires()throws Exception{
+        List<IptvStore.Channel> items=catalog(IptvRatings.DROP_TV);
+        IptvStore.Channel first=items.get(0);
+        long now=System.currentTimeMillis()/1000;
+        IptvAvailability.refresh(app,IptvStore.readChecked(app),f->write(f,feed(now,row(first.url,"down",now))));
+        IptvStore.Page page=IptvStore.page(app,"","","",true,false,0,5);
+        assertEquals(11,page.total);
+        assertEquals(5,page.items.size());
+        assertEquals(items.get(1).id,page.items.get(0).id);
+        assertEquals(12,IptvStore.page(app,"","","",false,false,0,5).total);
+        IptvAvailability.observe(first.id,true,IptvStore.revision());
+        assertEquals(12,IptvStore.page(app,"","","",true,false,0,5).total);
+        IptvAvailability.observe(first.id,false,IptvStore.revision());
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(16));
+        assertEquals(12,IptvStore.page(app,"","","",true,false,0,5).total);
+    }
     @Test public void neverPublishPrivateListAndDropLateResults()throws Exception{
         List<IptvStore.Channel> items=catalog("https://news.example/private");
         IptvAvailability.refresh(app,IptvStore.readChecked(app),f->fail("private"));

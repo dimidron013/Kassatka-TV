@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">Programme guide found in playlist</string>
+    <string name="iptv_found">XMLTV sources in playlist</string>
+    <string name="iptv_probe_xml">Check source</string>
+    <string name="iptv_probe_hint">Press OK to check a source. Your guide stays unchanged.</string>
+    <string name="iptv_probe_ok">XMLTV header received. Connecting will replace your guide only after a successful import.</string>
+    <string name="iptv_xml_empty">No programmes in XMLTV</string>
+    <string name="iptv_xml_invalid">Invalid XMLTV file</string>
+    <string name="iptv_hidden_hint">No channels. Check the Hide unavailable filter.</string>
     <string name="iptv_connect">Connect</string>
     <string name="iptv_later">Later</string>
     <string name="iptv_epg_clear">Disconnect guide</string>

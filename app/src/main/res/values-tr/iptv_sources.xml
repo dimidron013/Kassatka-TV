@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">iptv-org yüklenemedi. Kanallarınız korundu.</string>
     <string name="iptv_guide_beta">Kassatka TV · TV rehberi (beta)</string>
     <string name="iptv_guide_confirm">TV rehberi Kassatka sunucusundan indirilsin mi? İndirme başarılı olursa mevcut rehberin yerini alır.</string>
-    <string name="iptv_guide_fail">TV rehberi şu anda kullanılamıyor. Ayarlarınız korundu.</string>
+    <string name="iptv_guide_fail">XMLTV alınamadı. Bağlantıyı kontrol edin.</string>
     <string name="iptv_org_paused">Yalnızca iptv-org listesinde bulunan kanalların yıldızları, liste tekrar etkinleştirilene kadar gizlenir.</string>
 </resources>

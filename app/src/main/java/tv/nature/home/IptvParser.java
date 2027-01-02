@@ -134,12 +134,16 @@ final class IptvParser {
     }
 
     private static BufferedReader reader(InputStream stream,boolean playlist) throws IOException {
+        return reader(stream,playlist,(playlist?24:64)*MB);
+    }
+
+    private static BufferedReader reader(InputStream stream,boolean playlist,int limit) throws IOException {
         BufferedInputStream data=new BufferedInputStream(stream);
         data.mark(2);
         boolean gzip=data.read()==0x1f && data.read()==0x8b;
         data.reset();
         InputStream input=gzip?new GZIPInputStream(new Limited(data,12*MB)):data;
-        Reader decoded=new InputStreamReader(new Limited(input,(playlist?24:64)*MB),
+        Reader decoded=new InputStreamReader(new Limited(input,limit),
                 StandardCharsets.UTF_8.newDecoder());
         BufferedReader r=new BufferedReader(playlist?new PlaylistReader(decoded):decoded);
         r.mark(1);
@@ -361,23 +365,55 @@ final class IptvParser {
         }
     }
 
+    private static void parseXml(Reader source,DefaultHandler handler)
+            throws SAXException,ParserConfigurationException,IOException {
+        SAXParserFactory factory=SAXParserFactory.newInstance();
+        factory.setValidating(false);
+        XMLReader xml=factory.newSAXParser().getXMLReader();
+        xml.setFeature("http://xml.org/sax/features/external-general-entities",false);
+        xml.setFeature("http://xml.org/sax/features/external-parameter-entities",false);
+        xml.setEntityResolver((pub,sys)->{throw new SAXException();});
+        xml.setContentHandler(handler);
+        xml.setErrorHandler(handler);
+        xml.parse(new InputSource(source));
+    }
+
+    // Only inspect the start of XMLTV. Mapping and dates are checked during the full import.
+    private static final class Header extends DefaultHandler {
+        boolean root,record;
+        @Override public void startElement(String uri,String local,String tag,Attributes attributes) throws SAXException {
+            if(!root && "tv".equals(tag)){root=true;return;}
+            record=root && ("channel".equals(tag) || "programme".equals(tag));
+            throw new SAXException();
+        }
+    }
+
+    static void guideHeader(InputStream input) throws IOException {
+        Header handler=new Header();
+        try(Reader source=new SafeXml(reader(new Limited(input,65536),false,65536))) {
+            parseXml(source,handler);
+            throw new IptvGuide.Problem(IptvGuide.Code.EMPTY);
+        } catch(SAXException | ParserConfigurationException | IOException error) {
+            if(handler.record)return;
+            throw xmlFailure(error);
+        }
+    }
+
+    private static IptvGuide.Problem xmlFailure(Exception error) {
+        IptvGuide.Problem problem=IptvGuide.Problem.transport(error);
+        if(problem.code!=IptvGuide.Code.TRANSPORT || problem.detail!=null || error instanceof java.net.SocketException)
+            return problem;
+        return new IptvGuide.Problem(IptvGuide.Code.INVALID);
+    }
+
     static void guide(InputStream input,GuideSink sink) throws IOException {
         Listings handler=new Listings(sink);
         try(Reader source=new SafeXml(reader(input,false))) {
-            SAXParserFactory factory=SAXParserFactory.newInstance();
-            factory.setValidating(false);
-            XMLReader xml=factory.newSAXParser().getXMLReader();
-            xml.setFeature("http://xml.org/sax/features/external-general-entities",false);
-            xml.setFeature("http://xml.org/sax/features/external-parameter-entities",false);
-            xml.setEntityResolver((pub,sys)->{throw new SAXException();});
-            xml.setContentHandler(handler);
-            xml.setErrorHandler(handler);
-            xml.parse(new InputSource(source));
+            parseXml(source,handler);
             if(handler.count==0) throw new IptvGuide.Problem(IptvGuide.Code.EMPTY);
         } catch(SAXException | ParserConfigurationException | IOException invalid) {
             if(handler.problem!=null) throw handler.problem;
-            if(invalid instanceof IptvGuide.Problem) throw (IptvGuide.Problem)invalid;
-            throw new IptvGuide.Problem(IptvGuide.Code.INVALID);
+            throw xmlFailure(invalid);
         }
     }
 

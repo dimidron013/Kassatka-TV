@@ -70,12 +70,15 @@ final class IptvAvailability {
         return status(id,SystemClock.elapsedRealtime());
     }
 
-    static synchronized Set<String> working(){
+    static Set<String> working(){return matching(UP);}
+    static Set<String> unavailable(){return matching(DOWN);}
+
+    private static synchronized Set<String> matching(int wanted){
         sync();
         long now=SystemClock.elapsedRealtime();
         Set<String> ids=new HashSet<>(remote.keySet());
         ids.addAll(local.keySet());
-        ids.removeIf(id->status(id,now)!=UP);
+        ids.removeIf(id->status(id,now)!=wanted);
         return ids;
     }
 
@@ -174,13 +177,23 @@ final class IptvAvailability {
         long elapsed=SystemClock.elapsedRealtime();
         try(SQLiteDatabase db=SQLiteDatabase.openDatabase(IptvStore.file(context).getPath(),null,SQLiteDatabase.OPEN_READONLY)){
             require(IptvRatings.supports(IptvCatalog.get(db,"playlist")));
-            try(Cursor c=db.rawQuery("SELECT id,url FROM channels WHERE enabled=1 AND owner='primary'",null)){
+            // A server failure describes one URL. Keep stations with untested fallback routes visible.
+            try(Cursor c=db.rawQuery("SELECT id,url,station FROM channels WHERE enabled=1 AND owner='primary'",null);
+                android.database.sqlite.SQLiteStatement fallback=db.compileStatement(
+                    "SELECT EXISTS(SELECT 1 FROM org_channels WHERE target=? AND kind=2) OR "+
+                    "(?<>'' AND (EXISTS(SELECT 1 FROM mirrors WHERE station=? AND url<>?) OR "+
+                    "EXISTS(SELECT 1 FROM channels WHERE station=? AND url<>? AND enabled=1 AND owner='primary')))")){
                 while(c.moveToNext()){
                     if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
                     String url=c.getString(1);
                     if(!IptvRatings.eligible(url))continue;
                     Long t=data.get(IptvRatings.id(url));
                     if(t==null)continue;
+                    if(t<0){
+                        String station=c.getString(2);
+                        fallback.bindAllArgsAsStrings(new String[]{c.getString(0),station,station,url,station,url});
+                        if(fallback.simpleQueryForLong()!=0)continue;
+                    }
                     long remaining=TTL-Math.max(0,now-Math.abs(t));
                     if(remaining>0)result.put(c.getString(0),(t>0?1:-1)*(elapsed+remaining*1000));
                 }

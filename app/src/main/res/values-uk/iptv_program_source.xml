@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">У списку знайдено телепрограму</string>
+    <string name="iptv_found">Джерела XMLTV зі списку</string>
+    <string name="iptv_probe_xml">Перевірити джерело</string>
+    <string name="iptv_probe_hint">OK — перевірити джерело. Розклад не зміниться.</string>
+    <string name="iptv_probe_ok">Отримано початок XMLTV. Після підключення нова програма замінить поточну лише в разі успішного завантаження.</string>
+    <string name="iptv_xml_empty">У XMLTV немає передач</string>
+    <string name="iptv_xml_invalid">Некоректний файл XMLTV</string>
+    <string name="iptv_hidden_hint">Немає каналів. Перевірте фільтр «Ховати недоступні».</string>
     <string name="iptv_connect">Підключити</string>
     <string name="iptv_later">Пізніше</string>
     <string name="iptv_epg_clear">Відключити програму</string>

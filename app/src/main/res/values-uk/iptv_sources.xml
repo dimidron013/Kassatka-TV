@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">Не вдалося завантажити iptv-org. Ваші канали збережено.</string>
     <string name="iptv_guide_beta">Kassatka TV · Телепрограма (бета)</string>
     <string name="iptv_guide_confirm">Завантажити телепрограму із сервера Kassatka? Після успішного завантаження вона замінить поточну.</string>
-    <string name="iptv_guide_fail">Телепрограма поки недоступна. Налаштування збережено.</string>
+    <string name="iptv_guide_fail">Не вдалося отримати XMLTV. Перевірте з’єднання.</string>
     <string name="iptv_org_paused">Зірочки каналів, доступних лише в iptv-org, буде приховано до повторного підключення.</string>
 </resources>

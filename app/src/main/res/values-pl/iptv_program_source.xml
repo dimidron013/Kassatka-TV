@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">Znaleziono program w liście</string>
+    <string name="iptv_found">Źródła XMLTV z listy</string>
+    <string name="iptv_probe_xml">Sprawdź źródło</string>
+    <string name="iptv_probe_hint">Naciśnij OK, aby sprawdzić źródło bez zmiany programu TV.</string>
+    <string name="iptv_probe_ok">Pobrano początek XMLTV. Po połączeniu program TV zostanie zastąpiony tylko po udanym imporcie.</string>
+    <string name="iptv_xml_empty">Brak audycji w XMLTV</string>
+    <string name="iptv_xml_invalid">Nieprawidłowy plik XMLTV</string>
+    <string name="iptv_hidden_hint">Brak kanałów. Sprawdź filtr niedostępnych kanałów.</string>
     <string name="iptv_connect">Połącz</string>
     <string name="iptv_later">Później</string>
     <string name="iptv_epg_clear">Odłącz program</string>

@@ -517,7 +517,7 @@ public class IptvPanelTest {
         host.pause().stop().destroy();
     }
 
-    @Test public void settingsPreviewMutesBeforePlayingAndNeverChangesAvailability() throws Exception {
+    @Test public void settingsPreviewIsMutedAndOnlyUpdatesTemporaryAvailability() throws Exception {
         var host=org.robolectric.Robolectric.buildActivity(android.app.Activity.class).setup();
         Context context=host.get();
         IptvStore.clear(context);
@@ -553,10 +553,17 @@ public class IptvPanelTest {
             assertEquals(1f,texture.getAlpha(),0f);
             ExecutorService log=getStaticField(IptvPanel.class,"playbackLog");
             log.submit(()->{}).get(5,TimeUnit.SECONDS);
+            assertEquals(IptvAvailability.UP,IptvAvailability.state(item.id));
+            assertTrue(IptvStore.page(context,"","","",false,false,0,1).items.get(0).unavailable);
             assertEquals(0,IptvStore.page(context,"","","",true,false,0,1).total);
             IptvStore.playback(context,item,true,IptvStore.revision());
             listener.onPlaybackStateChanged(Player.STATE_ENDED);
             log.submit(()->{}).get(5,TimeUnit.SECONDS);
+            assertEquals(IptvAvailability.DOWN,IptvAvailability.state(item.id));
+            assertFalse(IptvStore.page(context,"","","",false,false,0,1).items.get(0).unavailable);
+            assertEquals(0,IptvStore.page(context,"","","",true,false,0,1).total);
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(16));
+            assertEquals(IptvAvailability.UNKNOWN,IptvAvailability.state(item.id));
             assertEquals(1,IptvStore.page(context,"","","",true,false,0,1).total);
             assertTrue(IptvStore.read(context).favorites.isEmpty());
             TextView status=getField(panel,"status");

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="iptv_found">Programm im Senderverzeichnis gefunden</string>
+    <string name="iptv_found">XMLTV-Quellen der Senderliste</string>
+    <string name="iptv_probe_xml">Quelle prüfen</string>
+    <string name="iptv_probe_hint">OK prüft die Quelle. Der Programmführer bleibt erhalten.</string>
+    <string name="iptv_probe_ok">XMLTV-Anfang empfangen. Beim Verbinden wird der Programmführer erst nach erfolgreichem Import ersetzt.</string>
+    <string name="iptv_xml_empty">Keine Sendungen in XMLTV</string>
+    <string name="iptv_xml_invalid">Ungültige XMLTV-Datei</string>
+    <string name="iptv_hidden_hint">Keine Sender. Filter für nicht verfügbare Sender prüfen.</string>
     <string name="iptv_connect">Verbinden</string>
     <string name="iptv_later">Später</string>
     <string name="iptv_epg_clear">Programm trennen</string>

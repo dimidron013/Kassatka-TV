@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">无法加载 iptv-org。已保留您的频道。</string>
     <string name="iptv_guide_beta">Kassatka TV · 节目指南（测试版）</string>
     <string name="iptv_guide_confirm">从 Kassatka 服务器下载节目指南？下载成功后将替换当前指南。</string>
-    <string name="iptv_guide_fail">节目指南暂时不可用。已保留您的设置。</string>
+    <string name="iptv_guide_fail">无法获取 XMLTV。请检查网络连接。</string>
     <string name="iptv_org_paused">停用后，仅在 iptv-org 提供的频道的星标将隐藏，重新启用后会恢复。</string>
 </resources>

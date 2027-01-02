@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">無法載入 iptv-org。已保留您的頻道。</string>
     <string name="iptv_guide_beta">Kassatka TV · 節目表（測試版）</string>
     <string name="iptv_guide_confirm">要從 Kassatka 伺服器下載節目表嗎？下載成功後會取代目前的節目表。</string>
-    <string name="iptv_guide_fail">節目表暫時無法使用。已保留您的設定。</string>
+    <string name="iptv_guide_fail">無法取得 XMLTV。請檢查網路連線。</string>
     <string name="iptv_org_paused">停用後，僅由 iptv-org 提供的頻道會隱藏星號，重新啟用後就會恢復。</string>
 </resources>

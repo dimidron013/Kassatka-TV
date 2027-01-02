@@ -31,8 +31,22 @@ final class IptvGuide {
     static final class Problem extends IOException {
         final Code code;
         final boolean playlistUpdated;
-        Problem(Code code) {this(code,false);}
-        Problem(Code code,boolean updated) {super(code.name());this.code=code;playlistUpdated=updated;}
+        final IptvHealth.Result detail;
+        Problem(Code code) {this(code,false,null);}
+        Problem(Code code,boolean updated) {this(code,updated,null);}
+        Problem(IptvHealth.Result detail) {this(Code.TRANSPORT,false,detail);}
+        private Problem(Code code,boolean updated,IptvHealth.Result detail) {
+            super(code.name());this.code=code;playlistUpdated=updated;this.detail=detail;
+        }
+        Problem afterPlaylist(){return new Problem(code,true,detail);}
+
+        // Keep only numeric diagnostics. Provider exceptions can contain signed URLs.
+        static Problem transport(Throwable error){
+            if(error instanceof Problem known)return known;
+            IptvHealth.Result reason=IptvHealth.failure(error);
+            return reason.reason==R.string.iptv_network || reason.reason==R.string.iptv_play_error
+                    ?new Problem(Code.TRANSPORT):new Problem(reason);
+        }
     }
 
     static final class Option {

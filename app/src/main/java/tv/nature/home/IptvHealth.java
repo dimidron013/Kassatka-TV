@@ -106,7 +106,7 @@ final class IptvHealth {
         }
     }
 
-    private static Result httpFailure(int status) {
+    static Result httpFailure(int status) {
         if (status<100 || status>599) return new Result(R.string.iptv_network,0);
         int reason=switch(status) {
             case 301,302,303,307,308 -> R.string.iptv_redirect;

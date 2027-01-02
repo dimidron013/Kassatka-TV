@@ -97,7 +97,24 @@ final class IptvGuideLinks {
             }
         }
     }
-    String label(int index){return (index+1)+" · "+URI.create(addresses.get(index)).getHost();}
+    String label(int index){
+        URI uri=URI.create(addresses.get(index));
+        String label=(index+1)+" · "+uri.getHost();
+        if("epgshare01.online".equalsIgnoreCase(uri.getHost())){
+            Matcher region=Pattern.compile("/epgshare01/epg_ripper_(US|UK|DE|FR|ALL)1?\\.xml\\.gz")
+                    .matcher(uri.getRawPath());
+            if(region.matches())label+=" · "+region.group(1);
+        }
+        return label;
+    }
+
+    void probe(int index,IptvStore.Download source) throws IOException {
+        if(index<0 || index>=addresses.size())throw new IptvGuide.Problem(IptvGuide.Code.STALE);
+        String address=IptvSources.guideAddress(addresses.get(index));
+        try(java.io.InputStream stream=source.open(address)){
+            IptvParser.guideHeader(stream);
+        }catch(IOException error){throw IptvGuide.Problem.transport(error);}
+    }
     IptvStore.Snapshot connect(Context context,int index,IptvStore.Download source,
             java.util.function.BooleanSupplier cancelled,boolean allowPartial)throws IOException{
         long rev=IptvStore.revision();

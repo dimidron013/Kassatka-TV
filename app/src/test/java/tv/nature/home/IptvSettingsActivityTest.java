@@ -136,7 +136,7 @@ public class IptvSettingsActivityTest {
         IptvStore.Download transport=url->{hits.incrementAndGet();throw new IOException();};
         setField(activity,"dropSource",transport);
         document(1,playlist().replace("#EXTM3U","#EXTM3U x-tvg-url=\"https://epg.example/x?k=SECRET,https://b.example/y\""));
-        assertEquals(activity.getString(R.string.iptv_connect),rowName(0));
+        assertEquals(activity.getString(R.string.iptv_probe_xml),rowName(0));
         assertEquals(activity.getString(R.string.ui_select),rowName(1));
         assertFalse(((TextView)getField(activity,"hint")).getText().toString().contains("SECRET"));
         assertEquals(0,hits.get());
@@ -152,6 +152,53 @@ public class IptvSettingsActivityTest {
         choose(1);settle();
         assertEquals(1,hits.get());
         assertFalse(IptvStore.readChecked(activity).hasGuide);
+    }
+
+    @Test public void epgProbeShowsTimeoutBeforeOfferingToReplaceTheGuide() throws Exception {
+        String header="#EXTM3U x-tvg-url=\"https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz?k=SECRET\"";
+        document(1,playlist().replace("#EXTM3U",header));
+        assertEquals("1 · epgshare01.online · UK",((TextView)getField(activity,"hint")).getText().toString());
+        setField(activity,"dropSource",(IptvStore.Download)url->{throw new java.net.SocketTimeoutException(url);});
+        choose(0);settle();
+        assertEquals(activity.getString(R.string.iptv_timeout),((TextView)getField(activity,"hint")).getText().toString());
+        assertEquals(activity.getString(R.string.iptv_probe_xml),rowName(0));
+        AtomicInteger hits=new AtomicInteger();
+        setField(activity,"dropSource",(IptvStore.Download)url->{
+            hits.incrementAndGet();
+            return new ByteArrayInputStream("<tv><channel id='0'/></tv>".getBytes(StandardCharsets.UTF_8));
+        });
+        choose(0);settle();
+        assertEquals(activity.getString(R.string.iptv_connect),rowName(0));
+        assertEquals(1,hits.get());
+        assertFalse(IptvStore.readChecked(activity).hasGuide);
+        choose(0);settle();
+        assertEquals(2,hits.get());
+        assertEquals(activity.getString(R.string.iptv_xml_empty),((TextView)getField(activity,"hint")).getText().toString());
+        assertFalse(IptvStore.readChecked(activity).hasGuide);
+        activity.onBackPressed();
+        assertTrue(rowName(0).endsWith(" · UK"));
+    }
+
+    @Test public void defaultHidesFailuresButNeverLosesAStarOrAnUnknownChannel() throws Exception {
+        document(1,playlist());
+        IptvStore.Page page=IptvStore.page(activity,"","","",false,false,0,5);
+        choose(0); settle();
+        IptvAvailability.observe(page.items.get(0).id,false,IptvStore.revision());
+        click("filterButton");
+        assertToggle(2,true);
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(31,(int)getField(activity,"total"));
+        assertEquals("TV 1",rowName(0));
+        click("starButton");settle();
+        assertEquals(1,(int)getField(activity,"total"));
+        assertEquals("TV 0",rowName(0));
+        click("starButton");settle();
+        click("filterButton");
+        chooseRow(activity.getString(R.string.iptv_hide_failed));
+        assertToggle(2,false);
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(32,(int)getField(activity,"total"));
+        assertFalse(activity.getSharedPreferences("iptv",0).getBoolean("hide_failed",true));
     }
 
     private String playlist() {
@@ -1482,9 +1529,15 @@ public class IptvSettingsActivityTest {
         settle();
         choose(2); // Sports
         chooseRow(activity.getString(R.string.ui_apply));
-        assertEquals(2,list.getCount());
+        assertEquals(1,list.getCount());
+        assertEquals("R2",rowName(0));
         assertEquals(activity.getString(R.string.iptv_filters)+" · 2",
                 ((TextView)getField(activity,"filterButton")).getText().toString());
+        click("filterButton");
+        assertToggle(2,true);
+        choose(2);
+        chooseRow(activity.getString(R.string.ui_apply));
+        assertEquals(2,list.getCount());
         click("filterButton");
         choose(2);
         choose(3);

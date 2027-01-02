@@ -448,16 +448,25 @@ final class IptvCatalog {
             args.add(to);
             args.add(from);
         }
-        // Restrict before counting and paging. Only SQLite row numbers enter this clause,
-        // so neither untrusted IDs nor the bind-variable limit affect a large playlist.
-        if(workingOnly){
-            java.util.Set<String> ok=IptvAvailability.working();
-            if(ok.isEmpty())return new IptvStore.Page(Collections.emptyList(),0,0);
-            sql.append(" AND c.rowid IN (NULL");
-            try(Cursor c=db.rawQuery("SELECT rowid,id FROM channels WHERE enabled=1",null)){
-                while(c.moveToNext())if(ok.contains(c.getString(1)))sql.append(',').append(c.getLong(0));
+        // Restrict before counting and paging. Unknown stations stay visible by default.
+        if(workingOnly || availableOnly){
+            java.util.Set<String> ids=workingOnly?IptvAvailability.working():IptvAvailability.unavailable();
+            if(workingOnly && ids.isEmpty())return new IptvStore.Page(Collections.emptyList(),0,0);
+            if(!ids.isEmpty()){
+                sql.append(ids.size()<400?" AND c.id":" AND c.rowid");
+                sql.append(workingOnly?" IN (":" NOT IN (");
+                if(ids.size()<400){
+                    sql.append(String.join(",",Collections.nCopies(ids.size(),"?")));
+                    args.addAll(ids);
+                }else{
+                    // Bound parameters cannot hold the full feed. Only database row numbers enter SQL.
+                    sql.append('0');
+                    try(Cursor c=db.rawQuery("SELECT rowid,id FROM channels WHERE enabled=1",null)){
+                        while(c.moveToNext())if(ids.contains(c.getString(1)))sql.append(',').append(c.getLong(0));
+                    }
+                }
+                sql.append(')');
             }
-            sql.append(')');
         }
         int total=(int)DatabaseUtils.longForQuery(db,"SELECT count(*)"+sql,args.toArray(new String[0]));
         int start=Math.max(0,Math.min(offset,Math.max(0,total-1)/size*size));

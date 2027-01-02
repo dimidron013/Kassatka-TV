@@ -10,6 +10,6 @@
     <string name="iptv_org_fail">iptv-org konnte nicht geladen werden. Ihre Sender bleiben erhalten.</string>
     <string name="iptv_guide_beta">Kassatka TV · TV-Programm (Beta)</string>
     <string name="iptv_guide_confirm">TV-Programm vom Kassatka-Server laden? Nach erfolgreichem Download ersetzt es das aktuelle Programm.</string>
-    <string name="iptv_guide_fail">TV-Programm zurzeit nicht verfügbar. Einstellungen beibehalten.</string>
+    <string name="iptv_guide_fail">XMLTV konnte nicht geladen werden. Verbindung prüfen.</string>
     <string name="iptv_org_paused">Die Sterne der Sender, die es nur bei iptv-org gibt, bleiben bis zur erneuten Aktivierung ausgeblendet.</string>
 </resources>

@@ -56,7 +56,7 @@ final class IptvResource {
         if(response.status==304 || response.status==200 && response.stream!=null)
             return new Reply(response.status==304?null:response.stream,response.etag,response.lastModified,response);
         response.close();
-        throw new Problem(Code.TRANSPORT);
+        throw new Problem(IptvHealth.httpFailure(response.status));
     }
 
     IptvResource(SQLiteDatabase db,boolean guide,String address,long now) {

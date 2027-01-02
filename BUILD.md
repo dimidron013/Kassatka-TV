@@ -1,6 +1,6 @@
 # Building Kassatka TV
 
-This tree contains the Android launcher, version 4.33 (versionCode 214). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
+This tree contains the Android launcher, version 4.34 (versionCode 215). A regular installation does not need a vendor companion, a backend checkout, account credentials or private signing files.
 
 ## Prerequisites
 
@@ -39,7 +39,7 @@ Gradle manages the build dependencies. Robolectric uses a separate directory for
 
 The workflow sets `ORG_GRADLE_PROJECT_robolectricDir` for the build so Robolectric can run offline while Gradle can still fetch missing dependencies. When a test needs another SDK or Robolectric changes, update the runtime versions and verify their checksums. Editing the preparation script automatically changes the cache key.
 
-To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.33`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
+To retest a compatible release using today's cache, open **Actions → Android TV checks and unsigned APK → Run workflow**, select **main**, and enter the existing tag (for example `v4.34`) in **release_tag**. The workflow prepares the runtimes first, then checks out the tag. The source revision step and artifact names identify the commit actually built. This does not move the tag or replace the published APK.
 
 ## Test installation
 
